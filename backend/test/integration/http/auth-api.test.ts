@@ -11,7 +11,6 @@ import { ensureTestAccount } from '../support/account.js';
 import { createTestDatabase, truncate } from '../support/database.js';
 import { loadTestConfig } from '../support/test-env.js';
 
-const SETUP_CODE = 'ABCD-EFGH-JKLM';
 const PASSWORD = 'mot-de-passe-tres-long';
 const CSRF = { 'X-Requested-With': 'jellyfin-stat' };
 
@@ -32,7 +31,6 @@ function buildApp(
   const logger = createLogger({ level: 'info', appEnv: 'test' }, { write: (line: string) => void logs.push(line) });
   deps = buildDependencies(config, logger, db, {
     now: () => clock,
-    setupCode: SETUP_CODE,
     throttle: new LoginThrottle(
       { windowMs: 60_000, maxFailuresPerIp: options.maxFailuresPerIp ?? 100, maxFailuresGlobal: 1000 },
       () => clock.getTime(),
@@ -93,7 +91,7 @@ describe('routes publiques et protection', () => {
     const response = await request(app).post('/api/v1/auth/login').send({ username: 'admin', password: PASSWORD });
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('CSRF_HEADER_MISSING');
-    const setup = await request(app).post('/api/v1/setup/account').send({ setupCode: SETUP_CODE, username: 'admin', password: PASSWORD });
+    const setup = await request(app).post('/api/v1/setup/account').send({ username: 'admin', password: PASSWORD });
     expect(setup.body.error.code).toBe('CSRF_HEADER_MISSING');
   });
 
@@ -114,10 +112,11 @@ describe('routes publiques et protection', () => {
 });
 
 describe('premier lancement', () => {
-  it("indique qu'aucun compte n'existe et écrit le code de configuration dans les journaux", async () => {
+  it("indique qu'aucun compte n'existe et invite à le créer dans les journaux, sans code", async () => {
     const app = buildApp();
     await deps.setup.initialize();
-    expect(logs.join('')).toContain('ABCD-EFGH-JKLM');
+    expect(logs.join('')).toContain('ouvrez l’application pour créer le compte');
+    expect(logs.join('')).not.toMatch(/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/);
 
     const status = await request(app).get('/api/v1/setup/status');
     expect(status.status).toBe(200);
@@ -133,10 +132,9 @@ describe('premier lancement', () => {
     expect(response.body.error.code).toBe('SETUP_REQUIRED');
   });
 
-  it('crée le compte avec le bon code, ouvre une session et ne stocke que l’empreinte du mot de passe', async () => {
+  it('crée le compte sans code, ouvre une session et ne stocke que l’empreinte du mot de passe', async () => {
     const app = buildApp();
-    // Le code se saisit sans tenir compte de la casse, des espaces ni des tirets.
-    const response = await createAccount(app, { setupCode: ' abcd efgh jklm ', username: '  Alice ', password: PASSWORD });
+    const response = await createAccount(app, { username: '  Alice ', password: PASSWORD });
     expect(response.status).toBe(201);
     expect(response.body.user).toEqual({ id: 'account', name: 'Alice' });
     expect(response.body.expiresAt).toBe('2026-11-23T13:00:00.000Z');
@@ -154,15 +152,10 @@ describe('premier lancement', () => {
     expect((await request(app).get('/api/v1/setup/status')).body).toMatchObject({ accountCreated: true, historyImportPending: true });
   });
 
-  it('refuse un code incorrect, puis toute nouvelle création une fois le compte créé', async () => {
+  it('refuse toute nouvelle création une fois le compte créé', async () => {
     const app = buildApp();
-    const wrong = await createAccount(app, { setupCode: 'AAAA-BBBB-CCCC', username: 'admin', password: PASSWORD });
-    expect(wrong.status).toBe(403);
-    expect(wrong.body.error.code).toBe('SETUP_CODE_INVALID');
-    expect(await db.selectFrom('app_account').selectAll().execute()).toHaveLength(0);
-
-    expect((await createAccount(app, { setupCode: SETUP_CODE, username: 'admin', password: PASSWORD })).status).toBe(201);
-    const again = await createAccount(app, { setupCode: SETUP_CODE, username: 'pirate', password: 'autre-mot-de-passe' });
+    expect((await createAccount(app, { username: 'admin', password: PASSWORD })).status).toBe(201);
+    const again = await createAccount(app, { username: 'pirate', password: 'autre-mot-de-passe' });
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('SETUP_ALREADY_DONE');
     expect((await db.selectFrom('app_account').select('username').executeTakeFirstOrThrow()).username).toBe('admin');
@@ -171,8 +164,8 @@ describe('premier lancement', () => {
   it("n'accepte qu'une seule création quand deux demandes arrivent en même temps", async () => {
     const app = buildApp();
     const responses = await Promise.all([
-      createAccount(app, { setupCode: SETUP_CODE, username: 'premier', password: PASSWORD }),
-      createAccount(app, { setupCode: SETUP_CODE, username: 'second', password: PASSWORD }),
+      createAccount(app, { username: 'premier', password: PASSWORD }),
+      createAccount(app, { username: 'second', password: PASSWORD }),
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await db.selectFrom('app_account').selectAll().execute()).toHaveLength(1);
@@ -180,18 +173,8 @@ describe('premier lancement', () => {
 
   it('exige un mot de passe de 12 caractères et un nom valide', async () => {
     const app = buildApp();
-    expect((await createAccount(app, { setupCode: SETUP_CODE, username: 'admin', password: 'court' })).body.error.code).toBe('VALIDATION_ERROR');
-    expect((await createAccount(app, { setupCode: SETUP_CODE, username: '<script>', password: PASSWORD })).body.error.code).toBe('VALIDATION_ERROR');
-  });
-
-  it('limite les essais de code', async () => {
-    const app = buildApp({ maxFailuresPerIp: 2 });
-    for (let i = 0; i < 2; i += 1) {
-      expect((await createAccount(app, { setupCode: 'XXXX-XXXX-XXXX', username: 'admin', password: PASSWORD })).status).toBe(403);
-    }
-    const blocked = await createAccount(app, { setupCode: SETUP_CODE, username: 'admin', password: PASSWORD });
-    expect(blocked.status).toBe(429);
-    expect(blocked.body.error.code).toBe('TOO_MANY_ATTEMPTS');
+    expect((await createAccount(app, { username: 'admin', password: 'court' })).body.error.code).toBe('VALIDATION_ERROR');
+    expect((await createAccount(app, { username: '<script>', password: PASSWORD })).body.error.code).toBe('VALIDATION_ERROR');
   });
 });
 
@@ -267,7 +250,7 @@ describe('mot de passe oublié', () => {
 
   /** Crée le compte par l'assistant : renvoie le cookie de session et la phrase de secours. */
   async function setupAccount(app: Express): Promise<{ cookie: string; words: string[] }> {
-    const response = await createAccount(app, { setupCode: SETUP_CODE, username: 'Alice', password: PASSWORD });
+    const response = await createAccount(app, { username: 'Alice', password: PASSWORD });
     expect(response.status).toBe(201);
     return { cookie: cookiePair(sessionCookieOf(response)), words: response.body.recoveryPhrase as string[] };
   }

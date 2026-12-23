@@ -89,7 +89,7 @@ describe('assistant de premier lancement', () => {
   it('propose ensuite de reprendre l’historique d’un autre serveur, sans violation AXE', async () => {
     status.set({ accountCreated: true, jellyfinConfigured: true, jellyfinRequired: true, historyImportPending: true });
     const { element } = await render();
-    expect(activeStep(element)).toContain('Historique');
+    expect(activeStep(element)).toContain('Import');
     expect(element.querySelector('app-setup-history-import')).not.toBeNull();
     expect(element.textContent).toContain('Reprendre un historique ?');
     expect(await axeViolations(element)).toEqual([]);
@@ -102,7 +102,7 @@ describe('assistant de premier lancement', () => {
     skipButton(element)!.click();
     await fixture.whenStable();
     expect(navigate).not.toHaveBeenCalled();
-    expect(activeStep(element)).toContain('Historique');
+    expect(activeStep(element)).toContain('Import');
   });
 
   it('propose de réessayer quand le serveur ne répond pas', async () => {

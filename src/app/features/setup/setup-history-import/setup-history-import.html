@@ -2,15 +2,11 @@
   <div>
     <h2 #title id="titre-reprise" class="title text-lg font-semibold" tabindex="-1">Reprendre un historique ?</h2>
     <p class="mt-1.5 text-muted-color">
-      Vous aviez Jellyfin Stat sur un autre serveur ? Importez une de ses sauvegardes pour retrouver toutes les statistiques. Si vous n’avez pas de sauvegarde, vous pouvez passer cette étape et commencer à zéro.
+      Importez votre historique depuis une sauvegarde de Jellyfin Stat ou de Jellystat pour retrouver vos statistiques. Sinon, passez cette étape pour partir de zéro.
     </p>
   </div>
 
   @if (phase() === 'choose') {
-    <p-message severity="info" icon="ti ti-info-circle">
-      Sur l’ancien serveur : Paramètres › Données › Sauvegardes, puis téléchargez le fichier SQL d’une sauvegarde (.sql.gz).
-    </p-message>
-
     @if (error(); as message) {
       <p-message severity="error" icon="ti ti-alert-triangle">{{ message }}</p-message>
     }
@@ -22,7 +18,7 @@
         #uploader
         mode="basic"
         name="sauvegarde"
-        accept=".gz,.sql,application/gzip,application/sql"
+        [accept]="accept"
         [maxFileSize]="maxBytes"
         [customUpload]="true"
         [auto]="true"
@@ -35,6 +31,14 @@
         <p class="text-sm break-all">
           <strong>{{ chosen.name }} </strong> <span class="text-muted-color">({{ fileSize() }})</span>
         </p>
+        @switch (kind()) {
+          @case ('backup') {
+            <p-tag value="Sauvegarde Jellyfin Stat" />
+          }
+          @case ('jellystat') {
+            <p-tag severity="info" value="Export Jellystat" />
+          }
+        }
       }
     </div>
 
@@ -79,3 +83,10 @@
     <p class="sr-only" aria-live="polite">{{ currentStep() }}</p>
   }
 </section>
+
+<app-import-dialog
+  [file]="jellystatFile()"
+  (fileChange)="dialogFileChange($event)"
+  (succeeded)="jellystatSucceeded()"
+  doneLabel="Terminer"
+/>

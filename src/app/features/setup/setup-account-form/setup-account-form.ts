@@ -8,13 +8,11 @@ import { PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_PATTERN } from '../.
 import { SetupState } from '../../../core/setup/setup-state';
 import { FloatLabel } from '@openng/optimus-ui/floatlabel';
 
-type AccountField = 'setupCode' | 'username' | 'password' | 'confirmation';
+type AccountField = 'username' | 'password' | 'confirmation';
 
 /** Message à afficher pour un échec de création du compte. */
 export function accountErrorMessage(error: unknown): string {
   switch (apiErrorCode(error)) {
-    case 'SETUP_CODE_INVALID':
-      return 'Code de configuration incorrect. Recopiez celui des journaux du backend : il change à chaque démarrage.';
     case 'SETUP_ALREADY_DONE':
       return 'Le compte existe déjà. Rechargez la page pour vous connecter.';
     default:
@@ -23,8 +21,8 @@ export function accountErrorMessage(error: unknown): string {
 }
 
 /**
- * Étape 1 de l'assistant : code de configuration (lu dans les journaux du backend), nom du compte,
- * mot de passe et confirmation. Le serveur ouvre une session dès la création.
+ * Étape 1 de l'assistant : nom du compte, mot de passe et confirmation, sans code (la première
+ * personne qui ouvre l'application crée le compte). Le serveur ouvre une session dès la création.
  */
 @Component({
   selector: 'app-setup-account-form',
@@ -42,13 +40,11 @@ export class SetupAccountForm {
   protected readonly submitting = signal(false);
   protected readonly serverError = signal<string | null>(null);
 
-  private readonly model = signal({ setupCode: '', username: '', password: '', confirmation: '' });
+  private readonly model = signal({ username: '', password: '', confirmation: '' });
   /** Champs signalés seulement une fois quittés (même règle que la page de connexion). */
   protected readonly accountForm = form(
     this.model,
     (path) => {
-      required(path.setupCode, { when: ({ state }) => state.touched() });
-      maxLength(path.setupCode, 64);
       required(path.username, { when: ({ state }) => state.touched() });
       maxLength(path.username, USERNAME_MAX_LENGTH);
       pattern(path.username, USERNAME_PATTERN);
@@ -72,8 +68,8 @@ export class SetupAccountForm {
     this.serverError.set(null);
     this.submitting.set(true);
     try {
-      const { setupCode, username, password } = this.model();
-      await this.setup.createAccount({ setupCode: setupCode.trim(), username: username.trim(), password });
+      const { username, password } = this.model();
+      await this.setup.createAccount({ username: username.trim(), password });
       this.created.emit();
     } catch (error) {
       this.serverError.set(accountErrorMessage(error));

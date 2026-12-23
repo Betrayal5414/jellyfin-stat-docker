@@ -2,6 +2,28 @@
 
 Changes to Jellyfin Stat, release by release.
 
+## [1.5.1] - 2026-12-23
+
+### Highlights
+- **First run without a setup code**: no more code to look up in the logs; the first person who opens the application creates the account.
+- **Jellystat import during setup**: the last step of the wizard, "Import", also accepts a Jellystat export.
+
+### Details
+
+#### First run: no more setup code
+- The "Créer le compte" (create the account) screen only asks for the username, the password and its confirmation: the "Code de configuration" (setup code) field is gone, and no code is written to the logs any more. On startup, as long as the account does not exist, the logs only say that it remains to be created.
+- As long as the account does not exist, the first person who opens the application creates it: create it right after the first start, before exposing the application to the Internet. Once the account exists, any further creation is refused.
+- Docker installation: the README and `compose.yml` no longer mention the code ("open the address and create the account").
+- Recovery phrase and `reset-password` command unchanged.
+- API: `setupCode` field and `SETUP_CODE_INVALID` error removed from `POST /setup/account` (an old field sent is ignored), no more 429 response on this endpoint.
+
+#### First run: Jellystat import at the "Import" step
+- The last step of the wizard is called "Import" (instead of "Historique") and offers a single "Fichier" (file) button for a Jellyfin Stat backup (`.sql.gz`) or a Jellystat export (`.json`). The format is recognised automatically and shown under the file name ("Sauvegarde Jellyfin Stat" or "Export Jellystat").
+- A Jellystat export opens the same dialog as in "Paramètres → Données" (Settings → Data): dry run, summary, then "Importer". Once the import is done, "Terminer" (finish) closes the wizard and opens the dashboard; the import then appears in Settings → Data.
+- New text for the step; the help box is removed.
+- A file in any other format is refused with a message, without sending anything.
+- API unchanged.
+
 ## [1.5.0] - 2026-12-23
 
 First public release of the Docker version.

@@ -24,11 +24,11 @@ Toutes les adresses de ce guide se placent après cette base : `/stats/overview`
 
 L'application n'a **qu'un seul compte**, indépendant de Jellyfin. Il n'existe pas tant que personne ne l'a créé :
 
-1. Au démarrage, le backend écrit dans son journal un **code de configuration** : `Code de configuration à saisir dans l'assistant : ABCD-EFGH-JKLM`. Il change à chaque démarrage, tant que le compte n'existe pas.
+1. Au démarrage, le backend écrit dans son journal que le compte reste à créer.
 2. `GET /setup/status` répond alors `{ "accountCreated": false, … }`.
-3. `POST /setup/account` avec `{ "setupCode", "username", "password" }` crée le compte (mot de passe de 12 caractères au moins) et **connecte aussitôt** (cookie de session). La réponse contient aussi la **phrase de secours** (`recoveryPhrase`, 12 mots), donnée une seule fois. Cette adresse ne sert qu'une fois : ensuite, 409 `SETUP_ALREADY_DONE`.
+3. `POST /setup/account` avec `{ "username", "password" }` crée le compte (mot de passe de 12 caractères au moins) et **connecte aussitôt** (cookie de session). Aucun code n'est demandé : la première personne qui ouvre l'application crée le compte. La réponse contient aussi la **phrase de secours** (`recoveryPhrase`, 12 mots), donnée une seule fois. Cette adresse ne sert qu'une fois : ensuite, 409 `SETUP_ALREADY_DONE`.
 4. Il reste à enregistrer la connexion Jellyfin : `PUT /settings/jellyfin` (adresse et clé API). L'interface enchaîne les étapes dans un assistant.
-5. Dernière étape, facultative : **reprendre l'historique d'une autre installation** (nouveau serveur relié au même Jellyfin). `POST /setup/history-import` reçoit une sauvegarde SQL de l'ancienne installation et la charge, en gardant le compte, la session et la connexion Jellyfin de la nouvelle. `POST /setup/history-import/skip` passe l'étape. Possible une seule fois, juste après la création du compte.
+5. Dernière étape, facultative (« Import ») : **reprendre l'historique d'une autre installation** (nouveau serveur relié au même Jellyfin), ou importer un **export Jellystat** : l'interface envoie alors le fichier à `POST /imports` (simulation, puis `POST /imports/{id}/apply`), comme dans Paramètres → Données, puis passe l'étape par `POST /setup/history-import/skip`. `POST /setup/history-import` reçoit une sauvegarde SQL de l'ancienne installation et la charge, en gardant le compte, la session et la connexion Jellyfin de la nouvelle. `POST /setup/history-import/skip` passe l'étape. Possible une seule fois, juste après la création du compte.
 
 ### Mot de passe oublié : la phrase de secours
 
@@ -89,7 +89,6 @@ Toutes les erreurs ont la même forme :
 | 401 | `INVALID_CREDENTIALS` | Identifiant ou mot de passe incorrect |
 | 403 | `CSRF_HEADER_MISSING` | En-tête `X-Requested-With` absent sur une écriture |
 | 403 | `INVALID_CURRENT_PASSWORD` | Mot de passe actuel incorrect (changement de mot de passe ; la session reste valide) |
-| 403 | `SETUP_CODE_INVALID` | Code de configuration incorrect (premier lancement) |
 | 403 | `RECOVERY_PHRASE_INVALID` | Phrase de secours fausse ou incomplète, ou aucune phrase générée (mot de passe oublié) |
 | 404 | `NOT_FOUND` | Élément inconnu, ou adresse inexistante |
 | 400 | `RESTORE_CONFIRMATION_INVALID` | Restauration : le nom recopié n'est pas celui de la base |
@@ -99,7 +98,7 @@ Toutes les erreurs ont la même forme :
 | 409 | `SETUP_ALREADY_DONE` | Le compte existe déjà (création refusée) |
 | 409 | `JELLYFIN_API_KEY_UNREADABLE` | Clé Jellyfin enregistrée illisible (la clé `APP_SECRET_KEY` a changé) |
 | 413 | `PAYLOAD_TOO_LARGE` | Requête de plus de 100 ko |
-| 429 | `TOO_MANY_ATTEMPTS` | Trop d'échecs (connexion, mot de passe actuel, code de configuration) ; attendre la durée de l'en-tête `Retry-After` (secondes) |
+| 429 | `TOO_MANY_ATTEMPTS` | Trop d'échecs (connexion, mot de passe actuel, phrase de secours) ; attendre la durée de l'en-tête `Retry-After` (secondes) |
 | 503 | `JELLYFIN_UNAVAILABLE` | Jellyfin injoignable (images) |
 | 409 | `UPDATES_UNAVAILABLE` | Mise à jour impossible : dépôt ou jeton GitHub non renseigné, installation hors production (ou en démonstration, installation introuvable, clé de signature absente), aucune version plus récente, version sans archive signée |
 | 503 | `MAINTENANCE` | Restauration de la base en cours : toute l'API est indisponible, sauf `/health` et `/maintenance` ; réessayer après le délai de `Retry-After` (secondes) |
@@ -198,7 +197,7 @@ L'application lit les Releases du dépôt GitHub (privé : jeton à portée limi
 | Adresse | À quoi elle sert |
 |---|---|
 | `GET /setup/status` | Sans connexion. `{ "accountCreated", "jellyfinConfigured", "jellyfinRequired", "historyImportPending" }` : le compte existe-t-il, la connexion Jellyfin est-elle enregistrée, est-elle obligatoire (`false` en mode démonstration), et la reprise d'un historique est-elle encore proposée. |
-| `POST /setup/account` | Sans connexion, **une seule fois**. Corps : `{ "setupCode", "username", "password" }`. Le code (dans le journal du backend) se saisit sans tenir compte des majuscules, des espaces ni des tirets. Réponse 201 : l'utilisateur, la fin de validité, la phrase de secours (`recoveryPhrase`, 12 mots, donnée une seule fois) et le cookie. La reprise d'un historique devient proposée. |
+| `POST /setup/account` | Sans connexion, **une seule fois**. Corps : `{ "username", "password" }`, sans code. Réponse 201 : l'utilisateur, la fin de validité, la phrase de secours (`recoveryPhrase`, 12 mots, donnée une seule fois) et le cookie. La reprise d'un historique devient proposée. |
 | `GET /setup/history-import` | `{ "pending", "restore" }` : l'étape est-elle encore proposée, et la reprise en cours ou la dernière (avec son message d'erreur `error`). |
 | `POST /setup/history-import` | **Une seule fois**, juste après la création du compte (sinon 409 `CONFLICT`). Corps brut (`Content-Type: application/octet-stream`) : la sauvegarde SQL d'une autre installation, `.sql.gz` ou `.sql`, 2 Go au plus. Réponse 202 ; voir « Reprendre l'historique d'une autre installation » plus bas. |
 | `POST /setup/history-import/skip` | Passer l'étape : l'utilisateur commence à zéro (204). |
@@ -647,7 +646,7 @@ Chaque fiche renvoie l'élément, ses totaux (`totals`) et quatre fenêtres (`wi
 10. **Le chemin des fichiers n'est jamais renvoyé.** Seul le nom du fichier (`fileName`) l'est.
 11. **Masquer ou supprimer.** Une session masquée (`PATCH /history/{id}`, `POST /history/hide`) disparaît des statistiques et de `/history`, mais reste en base avec ses événements : `hidden=only` la retrouve, `{ "hidden": false }` la rétablit. Une session supprimée (`DELETE /history/{id}`, `POST /history/delete`) est effacée pour de bon, événements compris ; une lecture importée de Jellystat puis supprimée revient si l'on importe de nouveau le même export. Les exclusions d'utilisateurs ou de bibliothèques ne touchent pas à l'historique.
 12. **`PUT /settings/exclusions` remplace les listes.** Envoyer seulement l'utilisateur à exclure réintègre tous les autres : relire d'abord `GET /settings/exclusions`.
-13. **Le code de configuration change à chaque démarrage.** Tant que le compte n'existe pas, seul le code du **dernier** démarrage du backend est accepté : relire le journal après un redémarrage.
+13. **Créer le compte aussitôt.** Tant que le compte n'existe pas, n'importe qui pouvant joindre l'application peut le créer : le faire juste après le premier démarrage, avant d'ouvrir l'accès sur Internet.
 14. **Une sauvegarde n'est pas une archive éternelle.** La rotation supprime les sauvegardes les plus anciennes : téléchargez celles à garder. Seul le fichier `.sql.gz` se restaure.
 15. **Une restauration ferme toutes les sessions.** Après `POST /backups/{id}/restore`, le cookie de session ne vaut plus rien : suivre la fin avec `GET /maintenance` (public), puis se reconnecter avec le mot de passe de la date de la sauvegarde.
 

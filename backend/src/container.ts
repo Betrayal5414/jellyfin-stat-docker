@@ -108,10 +108,8 @@ export interface AppDependencies {
   now: () => Date;
 }
 
-/** Points de substitution pour les tests (horloge, limitation, code de premier lancement…). */
+/** Points de substitution pour les tests (horloge, limitation, Jellyfin…). */
 export interface DependencyOverrides {
-  /** Code de configuration du premier lancement imposé (sinon tiré au hasard). */
-  setupCode?: string;
   jellyfinHttpOptions?: JellyfinHttpOptions;
   realtimeOptions?: Partial<RealtimeOptions>;
   schedulerOptions?: Partial<SchedulerOptions>;
@@ -133,7 +131,7 @@ export function buildDependencies(
   const historyImportFlag = new HistoryImportFlag(settings);
   const jellyfinConnection = new JellyfinConnectionService(settings, config.security.secretKey, overrides.now);
   const accounts = new AccountRepository(db);
-  // Une seule limitation des échecs pour la connexion, le changement de mot de passe et le code du premier lancement.
+  // Une seule limitation des échecs pour la connexion, le changement de mot de passe et la phrase de secours.
   const throttle = overrides.throttle ?? new LoginThrottle();
   const authService = new AuthService({
     sessions: new AuthSessionRepository(db),
@@ -156,11 +154,9 @@ export function buildDependencies(
     auth: authService,
     recovery,
     historyImport: historyImportFlag,
-    throttle,
     dataSource: config.dataSource,
     logger,
     ...(overrides.now ? { now: overrides.now } : {}),
-    ...(overrides.setupCode !== undefined ? { fixedCode: overrides.setupCode } : {}),
   });
 
   const createClient = (connection: JellyfinConnection) => createJellyfinClient(connection, overrides.jellyfinHttpOptions);

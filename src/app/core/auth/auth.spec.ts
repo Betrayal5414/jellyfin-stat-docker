@@ -172,7 +172,7 @@ describe('authentification et appels à l’API', () => {
     const loaded = setup.load();
     http.expectOne(apiUrl('setup/status')).flush({ accountCreated: false, jellyfinConfigured: false, jellyfinRequired: false, historyImportPending: false });
     await loaded;
-    const created = setup.createAccount({ setupCode: 'ABCD-EFGH-JKLM', username: 'secours', password: 'mot-de-passe-long' });
+    const created = setup.createAccount({ username: 'secours', password: 'mot-de-passe-long' });
     const request = http.expectOne(apiUrl('setup/account'));
     expect(request.request.headers.get('X-Requested-With')).toBe('jellyfin-stat');
     request.flush(session);

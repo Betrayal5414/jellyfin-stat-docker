@@ -14,11 +14,9 @@ import { RestoreRefusedError } from '../../services/backups/restore-service.js';
 import { SetupError, type SetupService } from '../../services/auth/setup.service.js';
 import { HttpError } from '../http-error.js';
 import type { SessionCookie } from '../session-cookie.js';
-import { tooManyAttempts } from './auth.controller.js';
 import { RESTORE_REFUSALS, toRestoreDetailDto } from './backups.controller.js';
 
 const createAccountSchema = z.object({
-  setupCode: z.string().trim().min(1).max(64),
   username: z
     .string()
     .trim()
@@ -31,19 +29,9 @@ const createAccountSchema = z.object({
     .max(PASSWORD_MAX_LENGTH),
 });
 
-function toHttpError(error: SetupError): HttpError {
-  switch (error.code) {
-    case 'SETUP_ALREADY_DONE':
-      return new HttpError(409, 'SETUP_ALREADY_DONE', 'Le compte de l’application existe déjà : connectez-vous.');
-    case 'SETUP_CODE_INVALID':
-      return new HttpError(
-        403,
-        'SETUP_CODE_INVALID',
-        'Code de configuration incorrect. Il figure dans les journaux du backend (il change à chaque démarrage).',
-      );
-    case 'TOO_MANY_ATTEMPTS':
-      return tooManyAttempts(error.retryAfterSeconds);
-  }
+/** Seule erreur de l'assistant : le compte existe déjà (`SETUP_ALREADY_DONE`). */
+function toHttpError(_error: SetupError): HttpError {
+  return new HttpError(409, 'SETUP_ALREADY_DONE', 'Le compte de l’application existe déjà : connectez-vous.');
 }
 
 /** Erreurs de la reprise d'historique, toutes levées avant tout changement de la base. */

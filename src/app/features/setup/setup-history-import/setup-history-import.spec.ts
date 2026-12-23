@@ -5,7 +5,9 @@ import { By } from '@angular/platform-browser';
 import type { MaintenanceStatusDto } from '@contracts';
 import { axeViolations, provideTestOptimus } from '../../../../testing/test-helpers';
 import { SetupState } from '../../../core/setup/setup-state';
-import { SetupHistoryImport, historyStepIndex } from './setup-history-import';
+import { ImportDialog } from '../../settings/import-dialog/import-dialog';
+import { SettingsApi } from '../../settings/settings-api';
+import { SetupHistoryImport, historyFileKind, historyStepIndex } from './setup-history-import';
 
 @Component({
   imports: [SetupHistoryImport],
@@ -20,6 +22,8 @@ interface Internals {
   file: ReturnType<typeof signal<File | null>>;
   start(): Promise<void>;
   poll(): Promise<void>;
+  jellystatSucceeded(): void;
+  dialogFileChange(file: File | null): void;
 }
 
 const RUNNING: MaintenanceStatusDto = {
@@ -38,7 +42,12 @@ describe('assistant : reprise de l’historique d’une autre installation', () 
       skipHistoryImport: vi.fn().mockResolvedValue(undefined),
       historyImportDone: vi.fn(),
     };
-    TestBed.configureTestingModule({ imports: [Host], providers: [...provideTestOptimus(), { provide: SetupState, useValue: setup }] });
+    // La boîte d'import Jellystat reste à l'étape de compression : ses étapes sont testées à part.
+    const api = { compress: vi.fn(() => new Promise(() => undefined)) };
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [...provideTestOptimus(), { provide: SetupState, useValue: setup }, { provide: SettingsApi, useValue: api }],
+    });
   });
 
   async function render() {
@@ -100,6 +109,66 @@ describe('assistant : reprise de l’historique d’une autre installation', () 
     await fixture.whenStable();
     expect(element.textContent).toContain('La reprise a échoué : Duplicate entry Rien n’a changé');
     expect(fixture.componentInstance.done()).toBe(false);
+  });
+
+  it('reconnaît le fichier à son extension', () => {
+    expect(historyFileKind('ancien.SQL.GZ')).toBe('backup');
+    expect(historyFileKind('ancien.sql')).toBe('backup');
+    expect(historyFileKind('jellystat-export.json')).toBe('jellystat');
+    expect(historyFileKind('jellystat.jsonl')).toBe('jellystat');
+    expect(historyFileKind('photo.png')).toBeNull();
+  });
+
+  it('présente le nouveau texte, sans encadré d’aide, et accepte les deux formats', async () => {
+    const { element } = await render();
+    expect(element.textContent).toContain('Importez votre historique depuis une sauvegarde de Jellyfin Stat ou de Jellystat');
+    expect(element.querySelector('p-message')).toBeNull();
+    const accept = element.querySelector('input[type="file"]')?.getAttribute('accept') ?? '';
+    expect(accept).toContain('.sql');
+    expect(accept).toContain('.json');
+  });
+
+  it('signale le format du fichier choisi', async () => {
+    const { fixture, element, internals } = await render();
+    internals.file.set(new File(['x'], 'ancien.sql.gz'));
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Sauvegarde Jellyfin Stat');
+    internals.file.set(new File(['{}'], 'jellystat-export.json'));
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Export Jellystat');
+    expect(await axeViolations(element)).toEqual([]);
+  });
+
+  it('ouvre l’import Jellystat pour un export, puis termine l’assistant une fois l’import fait et la boîte fermée', async () => {
+    const { fixture, internals } = await render();
+    const file = new File(['{}'], 'jellystat-export.json');
+    internals.file.set(file);
+    await internals.start();
+    await fixture.whenStable();
+    expect(setup['startHistoryImport']).not.toHaveBeenCalled();
+    const dialog = fixture.debugElement.query(By.directive(ImportDialog)).componentInstance as ImportDialog;
+    expect(dialog.file()).toBe(file);
+
+    // Boîte fermée sans import : l'étape reste affichée.
+    internals.dialogFileChange(null);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.done()).toBe(false);
+
+    // Import réussi puis boîte fermée : l'assistant se termine.
+    internals.jellystatSucceeded();
+    internals.dialogFileChange(null);
+    await fixture.whenStable();
+    expect(setup['skipHistoryImport']).toHaveBeenCalled();
+    expect(fixture.componentInstance.done()).toBe(true);
+  });
+
+  it('refuse un fichier d’un autre format', async () => {
+    const { fixture, element, internals } = await render();
+    internals.file.set(new File(['x'], 'photo.png'));
+    await internals.start();
+    await fixture.whenStable();
+    expect(setup['startHistoryImport']).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Fichier non reconnu');
   });
 
   it('range les étapes du serveur dans celles affichées', () => {

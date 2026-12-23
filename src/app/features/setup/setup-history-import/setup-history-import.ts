@@ -10,6 +10,8 @@ import { SetupState } from '../../../core/setup/setup-state';
 import type { ProgressStep } from '../../../interfaces/progress-step';
 import { RESTORE_POLL_MS, STEP_CLASSES } from '../../settings/restore-dialog/restore-dialog';
 import { Divider } from '@openng/optimus-ui/divider';
+import { Tag } from '@openng/optimus-ui/tag';
+import { ImportDialog } from '../../settings/import-dialog/import-dialog';
 
 /** Étapes affichées pendant la reprise. */
 export const HISTORY_IMPORT_STEPS = ['Envoi du fichier', 'Vérification du fichier', 'Chargement des lectures', 'Calcul des statistiques'];
@@ -19,21 +21,37 @@ const STATE_TEXT: Record<ProgressStep['state'], string> = { done: 'terminé', ac
 /** Taille maximale acceptée par le serveur (2 Go). */
 export const MAX_HISTORY_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 
+/** Format reconnu à l'extension : sauvegarde de Jellyfin Stat (SQL) ou export Jellystat (JSON). */
+export type HistoryFileKind = 'backup' | 'jellystat';
+
+/** Formats acceptés par le choix du fichier. */
+export const HISTORY_FILE_ACCEPT = '.gz,.sql,.json,.jsonl,application/gzip,application/sql,application/json,application/x-ndjson';
+
+/** Reconnaît le fichier à son extension ; `null` : format non pris en charge. */
+export function historyFileKind(name: string): HistoryFileKind | null {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.sql.gz') || lower.endsWith('.sql') || lower.endsWith('.gz')) return 'backup';
+  if (lower.endsWith('.json') || lower.endsWith('.jsonl')) return 'jellystat';
+  return null;
+}
+
 /** Étape affichée pour une étape de la restauration côté serveur. */
 export function historyStepIndex(step: RestoreStatusDto['step']): number {
   return step === 'stats' ? 3 : 2;
 }
 
 /**
- * Dernière étape de l'assistant (facultative) : reprendre l'historique d'une autre installation de
- * Jellyfin Stat à partir d'une de ses sauvegardes SQL. Le compte et la connexion Jellyfin restent
- * ceux de l'assistant. Avancement : envoi (barre), vérification (réponse du serveur), puis les étapes
+ * Dernière étape de l'assistant (facultative) : importer un historique, reconnu à l'extension du
+ * fichier. Un export Jellystat (`.json`, `.jsonl`) ouvre la boîte d'import des paramètres
+ * (simulation, récapitulatif, import) ; l'assistant se termine quand elle est fermée après un import
+ * réussi. Une sauvegarde de Jellyfin Stat (SQL) reprend l'historique d'une autre installation ; le
+ * compte et la connexion Jellyfin restent ceux de l'assistant. Avancement : envoi (barre), vérification (réponse du serveur), puis les étapes
  * de la restauration lues dans `GET /maintenance`. Échec : message, et la base revient à son état
  * d'avant ; l'utilisateur peut réessayer ou passer.
  */
 @Component({
   selector: 'app-setup-history-import',
-  imports: [Button, FileUpload, Message, ProgressBar, Divider],
+  imports: [Button, FileUpload, Message, ProgressBar, Divider, Tag, ImportDialog],
   templateUrl: './setup-history-import.html',
   styleUrl: './setup-history-import.css',
 })
@@ -44,6 +62,15 @@ export class SetupHistoryImport {
   readonly done = output<void>();
 
   protected readonly file = signal<File | null>(null);
+  protected readonly kind = computed(() => {
+    const file = this.file();
+    return file ? historyFileKind(file.name) : null;
+  });
+  protected readonly accept = HISTORY_FILE_ACCEPT;
+  /** Export Jellystat transmis à la boîte d'import (ouverte tant qu'il est défini). */
+  protected readonly jellystatFile = signal<File | null>(null);
+  /** Import Jellystat réussi : la fermeture de la boîte termine l'assistant. */
+  private jellystatImported = false;
   /** `choose` : choix du fichier ; ensuite, l'étape affichée (index de `HISTORY_IMPORT_STEPS`). */
   protected readonly phase = signal<'choose' | 'running'>('choose');
   protected readonly stepIndex = signal(0);
@@ -98,6 +125,15 @@ export class SetupHistoryImport {
     const file = this.file();
     if (!file || this.phase() === 'running') return;
     this.error.set(null);
+    const kind = historyFileKind(file.name);
+    if (kind === null) {
+      this.error.set('Fichier non reconnu : choisissez une sauvegarde de Jellyfin Stat (.sql.gz, .sql) ou un export Jellystat (.json).');
+      return;
+    }
+    if (kind === 'jellystat') {
+      this.jellystatFile.set(file);
+      return;
+    }
     this.rollingBack.set(false);
     this.uploadRatio.set(0);
     this.stepIndex.set(0);
@@ -126,6 +162,17 @@ export class SetupHistoryImport {
     } finally {
       this.skipping.set(false);
     }
+  }
+
+  /** Import Jellystat terminé avec succès. */
+  protected jellystatSucceeded(): void {
+    this.jellystatImported = true;
+  }
+
+  /** Boîte d'import fermée : après un import réussi, l'étape est faite et l'assistant se termine. */
+  protected dialogFileChange(file: File | null): void {
+    this.jellystatFile.set(file);
+    if (!file && this.jellystatImported) void this.skip();
   }
 
   /** Lit l'avancement ; une erreur passagère (réseau) est ignorée, l'appel suivant reprendra. */

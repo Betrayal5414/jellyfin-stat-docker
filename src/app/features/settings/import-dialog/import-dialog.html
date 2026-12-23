@@ -52,8 +52,10 @@
   }
 
   <ng-template #footer>
-    @if (failed() || stage() === 'done') {
+    @if (failed()) {
       <p-button label="Fermer" severity="secondary" (onClick)="close()" />
+    } @else if (stage() === 'done') {
+      <p-button [label]="doneLabel()" severity="secondary" (onClick)="close()" />
     } @else if (stage() === 'ready') {
       <p-button label="Annuler" severity="secondary" [text]="true" [disabled]="applying()" (onClick)="close()" />
       <p-button label="Importer" icon="ti ti-database-import" [loading]="applying()" (onClick)="apply()" />

@@ -11,34 +11,6 @@
 		<p-floatlabel variant="on">
 			<input
 				pInputText
-				id="code-configuration"
-				type="text"
-				autocomplete="one-time-code"
-				autocapitalize="characters"
-				spellcheck="false"
-				[fluid]="true"
-				[formField]="accountForm.setupCode"
-				[attr.aria-invalid]="showError('setupCode')"
-				[attr.aria-describedby]="
-					showError('setupCode') ? 'code-configuration-erreur' : 'code-configuration-aide'
-				"
-			/>
-			<label for="code-configuration">Code de configuration</label>
-		</p-floatlabel>
-		@if (showError('setupCode')) {
-			<p-message id="code-configuration-erreur" severity="error" size="small" variant="simple"
-				>Saisissez le code de configuration.</p-message
-			>
-		}
-		<small id="code-configuration-aide" class="text-muted-color">
-			Écrit dans les journaux du backend au lancement de l'api, sous la forme ABCD-EFGH-JKLM.
-		</small>
-	</div>
-
-	<div class="field">
-		<p-floatlabel variant="on">
-			<input
-				pInputText
 				id="nom-compte"
 				type="text"
 				autocomplete="username"

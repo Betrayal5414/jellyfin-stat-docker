@@ -46,7 +46,7 @@ await runCli(async () => {
     'backend démarré',
   );
 
-  // Premier lancement : sans compte, le code de configuration est écrit dans les journaux.
+  // Premier lancement : sans compte, les journaux invitent à le créer.
   await deps.setup.initialize();
   // Sessions restées ouvertes (arrêt pendant une lecture), puis suivi des lectures en temps réel.
   await deps.sessionBuilder.initialize();

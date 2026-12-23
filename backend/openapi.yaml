@@ -8,8 +8,8 @@ info:
     Requêtes prêtes à l'emploi : collection Bruno du dossier `bruno/`.
 
     **Premier lancement.** Tant qu'aucun compte n'existe, `GET /setup/status` renvoie
-    `accountCreated: false` et `POST /setup/account` crée le compte unique de l'application, avec le
-    code de configuration écrit dans les journaux du backend au démarrage.
+    `accountCreated: false` et `POST /setup/account` crée le compte unique de l'application, sans code :
+    la première personne qui ouvre l'application crée le compte.
 
     **Connexion.** `POST /auth/login` (ou la création du compte) dépose le cookie de session
     `jfs_session` (HttpOnly, SameSite=Strict). Toutes les routes exigent ce cookie, sauf
@@ -558,12 +558,9 @@ paths:
       operationId: createAccount
       summary: Créer le compte de l'application
       description: |
-        Route publique, utilisable **une seule fois**. Exige le code de configuration écrit dans les
-        journaux du backend au démarrage (« Code de configuration à saisir dans l'assistant :
-        ABCD-EFGH-JKLM »), saisi sans tenir compte de la casse, des espaces ni des tirets. Le code
-        change à chaque démarrage tant que le compte n'existe pas. Ouvre aussitôt une session
-        (cookie `jfs_session`) et renvoie la première série de **codes de secours**, montrée une
-        seule fois. Mêmes limites de tentatives que la connexion.
+        Route publique, utilisable **une seule fois**, sans code : la première personne qui ouvre
+        l'application crée le compte. Ouvre aussitôt une session (cookie `jfs_session`) et renvoie la
+        **phrase de secours** (12 mots), montrée une seule fois.
       security: []
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
@@ -572,28 +569,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateAccountRequest' }
-            example: { setupCode: ABCD-EFGH-JKLM, username: admin, password: mot-de-passe-exemple }
+            example: { username: admin, password: mot-de-passe-exemple }
       responses:
         '201':
-          description: Compte créé et session ouverte (en-tête `Set-Cookie`), codes de secours.
+          description: Compte créé et session ouverte (en-tête `Set-Cookie`), phrase de secours.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CreateAccountResponse' }
               example: { user: { id: account, name: admin }, expiresAt: '2026-11-30T12:00:00.000Z', recoveryPhrase: [abeille, élève, zèbre, acajou, wagon, yacht, adéquat, zeste, voyage, abolir, académie, zoologie] }
         '400': { $ref: '#/components/responses/ValidationError' }
         '403':
-          description: '`SETUP_CODE_INVALID` (code incorrect) ou `CSRF_HEADER_MISSING`.'
+          description: '`CSRF_HEADER_MISSING`.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: SETUP_CODE_INVALID, message: Code de configuration incorrect. } }
         '409':
           description: '`SETUP_ALREADY_DONE` : le compte existe déjà.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '429':
-          description: '`TOO_MANY_ATTEMPTS` : trop d''essais de code (en-tête `Retry-After`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -2587,7 +2578,6 @@ components:
         - TOO_MANY_ATTEMPTS
         - SETUP_REQUIRED
         - SETUP_ALREADY_DONE
-        - SETUP_CODE_INVALID
         - JELLYFIN_NOT_CONFIGURED
         - JELLYFIN_UNAVAILABLE
         - JELLYFIN_API_KEY_MISSING
@@ -2677,9 +2667,8 @@ components:
         historyImportPending: { type: boolean, description: 'Dernière étape encore proposée : reprendre (ou non) l''historique d''une autre installation.' }
     CreateAccountRequest:
       type: object
-      required: [setupCode, username, password]
+      required: [username, password]
       properties:
-        setupCode: { type: string, minLength: 1, maxLength: 64 }
         username:
           type: string
           minLength: 1

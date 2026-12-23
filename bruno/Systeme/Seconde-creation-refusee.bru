@@ -16,7 +16,6 @@ headers {
 
 body:json {
   {
-    "setupCode": "AAAA-BBBB-CCCC",
     "username": "intrus",
     "password": "mot-de-passe-de-test"
   }
@@ -24,7 +23,7 @@ body:json {
 
 docs {
   Le compte ne se crée qu'une fois : une fois l'assistant terminé, toute nouvelle création est
-  refusée (409 `SETUP_ALREADY_DONE`), quel que soit le code. Rien n'est modifié.
+  refusée (409 `SETUP_ALREADY_DONE`). Rien n'est modifié.
 }
 
 tests {

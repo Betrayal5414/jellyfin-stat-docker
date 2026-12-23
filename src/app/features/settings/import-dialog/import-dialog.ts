@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import type { ImportListResponse, ImportRunDto } from '@contracts';
 import { Button } from '@openng/optimus-ui/button';
 import { Dialog } from '@openng/optimus-ui/dialog';
@@ -43,6 +43,10 @@ export class ImportDialog {
   readonly file = model<File | null>(null);
   /** La liste des imports est à relire (import lancé, puis terminé). */
   readonly imported = output<void>();
+  /** Import réel terminé avec succès (l'assistant de premier lancement se termine à la fermeture). */
+  readonly succeeded = output<void>();
+  /** Libellé du bouton qui ferme la boîte une fois l'import terminé. */
+  readonly doneLabel = input('Fermer');
 
   protected readonly stage = signal<ImportStage>('compressing');
   protected readonly failed = signal(false);
@@ -135,6 +139,7 @@ export class ImportDialog {
       this.imported.emit();
       if (result.status === 'success') {
         this.stage.set('done');
+        this.succeeded.emit();
       } else {
         this.fail('L’import a échoué : rien n’a été enregistré. Détail dans la liste des imports.');
       }

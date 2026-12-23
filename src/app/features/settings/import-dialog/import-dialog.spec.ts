@@ -140,12 +140,33 @@ describe('boîte de dialogue d’import Jellystat', () => {
     expect(fixture.componentInstance.file()).toBeNull();
   });
 
+  it('annonce un import réussi et nomme son dernier bouton comme demandé (assistant : « Terminer »)', async () => {
+    const fixture = await open();
+    fixture.componentRef.setInput('doneLabel', 'Terminer');
+    const succeeded = vi.fn();
+    fixture.componentInstance.succeeded.subscribe(succeeded);
+    await toReady(fixture);
+    vi.spyOn(api, 'applyImport').mockResolvedValue({ accepted: true });
+    await toImporting(fixture);
+    expect(succeeded).not.toHaveBeenCalled();
+    await finishImport(fixture, 'success');
+    expect(succeeded).toHaveBeenCalledTimes(1);
+    const labels = [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].map((button) => button.textContent?.trim());
+    expect(labels).toContain('Terminer');
+    expect(labels).not.toContain('Fermer');
+    fixture.componentRef.setInput('file', null);
+    await fixture.whenStable();
+  });
+
   it('signale un import en échec dans le stepper', async () => {
     const fixture = await open();
+    const succeeded = vi.fn();
+    fixture.componentInstance.succeeded.subscribe(succeeded);
     await toReady(fixture);
     vi.spyOn(api, 'applyImport').mockResolvedValue({ accepted: true });
     await toImporting(fixture);
     await finishImport(fixture, 'failed');
+    expect(succeeded).not.toHaveBeenCalled();
     expect(stepTexts()[4]).toBe('Import (en échec)');
     expect(dialog()?.textContent).toContain('L’import a échoué');
     fixture.componentRef.setInput('file', null);

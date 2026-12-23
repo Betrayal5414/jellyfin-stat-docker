@@ -1,7 +1,7 @@
 # Jellyfin Stat with Docker Compose: the application and its MariaDB database.
 #   1. copy .env.example to .env and choose the two passwords;
 #   2. docker compose up -d;
-#   3. open http://<machine>:3000 and follow the wizard (setup code: docker compose logs app).
+#   3. open http://<machine>:3000 right away and create your account in the wizard.
 # Update: docker compose pull && docker compose up -d
 name: jellyfin-stat
 

@@ -11,9 +11,7 @@ au **premier lancement**, dans l'interface :
 
 1. Démarrer le backend (`npm run backend:dev`) et le frontend (`npm start`).
 2. Ouvrir <http://localhost:4200> : l'assistant « Premier lancement » s'affiche.
-3. Recopier le **code de configuration** affiché dans le terminal du backend
-   (`Code de configuration à saisir dans l'assistant : ABCD-EFGH-JKLM`), choisir un identifiant
-   et un mot de passe (12 caractères au moins).
+3. Choisir un identifiant et un mot de passe (12 caractères au moins) : aucun code n'est demandé.
 4. Saisir l'adresse de Jellyfin et sa clé API (*Tableau de bord* → *Avancé* → *Clés API*).
 
 Ce sont cet identifiant et ce mot de passe que Bruno utilise (secrets `username` et `password`).

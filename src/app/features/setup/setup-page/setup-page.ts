@@ -47,7 +47,7 @@ export class SetupPage {
   protected readonly status = this.setup.status;
   protected readonly retrying = signal(false);
   protected readonly recoveryPhrase = this.setup.recoveryPhrase;
-  protected readonly steps = ['Compte', 'Phrase de secours', 'Jellyfin', 'Historique'];
+  protected readonly steps = ['Compte', 'Phrase de secours', 'Jellyfin', 'Import'];
   /** Étape Jellyfin passée (mode démonstration) pendant cette visite. */
   private readonly jellyfinSkipped = signal(false);
   protected readonly step = computed(() => {

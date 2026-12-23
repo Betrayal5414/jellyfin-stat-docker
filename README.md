@@ -60,12 +60,9 @@ key** (Jellyfin: Dashboard → API Keys → "+").
    ```
    docker compose up -d
    ```
-4. Open `http://<machine-address>:3000`. The first-run wizard asks for a **setup code**, written in the
-   application logs:
-   ```
-   docker compose logs app
-   ```
-   The wizard then creates your account and asks for the Jellyfin address and API key.
+4. Open `http://<machine-address>:3000` right away: the first-run wizard creates your account (username
+   and password, no code), then asks for the Jellyfin address and API key. Until the account exists,
+   anyone who can reach the address can create it, so create it before opening access from the Internet.
 
 ## Updating
 
@@ -89,10 +86,11 @@ On start, if the new version changes the database, a backup is made first. It ap
   Jellyfin API key. If it is lost, enter the API key again in "Paramètres → Jellyfin" (Settings → Jellyfin).
 - **Backups**: "Paramètres → Données" (Settings → Data). They are scheduled, and can be downloaded and
   restored from the interface. The files are in the `app-data` volume, under `backups/`.
-- **Take over the history of another Jellyfin Stat installation**: last step of the first-run wizard (upload
-  an SQL backup of the old installation, connected to the same Jellyfin).
-- **Import a Jellystat history**: "Paramètres → Données → Import Jellystat" (Settings → Data → Jellystat
-  import), from a Jellystat JSONL export.
+- **Bring your history**: last step of the first-run wizard ("Import"). Upload either an SQL backup of
+  another Jellyfin Stat installation (connected to the same Jellyfin) or a Jellystat export (`.json`); the
+  file type is recognised on its own.
+- **Import a Jellystat history later**: "Paramètres → Données → Import Jellystat" (Settings → Data →
+  Jellystat import), from the same Jellystat export.
 
 ## Reverse proxy
 

@@ -21,7 +21,6 @@ export type ApiErrorCode =
   | 'TOO_MANY_ATTEMPTS'
   | 'SETUP_REQUIRED'
   | 'SETUP_ALREADY_DONE'
-  | 'SETUP_CODE_INVALID'
   | 'JELLYFIN_NOT_CONFIGURED'
   | 'JELLYFIN_UNAVAILABLE'
   | 'JELLYFIN_API_KEY_MISSING'
@@ -170,11 +169,10 @@ export interface SetupStatusResponse {
 }
 
 /**
- * Création du compte (`POST /setup/account`, route publique, possible une seule fois). Le code de
- * configuration est écrit dans les journaux du backend au démarrage. Réponse : session ouverte.
+ * Création du compte (`POST /setup/account`, route publique, possible une seule fois : la première
+ * personne qui ouvre l'application crée le compte). Réponse : session ouverte.
  */
 export interface CreateAccountRequest {
-  setupCode: string;
   username: string;
   password: string;
 }
