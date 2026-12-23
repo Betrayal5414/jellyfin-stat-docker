@@ -14,10 +14,11 @@ import { apiErrorCode, apiErrorMessage } from '../../../core/api/api';
 import { UpdatesService } from '../../../core/updates/updates.service';
 import { ReleaseNotes } from '../../../shared/ui/release-notes/release-notes';
 
-export const UNAVAILABLE_LABELS: Record<UpdatesUnavailableReason, string> = {
+/** Pourquoi l'installation depuis l'interface manque. Docker : rien à expliquer, la commande suffit. */
+export const UNAVAILABLE_LABELS: Record<UpdatesUnavailableReason, string | null> = {
   not_production: 'La mise à jour depuis l’interface ne se fait que sur le serveur, en production. La vérification des versions reste possible ici.',
   demo: 'Pas de mise à jour en mode démonstration.',
-  docker: 'Installation Docker : une nouvelle version s’installe en téléchargeant la nouvelle image.',
+  docker: null,
   install_not_found: 'Installation introuvable : le dossier qui contient bin/ssh-entry.sh n’a pas été trouvé (variable APP_HOME de .env).',
   signing_key_missing: 'Cette version ne contient pas la clé publique de signature : la mise à jour depuis l’interface est désactivée.',
 };
@@ -56,7 +57,6 @@ export class UpdateSettings {
 
   protected readonly status = this.updates.status;
   protected readonly loaded = signal(false);
-  protected readonly unavailableLabels = UNAVAILABLE_LABELS;
   protected readonly barTokens = { root: { height: '0.375rem' } };
 
   protected readonly checking = signal(false);
@@ -74,6 +74,10 @@ export class UpdateSettings {
   /** Image Docker : versions vérifiées sans jeton, mise à jour par la commande `docker compose`. */
   protected readonly isDocker = computed(() => this.status()?.unavailableReason === 'docker');
   protected readonly dockerCommand = DOCKER_UPDATE_COMMAND;
+  protected readonly unavailableLabel = computed(() => {
+    const reason = this.status()?.unavailableReason;
+    return reason ? UNAVAILABLE_LABELS[reason] : null;
+  });
   protected readonly stepLabel = computed(() => {
     const state = this.install()?.state;
     return state === 'downloading' || state === 'verifying' || state === 'installing' ? INSTALL_STEPS[state] : '';

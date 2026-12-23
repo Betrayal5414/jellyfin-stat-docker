@@ -69,6 +69,7 @@ describe('UpdateSettings', () => {
   it('explique pourquoi l’installation n’est pas possible, et cache le bouton', async () => {
     const { element } = await render(status({ available: false, unavailableReason: 'not_production' }));
     expect(element.querySelector('p-message')?.textContent).toContain('en production');
+    expect(element.textContent).not.toContain('Versions publiées sur GitHub');
     expect([...element.querySelectorAll('button')].some((b) => b.textContent?.includes('Mettre à jour vers'))).toBe(false);
   });
 
@@ -81,6 +82,13 @@ describe('UpdateSettings', () => {
       expect(element.querySelector('#jeton-github')).toBeNull();
       expect(element.querySelector('#depot-github')).toBeNull();
       expect(element.textContent).not.toContain('Dépôt GitHub');
+    });
+
+    it('n’affiche ni message d’explication ni sous-titre', async () => {
+      const { element } = await render(docker({ updateAvailable: false }));
+      expect(element.querySelector('p-message')).toBeNull();
+      expect(element.textContent).not.toContain('Installation Docker');
+      expect(element.textContent).not.toContain('Versions publiées sur GitHub');
     });
 
     it('permet de vérifier les versions sans jeton', async () => {

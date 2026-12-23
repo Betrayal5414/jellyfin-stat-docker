@@ -2,6 +2,18 @@
 
 Changes to Jellyfin Stat, release by release.
 
+## [1.5.2] - 2026-12-23
+
+### Highlights
+- **Lighter updates card**: no more subtitle, and no more explanation message for a Docker installation.
+
+### Details
+
+#### Settings → About: lighter updates card
+- The "Versions publiées sur GitHub" (versions published on GitHub) subtitle is removed from the "Mises à jour" (updates) card.
+- Docker installation: the message "Installation Docker : une nouvelle version s’installe en téléchargeant la nouvelle image." (a new version installs by pulling the new image) is removed; the update command is still shown when a new version exists. Messages for the other cases are unchanged.
+- API unchanged.
+
 ## [1.5.1] - 2026-12-23
 
 ### Highlights
