@@ -1,0 +1,131 @@
+:host {
+  display: block;
+}
+
+/*
+ * Une tâche : icône d'état centrée en hauteur, nom et rôle, puis dates et réglages en dessous ; dès 96rem, tout sur une ligne
+ * (plus bas dans ce fichier).
+ */
+.job {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon name name'
+    'icon when controls';
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.job:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.job__icon {
+  grid-area: icon;
+  font-size: 1.25rem;
+}
+
+.job__name {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.job__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* « Dernière » et « Prochaine » l'une sous l'autre, valeurs alignées. */
+.job__when {
+  grid-area: when;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0 0.5rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.job__when dt {
+  color: var(--p-text-muted-color);
+}
+
+.job__controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.job__switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Dernière ligne de la carte : lien du journal. */
+.journal {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.run-error {
+  margin: 0 0 0.5rem;
+  color: var(--p-red-600);
+  overflow-wrap: anywhere;
+}
+
+:host-context(.app-dark) .run-error {
+  color: var(--p-red-300);
+}
+
+.payload {
+  max-height: 20rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/*
+ * Grand écran : une ligne par tâche ; colonnes alignées d'une tâche à l'autre (sous-grille), réglages
+ * dans les colonnes de la grille.
+ */
+@media (min-width: 96rem) {
+  .jobs {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    column-gap: 1.5rem;
+  }
+
+  .job {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-areas: 'icon name when controls controls controls';
+  }
+
+  .job__controls {
+    display: contents;
+  }
+}

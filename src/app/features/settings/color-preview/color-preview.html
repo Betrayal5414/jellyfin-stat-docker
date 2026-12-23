@@ -1,0 +1,8 @@
+<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+  @for (chart of charts(); track chart.count) {
+    <div class="min-w-0">
+      <span class="text-sm font-semibold" role="heading" aria-level="3">{{ chart.title }}</span>
+      <p-chart class="mt-1" type="bar" [data]="chart.data" [options]="chart.options" height="6rem" [ariaLabel]="chart.label" />
+    </div>
+  }
+</div>

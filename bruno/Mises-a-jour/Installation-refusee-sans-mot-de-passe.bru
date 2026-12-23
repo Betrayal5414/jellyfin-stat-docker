@@ -1,0 +1,31 @@
+meta {
+  name: Installation refusée sans mot de passe
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/updates/install
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {}
+}
+
+docs {
+  Installer une version exige le mot de passe du compte (`password`). Sans lui, la demande est refusée
+  avant toute vérification : rien n'est téléchargé ni installé, et aucune tentative n'est comptée.
+}
+
+tests {
+  test("l'installation exige le mot de passe", function() {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+  });
+}

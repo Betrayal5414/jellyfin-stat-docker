@@ -1,0 +1,32 @@
+meta {
+  name: Statistiques d'une série
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/items/{{statsSeriesId}}/stats
+  body: none
+  auth: none
+}
+
+docs {
+  Première série de « Séries les plus regardées » (tous ses épisodes). Fonctionne aussi avec
+  l'identifiant d'une saison ou d'un épisode.
+}
+
+script:pre-request {
+  if (!bru.getVar("statsSeriesId")) bru.setVar("statsSeriesId", "ffffffffffffffffffffffffffffffff");
+}
+
+tests {
+  test("série : statistiques, ou 404 si la base ne contient encore aucune lecture", function() {
+    if (res.status === 404) {
+      expect(res.body.error.code).to.equal("NOT_FOUND");
+      return;
+    }
+    expect(res.status).to.equal(200);
+    const keys = res.body.windows.map(function(w) { return w.key; });
+    expect(keys).to.deep.equal(["today", "last7Days", "last30Days", "all"]);
+  });
+}

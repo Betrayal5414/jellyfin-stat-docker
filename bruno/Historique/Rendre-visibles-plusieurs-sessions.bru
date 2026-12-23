@@ -1,0 +1,33 @@
+meta {
+  name: Rendre visibles plusieurs sessions
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/history/hide
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "ids": [{{sessionId}}],
+    "hidden": false
+  }
+}
+
+docs {
+  Annule « Masquer plusieurs sessions » : la session compte de nouveau dans les statistiques.
+}
+
+tests {
+  test("la session est de nouveau visible", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.updated).to.equal(bru.getVar("sessionId") === 999999999 ? 0 : 1);
+  });
+}

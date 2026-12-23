@@ -1,0 +1,64 @@
+:host {
+  display: block;
+}
+
+.session {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+}
+
+.session + .session {
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/* Le bouton qui ouvre le détail occupe la ligne, sauf l'étiquette d'état et le menu ⋮. */
+.session__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--p-border-radius-md);
+}
+
+.session__open:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
+/* Survol : titre en couleur d'accent (l'affiche s'éclaircit et zoome, entrée `highlighted`). */
+.session__open:hover .session__title {
+  color: var(--p-primary-color);
+}
+
+.session__poster {
+  flex-shrink: 0;
+  width: 2.5rem;
+}
+
+.session__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.session__title,
+.session__meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session__title {
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.session__meta {
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}

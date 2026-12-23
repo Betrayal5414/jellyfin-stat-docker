@@ -1,0 +1,41 @@
+<div class="setup">
+  <header class="setup__toolbar">
+    <app-theme-toggle />
+  </header>
+
+  <main class="setup__main">
+    <div class="setup__intro">
+      <app-logo [size]="56" class="mx-auto" />
+      <h1 class="setup__title">Bienvenue dans {{ appName }}</h1>
+    </div>
+
+    @if (status(); as current) {
+      <app-progress-steps [labels]="steps" [active]="step()" label="Étapes de la configuration" />
+      <p-card>
+        @switch (step()) {
+          @case (0) {
+            <app-setup-account-form />
+          }
+          @case (1) {
+            <app-setup-recovery-phrase [words]="recoveryPhrase() ?? []" (done)="phraseNoted()" />
+          }
+          @case (2) {
+            <app-setup-jellyfin-form [optional]="!current.jellyfinRequired" (done)="jellyfinDone()" />
+          }
+          @default {
+            <app-setup-history-import (done)="finish()" />
+          }
+        }
+      </p-card>
+    } @else {
+      <p-card>
+        <div class="setup__error">
+          <p-message severity="error" icon="ti ti-alert-triangle">
+            Le serveur ne répond pas. Vérifiez que le backend est démarré, puis réessayez.
+          </p-message>
+          <p-button label="Réessayer" icon="ti ti-refresh" [loading]="retrying()" (onClick)="retry()" />
+        </div>
+      </p-card>
+    }
+  </main>
+</div>

@@ -1,0 +1,22 @@
+meta {
+  name: Méthodes de lecture
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/stats/play-methods
+  body: none
+  auth: none
+}
+
+docs {
+  Lecture directe (DirectPlay), flux direct (DirectStream) ou transcodage (Transcode) ; null si inconnue.
+}
+
+tests {
+  test("la répartition est renvoyée", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+  });
+}

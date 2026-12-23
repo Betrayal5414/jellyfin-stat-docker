@@ -1,0 +1,89 @@
+<p-dialog
+  [header]="running() ? 'Restauration en cours' : 'Restaurer cette sauvegarde ?'"
+  [visible]="visible()"
+  (visibleChange)="$event || close()"
+  [modal]="true"
+  [closable]="!running()"
+  closeAriaLabel="Fermer"
+  [closeOnEscape]="!running()"
+  [draggable]="false"
+  [style]="{ width: '36rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  @if (backup(); as current) {
+    @if (running()) {
+      <p class="mb-4 text-sm text-muted-color">
+        Sauvegarde du {{ current.createdAt | date: "dd/MM/yyyy 'à' HH:mm" }}. Ne fermez pas cette page.
+      </p>
+      <!-- Barre décorative : l'avancement est donné par la liste des étapes. -->
+      <p-progressbar class="block mb-4" [value]="percent()" [showValue]="false" [dt]="barTokens" aria-hidden="true" />
+      <ol class="flex flex-col gap-2.5" aria-label="Étapes de la restauration">
+        @for (step of steps(); track step.value) {
+          <li class="flex items-center gap-2.5" [class]="stepClasses[step.state]">
+            @switch (step.state) {
+              @case ('done') {
+                <i class="ti ti-check" aria-hidden="true"></i>
+              }
+              @case ('active') {
+                <i class="ti ti-loader-2 text-primary animate-spin motion-reduce:animate-none" aria-hidden="true"></i>
+              }
+              @case ('failed') {
+                <i class="ti ti-x" aria-hidden="true"></i>
+              }
+              @default {
+                <i class="ti ti-circle" aria-hidden="true"></i>
+              }
+            }
+            <span>{{ step.label }}<span class="sr-only"> : {{ step.stateText }}</span></span>
+          </li>
+        }
+      </ol>
+      <p class="sr-only" aria-live="polite">{{ currentStep() }}</p>
+    } @else {
+      <form [formRoot]="confirmForm" class="flex flex-col gap-4" aria-labelledby="restauration-resume">
+        <p id="restauration-resume">
+          Tout le contenu actuel de la base sera remplacé par celui de la sauvegarde du
+          <strong>{{ current.createdAt | date: "dd/MM/yyyy 'à' HH:mm" }}</strong>.
+        </p>
+        <ul class="flex flex-col gap-1.5 pl-5 list-disc">
+          <li>Une sauvegarde de sécurité de l’état actuel est faite d’abord. Elle permet de revenir en arrière.</li>
+          <li>Les lectures enregistrées depuis cette date seront perdues.</li>
+          <li>Le mot de passe redevient celui de cette date. Vous serez déconnecté.</li>
+          <li>Les statistiques sont ensuite reconstruites. L’application est indisponible pendant l’opération.</li>
+        </ul>
+
+        @if (error(); as message) {
+          <p-message severity="error" icon="ti ti-alert-triangle">{{ message }}</p-message>
+        }
+
+        <div class="flex flex-col gap-2">
+          <label for="restauration-confirmation">
+            Pour confirmer, saisissez le nom de la base : <code class="font-semibold">{{ databaseName() }}</code>
+          </label>
+          <input
+            pInputText
+            id="restauration-confirmation"
+            type="text"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            [fluid]="true"
+            [formField]="confirmForm.confirm"
+          />
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <p-button type="button" label="Annuler" severity="secondary" [text]="true" (onClick)="close()" />
+          <p-button
+            type="submit"
+            label="Restaurer"
+            icon="ti ti-restore"
+            severity="danger"
+            [disabled]="!matches()"
+            [loading]="submitting()"
+          />
+        </div>
+      </form>
+    }
+  }
+</p-dialog>

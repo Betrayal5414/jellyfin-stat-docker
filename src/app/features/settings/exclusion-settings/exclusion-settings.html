@@ -1,0 +1,128 @@
+@if (exclusions.hasValue()) {
+	<div class="flex flex-col gap-6">
+		@if (!phone()) {
+			<!-- Suit le défilement, sous la barre haute, tant qu'il reste une modification à enregistrer. -->
+			<div class="border rounded-md top-20 z-1" [class]="status() === 'ok' ? 'border-transparent' : 'sticky shadow-lg border-surface'">
+				<ng-container [ngTemplateOutlet]="saveCard"/>
+			</div>
+		}
+
+		<div class="cards">
+			<p-card
+					role="region"
+					aria-labelledby="titre-exclusions-utilisateurs"
+					subheader="Un utilisateur exclu ne compte plus dans les statistiques. Ses lectures restent dans l’historique."
+					[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+			>
+				<!-- Titre et nombre d'exclus (choix en cours, enregistrés ou non) : l'étiquette n'appartient pas au titre. -->
+				<ng-template #title>
+					<span id="titre-exclusions-utilisateurs" role="heading" aria-level="2">Utilisateurs</span>
+					<p-tag [value]="userSummary().value" [severity]="userSummary().severity"/>
+				</ng-template>
+				<!-- Barre d'outils : recherche, filtre par état, retour en arrière rapide. -->
+				<div class="flex flex-wrap items-center gap-3 mt-2 sm:mb-4">
+					<p-iconfield class="flex-1 min-w-48 lg:max-w-md">
+						<p-inputicon class="ti ti-search" aria-hidden="true"/>
+						<input
+								pInputText
+								[fluid]="true"
+								type="search"
+								[ngModel]="userQuery()"
+								(ngModelChange)="userQuery.set($event)"
+								placeholder="Rechercher un utilisateur"
+								aria-label="Rechercher un utilisateur"
+						/>
+					</p-iconfield>
+					<p-selectbutton appSelectionPill
+							class="max-sm:w-full"
+							styleClass="max-sm:flex-auto max-sm:text-sm"
+							[pt]="phoneButtons"
+							[options]="userFilters()"
+							optionLabel="label"
+							optionValue="value"
+							[ngModel]="userFilter()"
+							(ngModelChange)="userFilter.set($event ?? 'all')"
+							[allowEmpty]="false"
+							aria-label="Afficher les utilisateurs"
+					/>
+					<p-button class="sm:ms-auto" label="Tout inclure" [text]="true" size="small" [disabled]="draft().excludedUserIds.size === 0" (onClick)="includeAll()"/>
+				</div>
+
+				<ul class="tiles">
+					@for (user of shownUsers(); track user.id) {
+						<li class="max-sm:border-t max-sm:first:border-t-0 border-surface">
+							<app-exclusion-item
+									[inputId]="'utilisateur-' + user.id"
+									[name]="user.name"
+									[note]="userNote(user)"
+									[switchLabel]="'Compter ' + user.name + ' dans les statistiques'"
+									[checked]="isCounted(user.id)"
+									(checkedChange)="setCounted(user.id, $event)"
+							>
+								<app-user-avatar [userId]="user.id" [name]="user.name" [imageTag]="user.primaryImageTag"/>
+							</app-exclusion-item>
+						</li>
+					} @empty {
+						<li class="py-3">{{ users().length === 0 ? 'Aucun utilisateur connu : lancez une synchronisation du catalogue.' : 'Aucun utilisateur ne correspond.' }}</li>
+					}
+				</ul>
+			</p-card>
+
+			<p-card
+					role="region"
+					aria-labelledby="titre-exclusions-bibliotheques"
+					subheader="Une bibliothèque non suivie ne compte plus dans les statistiques. Ses lectures restent dans l’historique."
+					[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+			>
+				<ng-template #title>
+					<span id="titre-exclusions-bibliotheques" role="heading" aria-level="2">Bibliothèques</span>
+					<p-tag [value]="librarySummary().value" [severity]="librarySummary().severity"/>
+				</ng-template>
+				<ul class="mt-2 tiles tiles--libraries">
+					@for (library of libraries(); track library.id) {
+						<li class="max-sm:border-t max-sm:first:border-t-0 border-surface">
+							<app-exclusion-item
+									[inputId]="'bibliotheque-' + library.id"
+									[name]="library.name"
+									[note]="libraryNote(library)"
+									[switchLabel]="'Suivre la bibliothèque ' + library.name"
+									[disabled]="!library.supported"
+									[checked]="library.supported && isTracked(library.id)"
+									(checkedChange)="setTracked(library.id, $event)"
+							>
+								<span class="grid text-lg rounded-md size-8 shrink-0 place-items-center bg-emphasis text-muted-color" aria-hidden="true">
+									<i [class]="libraryIcon(library)"></i>
+								</span>
+							</app-exclusion-item>
+						</li>
+					} @empty {
+						<li class="py-3">Aucune bibliothèque connue : lancez une synchronisation du catalogue.</li>
+					}
+				</ul>
+			</p-card>
+		</div>
+
+		@if (phone() && status() !== 'ok') {
+			<!-- Téléphone : reste en bas de l'écran pendant qu'on parcourt les listes. -->
+			<div class="sticky border rounded-md shadow-lg bottom-3 z-1 border-surface">
+				<ng-container [ngTemplateOutlet]="saveCard"/>
+			</div>
+		}
+	</div>
+
+} @else if (exclusions.error()) {
+	<p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire les exclusions.</p-message>
+} @else {
+	<p-skeleton height="16rem"/>
+}
+
+<ng-template #saveCard>
+	<app-save-card
+			[state]="status()"
+			[title]="statusTitle()"
+			[detail]="statusDetail()"
+			[canSave]="changes().length > 0"
+			(saved)="save()"
+			(cancelled)="cancel()"
+	/>
+</ng-template>

@@ -1,0 +1,74 @@
+<p-button
+  icon="ti ti-palette"
+  [text]="true"
+  [rounded]="true"
+  severity="secondary"
+  ariaLabel="Apparence"
+  pTooltip="Apparence"
+  tooltipPosition="bottom"
+  [pt]="{ root: { 'aria-haspopup': 'dialog', 'aria-expanded': open() } }"
+  (onClick)="panel.toggle($event)"
+/>
+
+<!-- p-popover ne pose pas aria-expanded sur son déclencheur (contrairement à sa doc) : suivi ici. -->
+<p-popover #panel ariaLabel="Apparence" appendTo="body" (onShow)="open.set(true)" (onHide)="open.set(false)">
+  <div class="grid w-80 gap-2">
+    <span id="menu-apparence-mode" class="text-sm text-muted-color">Mode</span>
+    <p-selectbutton appSelectionPill
+      [options]="modes"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [fluid]="true"
+      [ngModel]="theme.mode()"
+      (ngModelChange)="theme.mode.set($event)"
+      ariaLabelledBy="menu-apparence-mode"
+    >
+      <ng-template #item let-option>
+        <span class="flex flex-col items-center gap-1">
+          <i [class]="option.icon" aria-hidden="true"></i>
+          <span>{{ option.label }}</span>
+        </span>
+      </ng-template>
+    </p-selectbutton>
+
+    <span id="menu-apparence-theme" class="mt-2 text-sm text-muted-color">Thème</span>
+    <ul class="grid max-h-88 gap-0.5 overflow-y-auto" aria-labelledby="menu-apparence-theme">
+      @for (item of items(); track item.id) {
+        @let current = item.id === selectedId();
+        <li>
+          <button type="button" class="theme" [class.theme--current]="current" [attr.aria-current]="current" (click)="theme.selectTheme(item.id)">
+            <app-theme-thumbnail [themeId]="item.id" [dark]="theme.isDark()" />
+            <span class="flex-1 truncate text-left">{{ item.name }}</span>
+            @if (current) {
+              <i class="ti ti-check text-primary" aria-hidden="true"></i>
+            }
+          </button>
+          @if (current && accents().length) {
+            <div class="flex flex-wrap gap-2 px-2.5 py-2.5" role="group" [attr.aria-label]="'Couleur d’accentuation de ' + item.name">
+              @for (accent of accents(); track accent.id) {
+                <button
+                  type="button"
+                  class="accent"
+                  [style.background]="accent.color"
+                  [attr.aria-label]="accent.name"
+                  [attr.aria-pressed]="theme.editorAccent() === accent.id"
+                  [pTooltip]="accent.name"
+                  tooltipPosition="bottom"
+                  (click)="theme.setEditorAccent(accent.id)"
+                ></button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="border-t border-surface pt-2">
+      <a pButton routerLink="/parametres" [queryParams]="{ onglet: 'apparence' }" [text]="true" severity="secondary" [fluid]="true" (click)="panel.hide()">
+        <i class="ti ti-list-check" pButtonIcon aria-hidden="true"></i>
+        <span pButtonLabel>Choisir les thèmes du menu</span>
+      </a>
+    </div>
+  </div>
+</p-popover>

@@ -1,0 +1,24 @@
+/*
+ * Le nom pose sa ligne de base sur le pied des barres du logo (y = 31 sur 48), au-dessus du reflet :
+ * `--brand-logo` est la taille donnée au logo dans brand.html.
+ */
+.brand {
+  --brand-logo: 32px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  border-radius: var(--p-content-border-radius);
+  white-space: nowrap;
+}
+
+/*
+ * Bloc : le nom glisse un peu en apparaissant (une transformation ne s'applique pas « en ligne »).
+ * Poppins, interligne 1 : ligne de base à 0,85 em sous le haut du bloc (mesuré dans le navigateur).
+ */
+.brand__name {
+  display: block;
+  margin-top: calc(var(--brand-logo) * 31 / 48 - 0.85em);
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--p-text-color);
+}

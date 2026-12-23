@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+/* Anneau de la part terminée : départ en haut, sens horaire. */
+.completion-ring {
+  transform: rotate(-90deg);
+}
+
+.completion-ring__track,
+.completion-ring__value {
+  fill: none;
+  stroke-width: 8;
+}
+
+.completion-ring__track {
+  stroke: var(--p-content-border-color);
+}
+
+.completion-ring__value {
+  stroke: var(--p-primary-color);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .completion-ring__value {
+    transition: none;
+  }
+}
+
+/* Pastilles de la légende, aux couleurs de l'anneau. */
+.legend-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--p-content-border-color);
+}
+
+.legend-dot--done {
+  background: var(--p-primary-color);
+}

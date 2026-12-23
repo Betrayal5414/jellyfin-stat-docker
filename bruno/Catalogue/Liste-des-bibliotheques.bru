@@ -1,0 +1,39 @@
+meta {
+  name: Liste des bibliothèques
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/libraries
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const tv = res.body && res.body.items && res.body.items.find(function(l) { return l.collectionType === "tvshows" && !l.archived; });
+  if (tv) bru.setVar("catalogLibraryId", tv.id);
+}
+
+tests {
+  test("les bibliothèques sont renvoyées, par nom, avec leur contenu et leurs chiffres", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.have.property("period");
+    expect(res.body.items).to.be.an("array");
+    res.body.items.forEach(function(l) {
+      expect(l).to.include.all.keys("id", "name", "collectionType", "isTracked", "archived", "watchCount", "totalPlayMs", "userCount", "lastWatchedAt", "lastWatchedTitle", "itemCounts", "sizeBytes", "contentRuntimeMs");
+      expect(l.sizeBytes).to.be.at.least(0);
+      expect(l.contentRuntimeMs).to.be.at.least(0);
+      // Un titre de dernier visionnage seulement s'il y a une date de dernière lecture.
+      expect(l.lastWatchedTitle === null).to.equal(l.lastWatchedAt === null);
+    });
+  });
+}
+
+docs {
+  Toutes les bibliothèques connues (synchronisées depuis Jellyfin), triées par nom : archivées et
+  non suivies comprises, avec leur type (`collectionType` : movies, tvshows…), leur contenu non
+  archivé (`itemCounts` : médias par type ; `sizeBytes` : taille des fichiers) et leurs chiffres
+  (`watchCount`, `totalPlayMs`, `userCount`, `lastWatchedAt`, `lastWatchedTitle`), et `contentRuntimeMs` (durée du contenu). Sans paramètre : toutes périodes
+  confondues ; ajouter `?from=2026-11-01&to=2026-11-30` (ou `since`) pour une période.
+}

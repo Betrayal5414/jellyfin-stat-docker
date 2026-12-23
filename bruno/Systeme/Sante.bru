@@ -1,0 +1,21 @@
+meta {
+  name: Santé du serveur
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("le serveur répond 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("le statut est ok", function() {
+    expect(res.body.status).to.equal("ok");
+  });
+}

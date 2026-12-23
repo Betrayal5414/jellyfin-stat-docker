@@ -1,0 +1,15 @@
+<!-- Toucher l'image ou le nom change aussi l'interrupteur. -->
+<label
+  class="flex items-center self-stretch flex-1 min-w-0 gap-3 py-2"
+  [class.cursor-pointer]="!disabled()"
+  [for]="inputId()"
+>
+  <ng-content />
+  <span class="flex flex-col min-w-0">
+    <span class="font-medium leading-snug wrap-anywhere" [class.text-muted-color]="!disabled() && !checked()">{{ name() }}</span>
+    @if (note(); as text) {
+      <span class="text-sm leading-snug" [class]="!disabled() && !checked() ? 'text-orange-700 dark:text-orange-300' : 'text-muted-color'">{{ text }}</span>
+    }
+  </span>
+</label>
+<p-toggleswitch class="shrink-0" [inputId]="inputId()" [ngModel]="checked()" (ngModelChange)="checked.set($event)" [disabled]="disabled()" [ariaLabel]="switchLabel()" />

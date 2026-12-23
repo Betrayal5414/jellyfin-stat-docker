@@ -1,0 +1,45 @@
+meta {
+  name: État des tâches de synchronisation
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/sync/status
+  body: none
+  auth: none
+}
+
+docs {
+  Tâches planifiées :
+  - `catalog_full` : catalogue complet (une fois par jour, et au premier démarrage) ;
+  - `catalog_recent` : nouveautés et modifications (toutes les heures) ;
+  - `activity_reconcile` : rattrapage des lectures manquées via le journal d'activité de Jellyfin
+    (toutes les 15 minutes) ;
+  - `stats_rebuild` : reconstruction complète des statistiques (chaque nuit à 4 h, heure locale, et
+    après un changement de paramètre statistique).
+  Pour chacune : dernière et prochaine exécution, dernier résultat, en cours ou en attente, rythme
+  (`schedule`, `intervalMinutes` et ses bornes `intervalBounds`, `dailyHour`). Les réglages de
+  `catalog_recent` sont retenus pour « Régler une tâche ».
+}
+
+script:post-response {
+  const jobs = (res.body && res.body.jobs) || [];
+  const recent = jobs.find(function(job) { return job.name === "catalog_recent"; });
+  bru.setVar("catalogRecentInterval", recent ? recent.intervalMinutes : 60);
+  bru.setVar("catalogRecentEnabled", recent ? recent.enabled : true);
+}
+
+tests {
+  test("les quatre tâches sont présentes", function() {
+    expect(res.status).to.equal(200);
+    const names = res.body.jobs.map(function(job) { return job.name; });
+    expect(names).to.include.members(["catalog_full", "catalog_recent", "activity_reconcile", "stats_rebuild"]);
+  });
+
+  test("la reconstruction des statistiques est quotidienne, à heure fixe", function() {
+    const rebuild = res.body.jobs.find(function(job) { return job.name === "stats_rebuild"; });
+    expect(rebuild.schedule).to.equal("daily");
+    expect(rebuild.dailyHour).to.be.within(0, 23);
+  });
+}

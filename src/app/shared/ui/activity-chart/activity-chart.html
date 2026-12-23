@@ -1,0 +1,54 @@
+<div class="toolbar">
+  <span class="sr-only" id="activite-mesure">Mesure du graphique d’activité</span>
+  <p-selectbutton appSelectionPill
+    class="max-sm:w-full"
+    styleClass="max-sm:flex-1"
+    [pt]="phoneButtons"
+    [options]="measureOptions"
+    optionLabel="label"
+    optionValue="value"
+    [allowEmpty]="false"
+    [ngModel]="measure()"
+    (ngModelChange)="setMeasure($event)"
+    ariaLabelledBy="activite-mesure"
+    size="small"
+  />
+</div>
+
+@if (loading()) {
+  <p-skeleton height="18rem" />
+} @else if (!hasData()) {
+  <p class="py-16 text-center text-muted-color">Aucune lecture sur cette période.</p>
+} @else {
+  @if (phone()) {
+    <app-phone-chart [panels]="panels()" [labels]="labels()" [longLabels]="touchLabels()" [rangeLabel]="rangeLabel()" [summary]="summary()" />
+  } @else {
+    <div class="chart">
+      <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" height="18rem" [ariaLabel]="summary()" />
+    </div>
+  }
+  <!-- Bloc masqué autour du tableau : un tableau garde la largeur de son contenu et ferait défiler la page. -->
+  <div class="sr-only">
+    <table>
+      <!-- <caption>Visionnages et temps de visionnage par période</caption> -->
+      <thead>
+        <tr>
+          <th scope="col">Période</th>
+          @for (serie of series(); track serie.key) {
+            <th scope="col">{{ serie.label }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.period) {
+          <tr>
+            <th scope="row">{{ row.period }}</th>
+            @for (value of row.values; track $index) {
+              <td>{{ value }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

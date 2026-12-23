@@ -1,0 +1,11 @@
+<app-recent-activity
+  [watches]="watches.value()?.items ?? []"
+  [loading]="watches.isLoading()"
+  [showMedia]="false"
+  emptyMessage="Aucun visionnage de cet épisode."
+/>
+@if ((watches.value()?.total ?? 0) > (watches.value()?.items?.length ?? 0)) {
+  <p class="mt-2 text-sm text-muted-color">
+    {{ watches.value()!.items.length }} visionnages les plus récents sur {{ watches.value()!.total }} : les autres sont dans l’historique.
+  </p>
+}

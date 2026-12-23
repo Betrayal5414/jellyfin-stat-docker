@@ -1,0 +1,80 @@
+@if (loading()) {
+  <div class="flex flex-col gap-3 py-4" aria-busy="true">
+    @for (line of [1, 2, 3, 4, 5]; track line) {
+      <p-skeleton height="3rem" />
+    }
+  </div>
+} @else {
+  @for (day of days(); track day.key) {
+    <h3 class="pt-4 pb-1 text-sm font-semibold text-muted-color">{{ day.label }}</h3>
+    <ul>
+      @for (run of day.runs; track run.id) {
+        @let open = opened().has(run.id);
+        <li class="border-b border-surface last:border-b-0">
+          @if (run.stats !== null || run.error) {
+            <button
+              type="button"
+              class="flex items-center w-full gap-3 py-2.5 text-left cursor-pointer"
+              [attr.aria-expanded]="open"
+              (click)="toggle(run.id)"
+            >
+              <ng-container [ngTemplateOutlet]="line" [ngTemplateOutletContext]="{ $implicit: run }" />
+              <i class="shrink-0 text-muted-color" [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+            </button>
+          } @else {
+            <div class="flex items-center gap-3 py-2.5"><ng-container [ngTemplateOutlet]="line" [ngTemplateOutletContext]="{ $implicit: run }" /></div>
+          }
+          @if (open) {
+            <div class="p-3 mb-3 text-sm rounded-md bg-emphasis">
+              @if (run.error) {
+                <p class="text-red-700 wrap-anywhere dark:text-red-300">{{ run.error }}</p>
+              }
+              @if (run.stats !== null) {
+                <pre
+                  class="overflow-auto text-xs whitespace-pre-wrap max-h-72 wrap-anywhere"
+                  role="region"
+                  tabindex="0"
+                  [attr.aria-label]="'Compteurs de l’exécution du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+                  >{{ run.stats | json }}</pre
+                >
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @empty {
+    <p class="py-4">Aucune exécution enregistrée.</p>
+  }
+  @if (runs().length > perPage()) {
+    <p-paginator
+      [first]="first()"
+      [rows]="perPage()"
+      [totalRecords]="runs().length"
+      [showPageLinks]="false"
+      [showFirstLastIcon]="false"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="{first} à {last} sur {totalRecords}"
+      (onPageChange)="changePage($event)"
+    />
+  }
+}
+
+<!-- Réussite : l'icône seule, écrite pour les lecteurs d'écran ; les autres issues ont aussi leur étiquette. -->
+<ng-template #line let-run>
+  @let state = status[asRun(run).status];
+  <i class="text-xl shrink-0" [class]="state.icon" aria-hidden="true"></i>
+  <span class="flex flex-col flex-1 min-w-0">
+    <span class="flex flex-wrap items-center font-medium gap-x-2 gap-y-1">
+      {{ labels().get(asRun(run).jobName) ?? asRun(run).jobName }}
+      @if (asRun(run).status === 'success') {
+        <span class="sr-only">, réussie</span>
+      } @else {
+        <p-tag [value]="state.label" [severity]="state.severity" />
+      }
+    </span>
+    <span class="text-sm text-muted-color tabular-nums"
+      >{{ asRun(run).startedAt | date: 'HH:mm' }} · {{ duration(asRun(run)) }} · {{ triggers[asRun(run).trigger] }}</span
+    >
+  </span>
+</ng-template>

@@ -1,0 +1,83 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+	<h1 class="text-2xl font-semibold">Utilisateurs</h1>
+	<div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
+		<app-library-picker [(libraryId)]="library" [storageKey]="libraryKey"/>
+		<app-period-picker [(range)]="period" [storageKey]="periodKey"/>
+	</div>
+</div>
+
+<!-- Annonce le nombre d'utilisateurs aux lecteurs d'écran quand la période change (texte invisible à l'écran). -->
+<p class="sr-only" aria-live="polite">{{ summary() }}</p>
+@if (stacked()) {
+	<app-user-cards [rows]="rows()" [loading]="users.isLoading()"/>
+} @else {
+	<p-card>
+		<p-table
+				[value]="rows()"
+				dataKey="user.id"
+				[loading]="users.isLoading()"
+				sortField="totalPlayMs"
+				[sortOrder]="-1"
+				[defaultSortOrder]="-1"
+				(onSort)="onSort($event)"
+				[tableStyle]="{ 'min-width': '52rem' }"
+		>
+			<ng-template #header>
+				<tr>
+					<th scope="col" class="rank-column">
+						Rang
+						<span class="sr-only">{{ rankByPlays() ? 'par nombre de visionnages' : 'par temps de visionnage' }}</span>
+					</th>
+					<th scope="col" pSortableColumn="user.name">Utilisateur
+						<p-sortIcon field="user.name"/>
+					</th>
+					<th scope="col" pSortableColumn="totalPlayMs">Temps
+						<p-sortIcon field="totalPlayMs"/>
+					</th>
+					<th scope="col" pSortableColumn="watchCount">Visionnages
+						<p-sortIcon field="watchCount"/>
+					</th>
+					<th scope="col" pSortableColumn="completedCount">Terminés
+						<p-sortIcon field="completedCount"/>
+					</th>
+					<th scope="col" pSortableColumn="itemCount">Médias
+						<p-sortIcon field="itemCount"/>
+					</th>
+					<th scope="col" pSortableColumn="lastWatchedAt">Dernière lecture
+						<p-sortIcon field="lastWatchedAt"/>
+					</th>
+				</tr>
+			</ng-template>
+			<ng-template #body let-entry>
+				<tr>
+					<td class="rank">{{ rank(entry) ?? '—' }}</td>
+					<td>
+						<div class="user">
+							<app-user-avatar [userId]="entry.user.id" [name]="entry.user.name" [imageTag]="entry.user.primaryImageTag"/>
+							<div class="user__text">
+								<a class="user__link" [routerLink]="['/utilisateurs', entry.user.id]">{{ entry.user.name }}</a>
+								<app-user-tags [user]="entry.user"/>
+							</div>
+						</div>
+					</td>
+					<td class="whitespace-nowrap">{{ entry.totalPlayMs | duration }}</td>
+					<td>{{ entry.watchCount.toLocaleString('fr-FR') }}</td>
+					<td>{{ entry.completedCount.toLocaleString('fr-FR') }}</td>
+					<td>{{ entry.itemCount.toLocaleString('fr-FR') }}</td>
+					<td class="whitespace-nowrap">
+						@if (entry.lastWatchedAt) {
+							<span [title]="entry.lastWatchedAt | date: 'dd/MM/yyyy HH:mm'">{{ entry.lastWatchedAt | relativeTime }}</span>
+						} @else {
+							—
+						}
+					</td>
+				</tr>
+			</ng-template>
+			<ng-template #emptymessage>
+				<tr>
+					<td colspan="7">Aucun utilisateur connu : ils apparaissent après la première synchronisation avec Jellyfin.</td>
+				</tr>
+			</ng-template>
+		</p-table>
+	</p-card>
+}

@@ -1,0 +1,22 @@
+<section class="flex flex-col gap-5" aria-labelledby="titre-phrase-secours">
+  <div>
+    <h2 id="titre-phrase-secours" class="text-lg font-semibold">Noter la phrase de secours</h2>
+    <p class="mt-1.5 text-muted-color">
+      En cas de mot de passe oublié, ces 12 mots, dans l’ordre, permettent d’en choisir un nouveau depuis la page de connexion. La phrase
+      reste valable après usage.
+    </p>
+  </div>
+
+  <p-message severity="warn" icon="ti ti-alert-triangle">
+    Elle ne sera plus affichée : copiez-la dans votre gestionnaire de mots de passe, téléchargez-la ou recopiez-la.
+  </p-message>
+
+  <app-recovery-phrase [words]="words()" />
+
+  <div class="flex items-center gap-2">
+    <p-checkbox inputId="phrase-notee" [binary]="true" [ngModel]="noted()" (ngModelChange)="noted.set($event)" />
+    <label for="phrase-notee">J’ai noté ma phrase de secours</label>
+  </div>
+
+  <p-button label="Continuer" icon="ti ti-arrow-right" iconPos="right" [fluid]="true" [disabled]="!noted()" (onClick)="done.emit()" />
+</section>

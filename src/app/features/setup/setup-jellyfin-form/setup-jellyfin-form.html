@@ -1,0 +1,83 @@
+<form [formRoot]="connectionForm" class="form" aria-labelledby="titre-jellyfin">
+  <div>
+    <h2 #title id="titre-jellyfin" class="form__title" tabindex="-1">Relier Jellyfin</h2>
+  </div>
+
+  @if (optional()) {
+    <p-message severity="info" icon="ti ti-info-circle">
+      Mode démonstration : les lectures sont simulées. Cette étape peut être passée et faite plus tard dans Paramètres › Jellyfin.
+    </p-message>
+  }
+
+  @if (serverError(); as error) {
+    <p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+  }
+
+  <div class="field">
+    <p-floatlabel variant="on">
+      <input
+        pInputText
+        id="assistant-jellyfin-adresse"
+        type="url"
+        autocomplete="off"
+        spellcheck="false"
+        [fluid]="true"
+        [formField]="connectionForm.url"
+        [attr.aria-invalid]="showError('url')"
+        [attr.aria-describedby]="showError('url') ? 'assistant-jellyfin-adresse-erreur' : 'assistant-jellyfin-adresse-aide'"
+      />
+      <label for="assistant-jellyfin-adresse">Adresse de Jellyfin</label>
+    </p-floatlabel>
+    @if (showError('url')) {
+      <p-message id="assistant-jellyfin-adresse-erreur" severity="error" size="small" variant="simple">
+        Saisissez une adresse commençant par http:// ou https://.
+      </p-message>
+    } @else {
+      <small id="assistant-jellyfin-adresse-aide" class="text-muted-color">Exemple : http://127.0.0.1:8096/jellyfin</small>
+    }
+  </div>
+
+  <div class="field">
+    <p-floatlabel variant="on">
+      <input
+        pInputText
+        id="assistant-jellyfin-cle"
+        type="password"
+        autocomplete="off"
+        [fluid]="true"
+        [formField]="connectionForm.apiKey"
+        [attr.aria-invalid]="showError('apiKey')"
+        [attr.aria-describedby]="showError('apiKey') ? 'assistant-jellyfin-cle-erreur' : 'assistant-jellyfin-cle-aide'"
+      />
+      <label for="assistant-jellyfin-cle">Clé API</label>
+    </p-floatlabel>
+    @if (showError('apiKey')) {
+      <p-message id="assistant-jellyfin-cle-erreur" severity="error" size="small" variant="simple">
+        Saisissez la clé API (au moins 16 caractères).
+      </p-message>
+    } @else {
+      <small id="assistant-jellyfin-cle-aide" class="text-muted-color">Enregistrée chiffrée, elle n’est plus jamais affichée.</small>
+    }
+  </div>
+
+  <div aria-live="polite" class="live">
+    @if (failedTest(); as message) {
+      <p-message severity="error" icon="ti ti-alert-triangle">Échec du test de connexion : {{ message }}</p-message>
+    }
+    @if (testResult(); as result) {
+      <p-message severity="success" icon="ti ti-circle-check">
+        Connexion réussie : {{ result.server.name }} (Jellyfin {{ result.server.version }}).
+      </p-message>
+    }
+  </div>
+
+  <div class="actions">
+    <p-button type="submit" label="Tester et enregistrer" icon="ti ti-plug-connected" [loading]="saving()" />
+    @if (failedTest()) {
+      <p-button type="button" label="Enregistrer sans tester" icon="ti ti-device-floppy" severity="secondary" [disabled]="saving()" (onClick)="saveWithoutTest()" />
+    }
+    @if (optional()) {
+      <p-button type="button" label="Passer cette étape" icon="ti ti-player-skip-forward" [text]="true" [disabled]="saving()" (onClick)="done.emit()" />
+    }
+  </div>
+</form>

@@ -1,0 +1,26 @@
+meta {
+  name: État de la reprise d'un historique
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/setup/history-import
+  body: none
+  auth: none
+}
+
+docs {
+  `GET /setup/history-import` : `pending` dit si la dernière étape de l'assistant de premier
+  lancement (reprendre l'historique d'une autre installation) est encore proposée ; `restore` :
+  reprise ou restauration en cours ou dernière depuis le démarrage, avec son message d'erreur.
+  Sur une installation déjà configurée, `pending` vaut `false`.
+}
+
+tests {
+  test("l'état de la reprise est lisible", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.pending).to.be.a("boolean");
+    expect(res.body).to.have.property("restore");
+  });
+}

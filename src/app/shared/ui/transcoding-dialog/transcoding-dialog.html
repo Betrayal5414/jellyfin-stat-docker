@@ -1,0 +1,97 @@
+<p-dialog
+  [(visible)]="visible"
+  (onHide)="closed.emit()"
+  [modal]="true"
+  [dismissableMask]="true"
+  closeAriaLabel="Fermer"
+  [draggable]="false"
+  [style]="{ width: '40rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <ng-template #header let-labelledBy="ariaLabelledBy">
+    <div class="flex flex-1 min-w-0 gap-4">
+      <app-poster class="w-11 shrink-0" [src]="imageUrl()" />
+      <div class="flex flex-col min-w-0 gap-0.5">
+        <span [id]="labelledBy" class="text-lg font-semibold leading-snug">{{ title() }}</span>
+        <span class="text-sm">
+          @if (titleRoute(); as route) {
+            <a class="font-medium text-primary hover:underline" [routerLink]="route" (click)="visible.set(false)">{{ mediaTitle() }}</a>
+          } @else {
+            {{ mediaTitle() }}
+          }
+        </span>
+        <span class="text-sm text-muted-color">{{ meta() }}</span>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #detailTemplate let-part>
+    <div class="flex flex-col gap-3">
+      <!-- Encadré maison plutôt que p-message (dans cette boîte seulement) : pas d'animation d'apparition. -->
+      <div class="flex gap-2.5 px-3 py-2.5 border rounded-md" [class]="part.notice.tone">
+        <i class="text-lg leading-snug" [class]="part.notice.icon" aria-hidden="true"></i>
+        <div class="flex flex-col">
+          @for (line of part.notice.titles; track line) {
+            <span class="font-semibold">{{ line }}</span>
+          }
+          <span class="text-sm">{{ part.summary }}</span>
+        </div>
+      </div>
+
+      @if (fileReady() && part.rows.length > 0) {
+        <p-table [value]="part.rows" [tableStyle]="phone() ? {} : { 'min-width': '24rem' }" [dt]="phone() ? compactTokens : undefined" [class.text-sm]="phone()" size="small">
+          <ng-template #header>
+            <tr>
+              <th scope="col"><span class="sr-only">Piste</span></th>
+              <th scope="col">{{ phone() ? 'Origine' : "Fichier d'origine" }}</th>
+              <th scope="col">{{ phone() ? 'Envoyé' : 'Envoyé au lecteur' }}</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <th scope="row" class="font-normal text-left text-muted-color max-sm:pr-2 max-sm:border-b max-sm:border-(--p-datatable-body-cell-border-color)">{{ row.label }}</th>
+              <td>{{ row.source ?? '—' }}</td>
+              <td>
+                @if (row.status === 'converted' && phone()) {
+                  <span class="font-semibold text-orange-700 dark:text-orange-300">{{ row.sent ?? 'Converti' }}</span>
+                } @else if (row.status === 'converted') {
+                  <p-tag [value]="row.sent ?? 'Converti'" severity="warn" [dt]="tagTokens" />
+                } @else {
+                  {{ row.sent ?? '—' }}
+                }
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      }
+    </div>
+  </ng-template>
+
+  @if (tabbed()) {
+    <!-- Transcodage sur plusieurs appareils : un onglet par appareil, sa dernière lecture transcodée. -->
+    <p-tabs [value]="parts()[0]!.key" [scrollable]="true">
+      <p-tablist>
+        @for (part of parts(); track part.key) {
+          <p-tab [value]="part.key">
+            <span class="flex items-center gap-2">{{ part.deviceName }} <p-tag [value]="part.method" [severity]="part.severity" /></span>
+          </p-tab>
+        }
+      </p-tablist>
+      <p-tabpanels>
+        @for (part of parts(); track part.key) {
+          <p-tabpanel [value]="part.key">
+            <div class="flex flex-col gap-3">
+              <span class="text-sm">
+                <span class="font-semibold tabular-nums">{{ part.when }}</span>
+                <span class="text-muted-color">{{ part.session.client ? ' · ' + part.session.client : '' }} · dernière lecture sur cet appareil</span>
+              </span>
+              <ng-container [ngTemplateOutlet]="detailTemplate" [ngTemplateOutletContext]="{ $implicit: part }" />
+            </div>
+          </p-tabpanel>
+        }
+      </p-tabpanels>
+    </p-tabs>
+  } @else if (parts()[0]; as part) {
+    <ng-container [ngTemplateOutlet]="detailTemplate" [ngTemplateOutletContext]="{ $implicit: part }" />
+  }
+</p-dialog>

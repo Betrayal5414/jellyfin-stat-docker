@@ -1,0 +1,26 @@
+<p-stepper [value]="value()" [linear]="true" [pt]="pt()">
+  <p-step-list>
+    @for (item of steps(); track item.value) {
+      <p-step [value]="item.value">
+        <ng-template #content>
+          <span [class]="'p-step-header step step--' + item.state">
+            <span class="p-step-number">
+              @switch (item.state) {
+                @case ('done') {
+                  <i class="ti ti-check" aria-hidden="true"></i>
+                }
+                @case ('failed') {
+                  <i class="ti ti-x" aria-hidden="true"></i>
+                }
+                @default {
+                  {{ item.value }}
+                }
+              }
+            </span>
+            <span class="p-step-title">{{ item.label }}<span class="sr-only"> ({{ item.stateText }})</span></span>
+          </span>
+        </ng-template>
+      </p-step>
+    }
+  </p-step-list>
+</p-stepper>

@@ -1,0 +1,5 @@
+@let item = navItem();
+<h1 class="mb-6 text-2xl font-semibold">{{ item.label }}</h1>
+<app-empty-state [icon]="item.icon" title="Bientôt disponible" [message]="item.description">
+  <p class="phase">Cette page arrive en phase {{ item.phase }} du projet.</p>
+</app-empty-state>

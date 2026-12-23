@@ -1,0 +1,68 @@
+@if (framed()) {
+  <p-card [attr.aria-busy]="loading()">
+    <ng-container [ngTemplateOutlet]="content" />
+  </p-card>
+} @else {
+  <div [attr.aria-busy]="loading()">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+}
+
+<ng-template #content>
+  @if (loading()) {
+    <span class="sr-only">Chargement</span>
+  }
+  <div class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[auto_1fr_1fr_1fr]">
+    <div class="flex items-center gap-5 pb-4 border-b border-surface sm:col-span-3 xl:col-span-1 xl:pb-0 xl:pr-6 xl:border-b-0">
+      @if (loading()) {
+        <p-skeleton shape="circle" size="5.25rem" />
+      } @else {
+        <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="completedPercent() + ' % des visionnages terminés'">
+          <svg class="completion-ring size-full" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="completion-ring__track" cx="32" cy="32" r="26" />
+            @if (completedPercent() > 0) {
+              <circle class="completion-ring__value" cx="32" cy="32" r="26" [attr.stroke-dasharray]="ringDash()" />
+            }
+          </svg>
+          <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ completedPercent() }} %</span>
+        </div>
+      }
+      <div class="flex flex-col min-w-0 gap-1">
+        <p class="text-sm font-medium text-muted-color">{{ watchLabel() }}</p>
+        @if (loading()) {
+          <!-- Mêmes hauteurs que le chiffre (text-2xl : 2rem) et la légende (deux lignes text-sm) : la carte ne change pas de taille. -->
+          <div class="flex items-center h-8"><p-skeleton width="6rem" height="1.75rem" /></div>
+          <div class="flex flex-col gap-0.5">
+            <div class="flex items-center h-5"><p-skeleton width="6.5rem" height="0.875rem" /></div>
+            <div class="flex items-center h-5"><p-skeleton width="7.5rem" height="0.875rem" /></div>
+          </div>
+        } @else {
+          <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ watchCount() }}</p>
+          @if (completedCount() + unfinishedCount() > 0) {
+            <ul class="flex flex-col text-sm tabular-nums gap-0.5">
+              <li class="flex items-center gap-2"><span class="legend-dot legend-dot--done" aria-hidden="true"></span>{{ completedLabel() }}</li>
+              <li class="flex items-center gap-2 text-muted-color"><span class="legend-dot" aria-hidden="true"></span>{{ unfinishedLabel() }}</li>
+            </ul>
+          }
+        }
+      </div>
+    </div>
+
+    @for (figure of shownFigures(); track figure.label; let index = $index) {
+      <div class="flex flex-col justify-center min-w-0 gap-1 py-4 border-surface sm:items-center sm:text-center sm:pb-0 sm:px-6 xl:py-0 xl:border-l" [class]="cellClasses[index]">
+        <p class="text-sm font-medium text-muted-color">{{ figure.label }}</p>
+        @if (figure.loading ?? loading()) {
+          <div class="flex items-center h-8"><p-skeleton width="6rem" height="1.75rem" /></div>
+          @if (figure.hint) {
+            <div class="flex items-center h-5"><p-skeleton width="9rem" height="0.875rem" /></div>
+          }
+        } @else {
+          <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ figure.value ?? '—' }}</p>
+          @if (figure.hint) {
+            <p class="text-sm text-muted-color">{{ figure.hint }}</p>
+          }
+        }
+      </div>
+    }
+  </div>
+</ng-template>

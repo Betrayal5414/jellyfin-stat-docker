@@ -1,0 +1,24 @@
+meta {
+  name: 7 derniers jours contre les 7 précédents
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/stats/compare?from={{last7From}}&to={{today}}
+  body: none
+  auth: none
+}
+
+docs {
+  Sans période de référence, l'API compare à la période de même durée juste avant.
+  `change` : évolution en % (null si la période précédente est vide).
+}
+
+tests {
+  test("les deux périodes sont comparées", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.previous.period.to < res.body.current.period.from).to.equal(true);
+    expect(res.body.change).to.have.all.keys("watchCount", "totalPlayMs", "userCount", "completedCount");
+  });
+}

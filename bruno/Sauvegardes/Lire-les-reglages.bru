@@ -1,0 +1,29 @@
+meta {
+  name: Lire les réglages des sauvegardes
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/settings/backups
+  body: none
+  auth: none
+}
+
+docs {
+  Fréquence et nombre de sauvegardes gardées. Retenus pour « Enregistrer les réglages ».
+}
+
+script:post-response {
+  if (res.body && res.body.settings) {
+    bru.setVar("backupFrequency", res.body.settings.frequency);
+    bru.setVar("backupRetention", res.body.settings.retention);
+  }
+}
+
+tests {
+  test("les réglages sont lisibles", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.settings.retention).to.be.within(1, 60);
+  });
+}

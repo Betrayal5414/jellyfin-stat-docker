@@ -1,0 +1,120 @@
+<a class="skip-link" href="#contenu" (click)="focusContent($event)">Aller au contenu</a>
+
+<div class="layout">
+  <!-- Barre latérale : grand écran -->
+  <aside class="sidebar" [class.sidebar--collapsed]="collapsed()" aria-label="Barre latérale">
+    <!--
+      En-tête : marque à gauche (lien vers le tableau de bord), bouton de repli à droite. Réduite, la marque
+      passe dans la barre haute (effet « égaliseur », voir Brand) et le bouton se retrouve au centre de la
+      colonne d'icônes.
+    -->
+    <div class="sidebar__header">
+      <app-brand #sidebarBrand class="sidebar__brand" />
+      <!-- Icône un peu plus grande que celle des autres boutons : gabarit #icon (pTooltip prendrait aussi un [pt]). -->
+      <p-button
+        [text]="true"
+        severity="secondary"
+        [ariaLabel]="collapsed() ? 'Déplier le menu' : 'Réduire le menu'"
+        [pTooltip]="collapsed() ? 'Déplier le menu' : 'Réduire le menu'"
+        tooltipPosition="right"
+        (onClick)="toggleCollapsed()"
+      >
+        <ng-template #icon let-iconClass="class">
+          <i
+            [class]="iconClass"
+            class="ti text-xl"
+            [class.ti-layout-sidebar-left-expand]="collapsed()"
+            [class.ti-layout-sidebar-left-collapse]="!collapsed()"
+            aria-hidden="true"
+          ></i>
+        </ng-template>
+      </p-button>
+    </div>
+    <div class="sidebar__nav">
+      <app-sidebar-nav [collapsed]="collapsed()" />
+    </div>
+  </aside>
+
+  <!-- Tiroir : mobile et tablette -->
+  <p-drawer
+    [(visible)]="drawerOpen"
+    position="left"
+    ariaCloseLabel="Fermer le menu"
+    [style]="{ width: '18rem' }"
+    [pt]="{ root: { id: 'menu-mobile', 'aria-label': 'Menu' } }"
+  >
+    <ng-template #header>
+      <app-brand (click)="drawerOpen.set(false)" />
+    </ng-template>
+    <app-sidebar-nav (navigate)="drawerOpen.set(false)" />
+  </p-drawer>
+
+  <div class="main-column">
+    <header class="topbar" [class.topbar--scrolled]="scrolled()">
+      <p-toolbar [dt]="toolbarTokens" aria-label="Barre haute">
+        <ng-template #start>
+          <div class="topbar__start">
+            <p-button
+              class="mobile-only"
+              icon="ti ti-menu-2"
+              [text]="true"
+              [rounded]="true"
+              severity="secondary"
+              ariaLabel="Ouvrir le menu"
+              [pt]="{ root: { 'aria-expanded': drawerOpen(), 'aria-controls': drawerOpen() ? 'menu-mobile' : null } }"
+              (onClick)="drawerOpen.set(true)"
+            />
+            <!-- Marque de la barre haute : grand écran, menu réduit. Sur téléphone et tablette, elle est dans le tiroir. -->
+            <app-brand #topbarBrand class="topbar__brand" [class.topbar__brand--shown]="collapsed()" />
+          </div>
+        </ng-template>
+        <ng-template #end>
+          <div class="topbar__end">
+            @if (updates.updateAvailable()) {
+              <!-- Nouvelle version (phase 27) : la pastille signale la mise à jour proposée. -->
+              <p-overlaybadge severity="danger">
+                <p-button
+                  icon="ti ti-download"
+                  [text]="true"
+                  [rounded]="true"
+                  severity="secondary"
+                  [ariaLabel]="'Version ' + updates.latestVersion() + ' disponible : voir la mise à jour'"
+                  [pTooltip]="'Version ' + updates.latestVersion() + ' disponible'"
+                  tooltipPosition="bottom"
+                  (onClick)="openUpdates()"
+                />
+              </p-overlaybadge>
+            }
+            <app-theme-palette />
+            <p-button
+              [text]="true"
+              [rounded]="true"
+              severity="secondary"
+              [ariaLabel]="'Compte de ' + userName()"
+              [pt]="{ root: { 'aria-haspopup': 'menu', 'aria-expanded': userMenuOpen() } }"
+              (onClick)="userMenu.toggle($event)"
+            >
+              <p-avatar [label]="initial()" shape="circle" class="user-avatar" aria-hidden="true" />
+              <span class="user-name">{{ userName() }}</span>
+              <i class="ti ti-chevron-down user-chevron" aria-hidden="true"></i>
+            </p-button>
+            <!-- p-menu ne pose pas aria-expanded sur son déclencheur (contrairement à sa doc) : suivi ici. -->
+            <p-menu
+              #userMenu
+              [model]="userMenuItems()"
+              [popup]="true"
+              appendTo="body"
+              ariaLabel="Menu du compte"
+              (onShow)="userMenuOpen.set(true)"
+              (onHide)="userMenuOpen.set(false)"
+            />
+          </div>
+        </ng-template>
+      </p-toolbar>
+    </header>
+
+    <main id="contenu" tabindex="-1" class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

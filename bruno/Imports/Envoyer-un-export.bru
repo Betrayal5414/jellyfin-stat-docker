@@ -1,0 +1,35 @@
+meta {
+  name: Envoyer un export (simulation)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/imports
+  body: text
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+  Content-Type: application/x-ndjson
+  X-File-Name: bruno-export-minimal.jsonl
+}
+
+body:text {
+  {"type":"table","table":"jf_users"}
+}
+
+docs {
+  Envoie un export Jellystat minimal (une annonce de table, aucun enregistrement) : seule une
+  **simulation** démarre (rien n'est écrit en base), visible dans « Liste des imports ».
+  L'interface envoie le vrai fichier compressé (`Content-Type: application/gzip`).
+  409 si un import est déjà en cours.
+}
+
+tests {
+  test("l'export est reçu (ou un import est en cours)", function() {
+    expect([202, 409]).to.include(res.status);
+    if (res.status === 202) expect(res.body.sha256).to.match(/^[0-9a-f]{64}$/);
+  });
+}

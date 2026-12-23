@@ -1,0 +1,149 @@
+<a pButton [routerLink]="back().link" [text]="true" class="mb-4">
+  <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
+  <span pButtonLabel>{{ back().label }}</span>
+</a>
+
+@if (error(); as message) {
+  <h1 class="mb-4 text-2xl font-semibold">Média introuvable</h1>
+  <app-empty-state icon="ti ti-movie-off" title="Impossible d’afficher ce média" [message]="message" />
+} @else if (item(); as item) {
+  <app-media-hero [detail]="item" />
+  <app-media-merge [detail]="item" />
+
+  @if (!isMovie() && !isSeries() && !isEpisode()) {
+    <app-empty-state icon="ti ti-movie" title="Pas de fiche pour ce type de média" message="Les fiches existent pour les films, les séries et les épisodes.">
+    </app-empty-state>
+    @if (item.series; as series) {
+      <a pButton [routerLink]="['/series', series.id]" [outlined]="true">
+        <span pButtonLabel>Voir la série « {{ series.name }} »</span>
+      </a>
+    }
+  } @else {
+    <div class="period">
+      <app-period-picker [(range)]="period" [storageKey]="periodKey" />
+    </div>
+
+    <p-card
+      class="mb-6"
+      role="region"
+      aria-label="En bref"
+    >
+      <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
+        @for (window of windows(); track window.key) {
+          <div>
+            <dt>{{ window.label }}</dt>
+            <dd><span class="windows__time">{{ window.time }}</span> <span class="windows__count">{{ window.count }}</span></dd>
+          </div>
+        }
+      </dl>
+      <p-divider />
+      <!-- « En bref » : tous les utilisateurs, période fixe ; bandeau : période choisie. -->
+      <app-key-figures
+        [framed]="false"
+        [totals]="totals()"
+        [loading]="overview.isLoading()"
+        [watchLabel]="isSeries() ? 'Épisodes vus' : 'Visionnages'"
+        [figures]="keyFigures()"
+      />
+    </p-card>
+
+    <p-card
+      class="relative mb-6"
+      role="region"
+      aria-labelledby="titre-activite"
+      header="Activité"
+      subheader="Temps de visionnage"
+      [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-activity-chart [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
+    </p-card>
+
+    @if (isSeries()) {
+      <p-card
+        class="mb-6"
+        role="region"
+        aria-labelledby="titre-saisons"
+        header="Saisons et épisodes"
+        subheader="Tous les utilisateurs, depuis toujours"
+        [pt]="{ title: { id: 'titre-saisons', role: 'heading', 'aria-level': 2 } }"
+      >
+        @if (episodes.hasValue()) {
+          <app-series-seasons [seasons]="episodes.value().seasons" [seriesId]="item.media.id" />
+        } @else {
+          <p-skeleton height="12rem" />
+        }
+      </p-card>
+      <p-card
+        class="mb-6"
+        role="region"
+        aria-labelledby="titre-progression"
+        header="Progression"
+        subheader="Épisodes vus par chaque utilisateur, depuis toujours"
+        [pt]="{ title: { id: 'titre-progression', role: 'heading', 'aria-level': 2 } }"
+      >
+        @if (episodes.hasValue()) {
+          <app-series-progress [progress]="episodes.value().progress" [episodeCount]="episodes.value().episodeCount" />
+        } @else {
+          <p-skeleton height="6rem" />
+        }
+      </p-card>
+    }
+
+    <div class="grid grid-cols-1 gap-6 mb-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <p-card
+        role="region"
+        aria-labelledby="titre-lectures"
+        header="Dernières lectures"
+        subheader="Sur la période choisie"
+        [pt]="{ title: { id: 'titre-lectures', role: 'heading', 'aria-level': 2 } }"
+      >
+        <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" emptyMessage="Aucune lecture sur cette période." />
+      </p-card>
+      <p-card
+        role="region"
+        aria-labelledby="titre-spectateurs"
+        header="Spectateurs"
+        subheader="Par temps de visionnage, sur la période"
+        [pt]="{ title: { id: 'titre-spectateurs', role: 'heading', 'aria-level': 2 } }"
+      >
+        <app-ranked-users [items]="viewers.value()?.items ?? []" [loading]="viewers.isLoading()" />
+      </p-card>
+    </div>
+
+    <!-- Informations et fichier (films et épisodes ; une série n'a pas de fichier propre) : ne dépendent pas de la période. -->
+    <div class="grid grid-cols-1 gap-6 mb-6" [class]="item.file && !isSeries() ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]' : ''">
+      <p-card
+        role="region"
+        aria-labelledby="titre-infos"
+        [header]="(isSeries() ? 'Contenu' : 'Informations')"
+        [pt]="{ title: { id: 'titre-infos', role: 'heading', 'aria-level': 2 } }"
+      >
+        <!-- Pastilles « libellé valeur » : lisibles d'un coup d'œil, comme les caractéristiques du fichier. -->
+        <dl class="facts">
+          @for (fact of facts(); track fact.label) {
+            <div class="px-2.5 py-0.5 text-sm rounded-md bg-emphasis"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+          }
+          @if (item.dateCreated) {
+            <div class="px-2.5 py-0.5 text-sm rounded-md bg-emphasis"><dt>Ajouté le</dt><dd>{{ item.dateCreated | date: 'dd/MM/yyyy' }}</dd></div>
+          }
+        </dl>
+      </p-card>
+      @if (!isSeries() && item.file; as file) {
+        <p-card
+          role="region"
+          aria-labelledby="titre-fichier"
+          header="Fichier"
+          [pt]="{ title: { id: 'titre-fichier', role: 'heading', 'aria-level': 2 } }"
+        >
+          <app-media-file [file]="file" />
+        </p-card>
+      }
+    </div>
+  }
+} @else {
+  <div class="grid grid-cols-1 gap-6" aria-live="polite">
+    <span class="sr-only">Chargement du média…</span>
+    <p-skeleton height="14rem" />
+    <p-skeleton height="8rem" />
+  </div>
+}

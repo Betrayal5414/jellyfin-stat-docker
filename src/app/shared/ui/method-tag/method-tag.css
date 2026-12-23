@@ -1,0 +1,15 @@
+/* Le bouton ne fait qu'envelopper l'étiquette : aucun fond, la main au survol, le contour au seul clavier. */
+.method-tag__button {
+  display: inline-flex;
+  border-radius: var(--p-tag-border-radius, 6px);
+  cursor: pointer;
+}
+
+.method-tag__button:hover {
+  filter: brightness(1.15);
+}
+
+.method-tag__button:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}

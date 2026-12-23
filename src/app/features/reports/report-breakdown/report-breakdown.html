@@ -1,0 +1,47 @@
+<div class="grid">
+  <p-card
+    role="region"
+    aria-labelledby="titre-par-utilisateur"
+    header="Utilisateurs"
+    [subheader]="watchCaption()"
+    [pt]="{ title: { id: 'titre-par-utilisateur', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="userEntries()" [loading]="users.isLoading() || loading()" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-par-type"
+    header="Films et séries"
+    [subheader]="watchCaption()"
+    [pt]="{ title: { id: 'titre-par-type', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="typeEntries()" [loading]="loading()" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-par-bibliotheque"
+    header="Bibliothèques"
+    [subheader]="watchCaption()"
+    [pt]="{ title: { id: 'titre-par-bibliotheque', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="libraryEntries()" [loading]="loading()" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-par-application"
+    header="Applications"
+    [subheader]="sessionCaption()"
+    [pt]="{ title: { id: 'titre-par-application', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="clientEntries()" [loading]="clients.isLoading()" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-par-methode"
+    header="Méthodes de lecture"
+    [subheader]="sessionCaption()"
+    [pt]="{ title: { id: 'titre-par-methode', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="methodEntries()" [loading]="methods.isLoading()" />
+  </p-card>
+</div>

@@ -1,0 +1,31 @@
+<p-dialog
+  [header]="header()"
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  closeAriaLabel="Fermer"
+  [draggable]="false"
+  [style]="{ width: '26rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <form class="flex flex-col gap-2" (submit)="submit($event)">
+    <label for="nom-theme">Nom du thème</label>
+    <input
+      pInputText
+      id="nom-theme"
+      type="text"
+      autocomplete="off"
+      [attr.maxlength]="maxLength"
+      [fluid]="true"
+      [value]="draft()"
+      (input)="draft.set(field.value)"
+      #field
+    />
+    <span class="text-sm text-muted-color">{{ maxLength }} caractères au plus.</span>
+  </form>
+
+  <ng-template #footer>
+    <p-button label="Annuler" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
+    <p-button [label]="submitLabel()" icon="ti ti-check" [disabled]="!canSubmit()" (onClick)="submit()" />
+  </ng-template>
+</p-dialog>

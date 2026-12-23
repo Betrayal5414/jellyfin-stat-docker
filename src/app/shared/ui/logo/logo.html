@@ -1,0 +1,24 @@
+<svg class="logo" [attr.width]="size()" [attr.height]="size()" viewBox="0 0 48 48" focusable="false">
+  <!-- Découpe des barres le long de la courbe et autour des points : ils s'en détachent sur tous les fonds. -->
+  <mask [attr.id]="maskId" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+    <rect width="48" height="48" fill="#fff" />
+    <path class="logo__curve logo__curve--cut" [attr.d]="curve" pathLength="1" [attr.stroke-width]="cutWidth" stroke-linecap="round" />
+    @for (point of points; track $index) {
+      <circle class="logo__point logo__point--cut" [attr.data-index]="$index" [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="cutRadius" />
+    }
+  </mask>
+  <g [attr.mask]="'url(#' + maskId + ')'">
+    @for (bar of bars; track $index) {
+      <rect class="logo__bar" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" [attr.rx]="bar.radius" />
+    }
+  </g>
+  <g [attr.opacity]="reflectionOpacity">
+    @for (bar of reflections; track $index) {
+      <rect class="logo__reflection" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" [attr.rx]="bar.radius" />
+    }
+  </g>
+  <path class="logo__curve" [attr.d]="curve" pathLength="1" [attr.stroke-width]="curveWidth" stroke-linecap="round" />
+  @for (point of points; track $index) {
+    <circle class="logo__point" [attr.data-index]="$index" [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="pointRadius" />
+  }
+</svg>

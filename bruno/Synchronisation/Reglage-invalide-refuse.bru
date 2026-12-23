@@ -1,0 +1,33 @@
+meta {
+  name: Réglage invalide refusé
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/sync/jobs/stats_rebuild
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "intervalMinutes": 60
+  }
+}
+
+docs {
+  `stats_rebuild` s'exécute chaque jour à heure fixe : son intervalle ne se modifie pas (utiliser
+  `dailyHour`). Même réponse 400 pour un intervalle hors bornes ou une heure hors de 0 à 23.
+}
+
+tests {
+  test("le réglage est refusé", function() {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+  });
+}

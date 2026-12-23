@@ -1,0 +1,35 @@
+<!-- Période affichée, ou celle de la barre touchée : ses valeurs remplacent les totaux ci-dessous. -->
+<p class="text-sm font-medium first-letter:uppercase" aria-live="polite">{{ heading() }}</p>
+
+@for (chart of charts(); track chart.title) {
+  <div class="panel">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums">
+      <p class="panel__title text-muted-color">
+        {{ chart.title }}
+        @if (chart.total !== null) {
+          <span class="text-base font-semibold text-color">{{ chart.total }}</span>
+        }
+      </p>
+      @if (chart.legend.length > 0) {
+        <ul class="flex flex-wrap gap-x-3 gap-y-1">
+          @for (entry of chart.legend; track entry.label) {
+            <li class="flex items-center gap-1.5">
+              <span class="panel__dot" [style.background-color]="entry.color" aria-hidden="true"></span>
+              {{ entry.label }} {{ entry.value }}
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <div [style.height]="chart.height">
+      <p-chart
+        type="bar"
+        [data]="chart.data"
+        [options]="chart.options"
+        [plugins]="plugins"
+        [height]="chart.height"
+        [ariaLabel]="chart.title + ' par période. ' + summary()"
+      />
+    </div>
+  </div>
+}

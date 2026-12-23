@@ -1,0 +1,5 @@
+# Fichiers exécutés ou lus sous Linux (serveur de production, GitHub Actions) : toujours en fin de ligne LF,
+# même extraits sous Windows (sinon bash échoue sur « $'\r': command not found »).
+*.sh text eol=lf
+deploy/** text eol=lf
+.github/workflows/*.yml text eol=lf

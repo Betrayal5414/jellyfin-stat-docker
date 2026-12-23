@@ -1,0 +1,28 @@
+meta {
+  name: Supprimer une sauvegarde inconnue
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/backups/jellyfin-stat-inconnue-20000101-000000
+  body: none
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+docs {
+  `DELETE /backups/{id}` efface les deux fichiers d'une sauvegarde (204), ou répond 409 pendant
+  l'écriture d'une sauvegarde. Pour ne rien effacer en lançant la collection, cette requête vise un identifiant
+  inconnu : 404.
+}
+
+tests {
+  test("une sauvegarde inconnue répond 404", function() {
+    expect(res.status).to.equal(404);
+    expect(res.body.error.code).to.equal("NOT_FOUND");
+  });
+}

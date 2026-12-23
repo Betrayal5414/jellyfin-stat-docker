@@ -1,0 +1,93 @@
+<ul class="mt-3">
+  @for (job of jobs(); track job.name) {
+    @let open = opened() === job.name;
+    <li class="border-t border-surface">
+      <div class="flex items-center gap-1">
+        <h3 class="flex-1 min-w-0">
+          <button
+            type="button"
+            class="flex items-center w-full gap-3 py-2.5 text-left cursor-pointer min-h-16"
+            [attr.aria-expanded]="open"
+            (click)="toggle(job.name)"
+          >
+            <i class="text-xl shrink-0" [class]="icon(job)" aria-hidden="true"></i>
+            <span class="flex flex-col flex-1 min-w-0">
+              <span class="flex flex-wrap items-center font-medium gap-x-2 gap-y-1">
+                {{ job.label }}
+                @if (!job.running && (job.lastStatus === 'failed' || job.lastStatus === 'interrupted')) {
+                  <p-tag [value]="status[job.lastStatus].label" [severity]="status[job.lastStatus].severity" />
+                }
+              </span>
+              <span class="text-sm font-normal text-muted-color tabular-nums">{{ summary(job) }}</span>
+            </span>
+            <i class="shrink-0 text-muted-color" [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+          </button>
+        </h3>
+        <p-button
+          icon="ti ti-player-play"
+          [text]="true"
+          [rounded]="true"
+          [loading]="pending() === job.name"
+          [disabled]="job.running || job.queued"
+          [ariaLabel]="'Lancer maintenant la tâche « ' + job.label + ' »'"
+          (onClick)="launched.emit(job)"
+        />
+      </div>
+
+      @if (open) {
+        <div class="flex flex-col gap-3 p-3 mb-3 rounded-md bg-emphasis">
+          <p class="text-sm">{{ descriptions[job.name] }}</p>
+          <p class="text-sm tabular-nums">
+            Dernière :
+            @if (job.lastRunAt) {
+              <strong class="font-medium">{{ moment(job.lastRunAt) }}</strong>
+              @if (job.lastStatus) {
+                ({{ status[job.lastStatus].label.toLowerCase() }})
+              }
+            } @else {
+              jamais
+            }
+          </p>
+          <div class="flex items-center justify-between gap-3">
+            @if (job.schedule === 'daily') {
+              <span aria-hidden="true">Heure</span>
+              <p-select
+                class="flex-1 min-w-0 max-w-52"
+                [fluid]="true"
+                [options]="hourOptions(job)"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="job.dailyHour"
+                (ngModelChange)="changed.emit({ job, patch: { dailyHour: $event } })"
+                [disabled]="pending() === job.name"
+                [ariaLabel]="'Heure de la tâche « ' + job.label + ' »'"
+              />
+            } @else {
+              <span aria-hidden="true">Rythme</span>
+              <p-select
+                class="flex-1 min-w-0 max-w-52"
+                [fluid]="true"
+                [options]="intervalOptions(job)"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="job.intervalMinutes"
+                (ngModelChange)="changed.emit({ job, patch: { intervalMinutes: $event } })"
+                [disabled]="pending() === job.name"
+                [ariaLabel]="'Rythme de la tâche « ' + job.label + ' »'"
+              />
+            }
+          </div>
+          <div class="flex items-center justify-between gap-3 min-h-11">
+            <label class="flex-1" [for]="'active-' + job.name">Active</label>
+            <p-toggleswitch
+              [inputId]="'active-' + job.name"
+              [ngModel]="job.enabled"
+              (ngModelChange)="changed.emit({ job, patch: { enabled: $event } })"
+              [disabled]="pending() === job.name"
+            />
+          </div>
+        </div>
+      }
+    </li>
+  }
+</ul>

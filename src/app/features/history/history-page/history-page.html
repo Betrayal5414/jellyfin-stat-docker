@@ -1,0 +1,813 @@
+<!-- Annonce le nombre de visionnages trouvés aux lecteurs d'écran quand il change (texte invisible à l'écran). -->
+<p class="sr-only" aria-live="polite">{{ summary() }}</p>
+
+@if (stacked()) {
+	<div class="flex items-center justify-between gap-2 mb-3">
+		<h1 class="text-2xl font-semibold">Historique</h1>
+		<div class="flex items-center gap-1">
+			<p-button
+				icon="ti ti-refresh"
+				severity="secondary"
+				[text]="true"
+				ariaLabel="Actualiser"
+				[disabled]="history.isLoading()"
+				(onClick)="history.reload()"
+			/>
+			<p-button
+				[label]="selecting() ? 'Terminer' : 'Sélectionner'"
+				severity="secondary"
+				(onClick)="toggleSelecting()"
+			/>
+		</div>
+	</div>
+	<div class="flex items-center gap-2 mb-2">
+		<ng-container [ngTemplateOutlet]="searchField" />
+		<p-overlaybadge [value]="filterCount()" [badgeDisabled]="filterCount() === 0" badgeSize="small">
+			<p-button
+				icon="ti ti-filter"
+				[severity]="filterCount() === 0 ? 'secondary' : 'primary'"
+				[outlined]="true"
+				[ariaLabel]="filterLabel()"
+				[pt]="{ root: { 'aria-haspopup': 'dialog' } }"
+				(onClick)="filtersOpen.set(true)"
+			/>
+		</p-overlaybadge>
+	</div>
+	<div class="flex items-center justify-between gap-2 mb-2">
+		<!-- Déjà annoncé par le texte invisible du haut de la page. -->
+		<span class="text-sm text-muted-color" aria-hidden="true">{{ summary() }}</span>
+		<nav class="flex items-center gap-1" aria-label="Pages de l’historique">
+			<ng-container
+				[ngTemplateOutlet]="pages"
+				[ngTemplateOutletContext]="{ $implicit: false }"
+			/>
+		</nav>
+	</div>
+
+	<p-card [pt]="{ body: { class: 'py-2' } }">
+		<app-history-list
+			[rows]="rows()"
+			[loading]="history.isLoading() && rows().length === 0"
+			[byDate]="byDate()"
+			[selecting]="selecting()"
+			[selection]="selection()"
+			(opened)="opened.set($event.watch)"
+			(toggled)="toggleRow($event)"
+		/>
+	</p-card>
+	@if (pageCount() > 1) {
+		<nav class="flex items-center justify-center gap-1 mt-3" aria-label="Pages de l’historique, bas de la liste">
+			<ng-container
+				[ngTemplateOutlet]="pages"
+				[ngTemplateOutletContext]="{ $implicit: true }"
+			/>
+		</nav>
+	}
+
+	@if (selecting()) {
+		<div class="selection-bar" role="region" aria-label="Actions sur la sélection">
+			<div class="flex items-center justify-between gap-2 mb-2">
+				<span class="text-sm" aria-live="polite">{{ selectionSummary() || 'Aucun visionnage coché' }}</span>
+				<p-button
+					[label]="pageSelected() ? 'Tout décocher' : 'Tout cocher'"
+					[text]="true"
+					size="small"
+					[disabled]="rows().length === 0"
+					(onClick)="togglePage()"
+				/>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				@if (selectionHasVisible() || !hasSelection()) {
+					<p-button
+						class="flex-1"
+						label="Masquer"
+						icon="ti ti-eye-off"
+						severity="secondary"
+						[fluid]="true"
+						[disabled]="working() || !hasSelection()"
+						(onClick)="hideSelection(true)"
+					/>
+				}
+				@if (selectionHasHidden()) {
+					<p-button
+						class="flex-1 whitespace-nowrap"
+						label="Rendre visible"
+						icon="ti ti-eye"
+						severity="secondary"
+						[fluid]="true"
+						[disabled]="working()"
+						(onClick)="hideSelection(false)"
+					/>
+				}
+				<p-button
+					class="flex-1"
+					label="Supprimer"
+					icon="ti ti-trash"
+					severity="danger"
+					[outlined]="true"
+					[fluid]="true"
+					[disabled]="working() || !selectionDeletable()"
+					(onClick)="deleteSelection()"
+				/>
+			</div>
+		</div>
+	}
+
+	<app-history-filter-sheet
+		[(visible)]="filtersOpen"
+		[values]="filterValues.value()"
+		[shortHint]="shortHint()"
+	/>
+	<app-watch-dialog [(watch)]="opened" />
+} @else {
+	<div class="flex flex-wrap items-center justify-between gap-4 mb-6 min-h-[2.625rem]">
+		<h1 class="text-2xl font-semibold">Historique</h1>
+
+		<!-- Actions en lot : visibles dès qu'un visionnage ou une lecture est coché. -->
+		<div
+			class="flex flex-wrap items-center gap-2"
+			role="region"
+			aria-label="Actions sur la sélection"
+		>
+			<span class="text-sm" aria-live="polite">{{ selectionSummary() }}</span>
+			@if (hasSelection()) {
+				@if (selectionHasVisible()) {
+					<p-button
+						label="Masquer"
+						icon="ti ti-eye-off"
+						severity="secondary"
+						size="small"
+						[disabled]="working()"
+						(onClick)="hideSelection(true)"
+					/>
+				}
+				@if (selectionHasHidden()) {
+					<p-button
+						label="Rendre visible"
+						icon="ti ti-eye"
+						severity="secondary"
+						size="small"
+						[disabled]="working()"
+						(onClick)="hideSelection(false)"
+					/>
+				}
+				<p-button
+					label="Supprimer définitivement"
+					icon="ti ti-trash"
+					severity="danger"
+					[outlined]="true"
+					size="small"
+					[disabled]="working() || !selectionDeletable()"
+					(onClick)="deleteSelection()"
+				/>
+				<p-button
+					label="Tout désélectionner"
+					icon="ti ti-x"
+					severity="secondary"
+					[text]="true"
+					size="small"
+					[disabled]="working()"
+					(onClick)="clearSelection()"
+				/>
+			}
+		</div>
+	</div>
+	<p-card #tableCard>
+		<!-- Filtres : leurs valeurs viennent de HistoryState ; [filters] ne sert qu'à colorer les entonnoirs. -->
+		<!-- Trois paliers selon la largeur de la carte (wideTable, compactTable) : voir la classe. -->
+		<p-table
+			#table
+			[value]="rows()"
+			dataKey="key"
+			[selection]="selection()"
+			(selectionChange)="selectionChanged($event)"
+			[selectionPageOnly]="true"
+			[lazy]="true"
+			[loading]="history.isLoading()"
+			[totalRecords]="total()"
+			[first]="state.table().first"
+			[rows]="state.table().rows"
+			[sortField]="state.table().sortField"
+			[sortOrder]="state.table().sortOrder"
+			[filters]="columnFilters()"
+			(onLazyLoad)="load($event)"
+			[dt]="compactTable() ? tableTokens : undefined"
+			[tableStyle]="{ 'min-width': '54rem' }"
+			class="history-table"
+			[pt]="{ tableContainer: { class: 'relative' } }"
+		>
+			<ng-template #caption>
+				<div class="flex flex-wrap items-center gap-2">
+					<ng-container [ngTemplateOutlet]="searchField" />
+					<span class="flex-1"></span>
+					<!-- État : pas de colonne (étiquettes à côté du titre), son filtre est donc ici. -->
+					<p-columnFilter
+						#stateFilter
+						field="state"
+						display="menu"
+						[pt]="{ pcColumnFilterButton: { root: { 'aria-label': 'État : filtrer' } }, filterOverlay: { 'aria-label': 'Filtrer : État' }, filterButtonBar: { class: 'hidden' } }"
+						[filterButtonProps]="stateButtonProps"
+						[showMatchModes]="false"
+						[showOperator]="false"
+						[showAddButton]="false"
+						[showClearButton]="false"
+						[showApplyButton]="false"
+						(onShow)="openDraft()"
+					>
+						<ng-template #filter>
+							<div class="flex w-80 flex-col gap-3">
+								<div class="filters__toggle">
+									<!-- Conteneur qui ne rétrécit pas : l'interrupteur garde sa taille si le libellé passe à la ligne. -->
+									<span class="flex flex-none">
+										<p-toggleswitch
+											inputId="lectures-courtes"
+											[ngModel]="draft().includeShort"
+											(ngModelChange)="setDraft('includeShort', $event)"
+										/>
+									</span>
+									<div>
+										<label for="lectures-courtes">Afficher les lectures courtes</label>
+										<span class="block text-xs text-muted-color">{{ shortHint() }}</span>
+									</div>
+								</div>
+								<div class="filters__toggle">
+									<!-- Conteneur qui ne rétrécit pas : l'interrupteur garde sa taille si le libellé passe à la ligne. -->
+									<span class="flex flex-none">
+										<p-toggleswitch
+											inputId="lectures-masquees"
+											[ngModel]="draft().includeHidden"
+											(ngModelChange)="setDraft('includeHidden', $event)"
+										/>
+									</span>
+									<div>
+										<label for="lectures-masquees">Afficher les lectures masquées</label>
+										<span class="block text-xs text-muted-color"
+											>Écartées à la main, hors statistiques</span
+										>
+									</div>
+								</div>
+								<app-filter-buttons
+									class="mt-1"
+									(clear)="clearFilter(filterKeys.state, stateFilter)"
+									(apply)="applyFilter(filterKeys.state, stateFilter)"
+								/>
+							</div>
+						</ng-template>
+					</p-columnFilter>
+					@if (hasFilters()) {
+						<p-button
+							icon="ti ti-filter-off"
+							ariaLabel="Réinitialiser les filtres"
+							pTooltip="Réinitialiser les filtres"
+							tooltipPosition="top"
+							(onClick)="resetFilters()"
+						/>
+					}
+					<p-button
+						icon="ti ti-refresh"
+						severity="secondary"
+						[outlined]="true"
+						ariaLabel="Actualiser"
+						pTooltip="Actualiser"
+						tooltipPosition="top"
+						[disabled]="history.isLoading()"
+						(onClick)="history.reload()"
+					/>
+					<span class="toolbar__separator" aria-hidden="true"></span>
+					<label for="lignes-par-page" class="text-sm text-muted-color">Lignes</label>
+					<p-select
+						inputId="lignes-par-page"
+						[options]="rowsPerPage"
+						optionLabel="label"
+						optionValue="value"
+						[ngModel]="state.table().rows"
+						(ngModelChange)="setRows($event)"
+					/>
+					<nav class="flex items-center gap-2" aria-label="Pages de l’historique">
+						<span class="text-sm tabular-nums whitespace-nowrap"
+							>{{ page() }} sur {{ pageCount() }}</span
+						>
+						<p-button
+							icon="ti ti-chevron-left"
+							severity="secondary"
+							[outlined]="true"
+							ariaLabel="Page précédente"
+							[disabled]="page() <= 1"
+							(onClick)="goToPage(page() - 1)"
+						/>
+						<p-button
+							icon="ti ti-chevron-right"
+							severity="secondary"
+							[outlined]="true"
+							ariaLabel="Page suivante"
+							[disabled]="page() >= pageCount()"
+							(onClick)="goToPage(page() + 1)"
+						/>
+					</nav>
+				</div>
+			</ng-template>
+
+			<ng-template #header>
+				<tr>
+					<th scope="col">
+						<p-tableHeaderCheckbox ariaLabel="Sélectionner tous les visionnages de la page" />
+					</th>
+					<th scope="col"><span class="sr-only">Lectures du visionnage</span></th>
+					<th scope="col" pSortableColumn="startedAt">Date <p-sortIcon field="startedAt" /></th>
+					<th scope="col" pSortableColumn="user">
+						<div class="flex items-center gap-1">
+							Utilisateur <p-sortIcon field="user" />
+							<p-columnFilter
+								#userFilter
+								field="user"
+								display="menu"
+								[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Utilisateur' }, filterButtonBar: { class: 'hidden' } }"
+								[showMatchModes]="false"
+								[showOperator]="false"
+								[showAddButton]="false"
+								[showClearButton]="false"
+								[showApplyButton]="false"
+								(onShow)="openDraft()"
+							>
+								<ng-template #filter>
+									<div class="flex w-64 flex-col gap-4">
+										<p-multiselect
+											[options]="users()"
+											optionLabel="name"
+											optionValue="id"
+											[ngModel]="draft().userIds"
+											(ngModelChange)="setDraft('userIds', $event ?? [])"
+											[filter]="true"
+											filterBy="name"
+											[showClear]="true"
+											[fluid]="true"
+											placeholder="Tous les utilisateurs"
+											ariaLabel="Utilisateurs"
+										>
+											<ng-template #item let-user>
+												<div class="flex items-center gap-2">
+													<app-user-avatar
+														[userId]="user.id"
+														[name]="user.name"
+														[imageTag]="user.primaryImageTag"
+													/>
+													<span>{{ user.name }}</span>
+												</div>
+											</ng-template>
+										</p-multiselect>
+										<app-filter-buttons
+											(clear)="clearFilter(filterKeys.user, userFilter)"
+											(apply)="applyFilter(filterKeys.user, userFilter)"
+										/>
+									</div>
+								</ng-template>
+							</p-columnFilter>
+						</div>
+					</th>
+					<th scope="col" pSortableColumn="item" class="media-column" [class.media-column--wide]="wideTable()">
+						<div class="flex items-center gap-1">
+							Média <p-sortIcon field="item" />
+							<p-columnFilter
+								#mediaFilter
+								field="media"
+								display="menu"
+								[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Média' }, filterButtonBar: { class: 'hidden' } }"
+								[showMatchModes]="false"
+								[showOperator]="false"
+								[showAddButton]="false"
+								[showClearButton]="false"
+								[showApplyButton]="false"
+								(onShow)="openDraft()"
+							>
+								<ng-template #filter>
+									<div class="flex w-64 flex-col gap-3">
+										<app-library-picker
+											[libraryId]="draft().libraryId"
+											(libraryIdChange)="setDraft('libraryId', $event)"
+										/>
+										<p-iconfield>
+											<p-inputicon class="ti ti-search" aria-hidden="true" />
+											<input
+												pInputText
+												[fluid]="true"
+												type="search"
+												[ngModel]="draft().mediaSearch"
+												(ngModelChange)="setDraft('mediaSearch', $event)"
+												(keydown.enter)="applyFilter(filterKeys.media, mediaFilter)"
+												placeholder="Nom du média"
+												aria-label="Nom du film, de l’épisode ou de la série"
+												maxlength="100"
+											/>
+										</p-iconfield>
+										<app-filter-buttons
+											class="mt-1"
+											(clear)="clearFilter(filterKeys.media, mediaFilter)"
+											(apply)="applyFilter(filterKeys.media, mediaFilter)"
+										/>
+									</div>
+								</ng-template>
+							</p-columnFilter>
+						</div>
+					</th>
+					<th scope="col" pSortableColumn="playDuration" class="whitespace-nowrap">
+						Durée <p-sortIcon field="playDuration" />
+					</th>
+					@if (wideTable()) {
+						<th scope="col">Regardé</th>
+					}
+					<th scope="col" [class.device-column]="!compactTable()">
+						<div class="flex items-center gap-1">
+							Appareil
+							<p-columnFilter
+								#deviceFilter
+								field="device"
+								display="menu"
+								[pt]="{ filterOverlay: { 'aria-label': wideTable() ? 'Filtrer : Appareil' : 'Filtrer : Appareil et méthode' }, filterButtonBar: { class: 'hidden' } }"
+								[showMatchModes]="false"
+								[showOperator]="false"
+								[showAddButton]="false"
+								[showClearButton]="false"
+								[showApplyButton]="false"
+								(onShow)="openDraft()"
+							>
+								<ng-template #filter>
+									<div class="flex w-64 flex-col gap-4">
+										<p-select
+											[options]="clients()"
+											optionLabel="label"
+											optionValue="value"
+											[ngModel]="draft().client"
+											(ngModelChange)="setDraft('client', $event)"
+											[showClear]="true"
+											[fluid]="true"
+											placeholder="Toutes les applications"
+											ariaLabel="Application"
+										/>
+										@if (!wideTable()) {
+											<p-select
+												[options]="methods()"
+												optionLabel="label"
+												optionValue="value"
+												[ngModel]="draft().playMethod"
+												(ngModelChange)="setDraft('playMethod', $event)"
+												[showClear]="true"
+												[fluid]="true"
+												placeholder="Toutes les méthodes"
+												ariaLabel="Méthode de lecture"
+											/>
+										}
+										<app-filter-buttons
+											(clear)="clearFilter(deviceKeys(), deviceFilter)"
+											(apply)="applyFilter(deviceKeys(), deviceFilter)"
+										/>
+									</div>
+								</ng-template>
+							</p-columnFilter>
+						</div>
+					</th>
+					@if (wideTable()) {
+						<th scope="col">
+							<div class="flex items-center gap-1">
+								Méthode
+								<p-columnFilter
+									#methodFilter
+									field="method"
+									display="menu"
+									[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Méthode' }, filterButtonBar: { class: 'hidden' } }"
+									[showMatchModes]="false"
+									[showOperator]="false"
+									[showAddButton]="false"
+									[showClearButton]="false"
+									[showApplyButton]="false"
+									(onShow)="openDraft()"
+								>
+									<ng-template #filter>
+										<div class="flex w-64 flex-col gap-4">
+											<p-select
+												[options]="methods()"
+												optionLabel="label"
+												optionValue="value"
+												[ngModel]="draft().playMethod"
+												(ngModelChange)="setDraft('playMethod', $event)"
+												[showClear]="true"
+												[fluid]="true"
+												placeholder="Toutes les méthodes"
+												ariaLabel="Méthode de lecture"
+											/>
+											<app-filter-buttons
+												(clear)="clearFilter(filterKeys.method, methodFilter)"
+												(apply)="applyFilter(filterKeys.method, methodFilter)"
+											/>
+										</div>
+									</ng-template>
+								</p-columnFilter>
+							</div>
+						</th>
+						<th scope="col">État</th>
+					}
+					<th scope="col"><span class="sr-only">Actions</span></th>
+				</tr>
+			</ng-template>
+
+			<ng-template #body let-row let-expanded="expanded">
+				@let resumed = row.watch.sessions.length > 1;
+				@let watched = row.watched;
+				<tr>
+					<td><p-tableCheckbox [value]="row" [ariaLabel]="selectLabel(row)" /></td>
+					<td>
+						@if (resumed) {
+							<button
+								type="button"
+								pButton
+								[pRowToggler]="row"
+								[text]="true"
+								[rounded]="true"
+								[attr.aria-expanded]="expanded"
+								[attr.aria-label]="toggleLabel(row, expanded)"
+							>
+								<i
+									[class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'"
+									pButtonIcon
+									aria-hidden="true"
+								></i>
+							</button>
+						}
+					</td>
+					<td class="whitespace-nowrap tabular-nums">
+						@if (resumed) {
+							{{ row.watch.watchedAt | date: 'dd/MM/yyyy' }}
+							<span class="block text-sm text-muted-color">{{
+								row.watch.watchedAt | date: 'HH:mm'
+							}}</span>
+						} @else {
+							<a
+								class="media__link"
+								[routerLink]="['/historique', row.first.id]"
+								[attr.aria-label]="detailLabel(row.first)"
+							>
+								{{ row.watch.watchedAt | date: 'dd/MM/yyyy' }}
+								<span class="block text-sm text-muted-color">{{
+									row.watch.watchedAt | date: 'HH:mm'
+								}}</span>
+							</a>
+						}
+					</td>
+					<td>
+						<div class="flex items-center gap-2">
+							@if (row.live) {
+								<p-overlaybadge severity="success" aria-hidden="true">
+									<app-user-avatar
+										[userId]="row.first.user.id"
+										[name]="row.first.user.name"
+										[imageTag]="row.first.user.primaryImageTag"
+									/>
+								</p-overlaybadge>
+							} @else {
+								<app-user-avatar
+									[userId]="row.first.user.id"
+									[name]="row.first.user.name"
+									[imageTag]="row.first.user.primaryImageTag"
+								/>
+							}
+							<a class="media__link" [routerLink]="['/utilisateurs', row.first.user.id]">{{
+								row.first.user.name
+							}}</a>
+							@if (row.live) {
+								<span class="sr-only">(lecture en cours)</span>
+							}
+						</div>
+					</td>
+					<td>
+						<div class="media">
+							<app-poster class="media__poster" [src]="imageUrl(row.first)" />
+							<div class="min-w-0">
+								@if (row.mediaRoute) {
+									<a class="media__link mr-2 font-medium" [routerLink]="row.mediaRoute">{{
+										title(row.first)
+									}}</a>
+								} @else {
+									<span class="mr-2 font-medium">{{ title(row.first) }}</span>
+								}
+								@if (row.first.item.deleted) {
+									<p-tag
+										class="mr-2 align-middle"
+										value="Supprimé"
+										severity="danger"
+										pTooltip="Supprimé de Jellyfin"
+										tooltipPosition="top"
+									/>
+								}
+								@if (!wideTable()) {
+									<app-session-tags class="align-middle empty:hidden" [session]="row.tagSource" />
+								}
+								<span class="block text-sm text-muted-color">
+									{{ subtitle(row.first) }}
+									@if (resumed) {
+										· {{ row.watch.sessions.length }} lectures
+									}
+								</span>
+							</div>
+						</div>
+					</td>
+					<td class="whitespace-nowrap tabular-nums">
+						{{ row.watch.playDurationMs | duration }}
+						@if (watched && !wideTable()) {
+							<ng-container
+								[ngTemplateOutlet]="shareBar"
+								[ngTemplateOutletContext]="{ $implicit: watched, completed: row.completed }"
+							/>
+						}
+					</td>
+					@if (wideTable()) {
+						<td>
+							@if (watched) {
+								<ng-container
+									[ngTemplateOutlet]="shareBar"
+									[ngTemplateOutletContext]="{ $implicit: watched, completed: row.completed }"
+								/>
+							} @else {
+								—
+							}
+						</td>
+					}
+					<td>
+						{{ row.device }}
+						@if (row.client) {
+							<span class="block text-sm text-muted-color">{{ row.client }}</span>
+						}
+						@if (!wideTable()) {
+							<app-method-tag class="block mt-1" [sessions]="row.watch.sessions" />
+						}
+					</td>
+					@if (wideTable()) {
+						<td><app-method-tag [sessions]="row.watch.sessions" /></td>
+						<td><app-session-tags [session]="row.tagSource" /></td>
+					}
+					<td>
+						<button
+							type="button"
+							pButton
+							[outlined]="true"
+							[rounded]="true"
+							severity="secondary"
+							aria-haspopup="menu"
+							[attr.aria-expanded]="openKey() === row.key"
+							[attr.aria-label]="rowMenuLabel(row)"
+							(click)="openMenu($event, row.key, row.watch.sessions, menu)"
+						>
+							<i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+						</button>
+					</td>
+				</tr>
+			</ng-template>
+			<ng-template #expandedrow let-row>
+				@for (entry of expandedSessions(row); track entry.session.id) {
+					@let session = entry.session;
+					@let share = watched(session);
+					<tr class="bg-emphasis">
+						<td>
+							<p-checkbox
+								[binary]="true"
+								[ngModel]="isSessionChecked(row, session)"
+								(ngModelChange)="toggleSession(row, session, $event)"
+								[ariaLabel]="sessionSelectLabel(session)"
+							/>
+						</td>
+						<td></td>
+						<td class="whitespace-nowrap tabular-nums">
+							<a
+								class="media__link"
+								[routerLink]="['/historique', session.id]"
+								[attr.aria-label]="detailLabel(session)"
+							>
+								{{ session.startedAt | date: 'dd/MM/yyyy' }}
+								<span class="block text-sm text-muted-color">{{
+									session.startedAt | date: 'HH:mm'
+								}}</span>
+							</a>
+						</td>
+						<td></td>
+						<td class="text-sm text-muted-color">
+							{{ entry.label }}
+							@if (!wideTable()) {
+								<app-session-tags class="ml-2 align-middle empty:hidden" [session]="session" />
+							}
+						</td>
+						<td class="whitespace-nowrap tabular-nums">
+							{{ session.playDurationMs | duration }}
+							@if (share && !wideTable()) {
+								<ng-container [ngTemplateOutlet]="shareBar" [ngTemplateOutletContext]="{ $implicit: share }" />
+							}
+						</td>
+						@if (wideTable()) {
+							<td>
+								@if (share) {
+									<ng-container [ngTemplateOutlet]="shareBar" [ngTemplateOutletContext]="{ $implicit: share }" />
+								} @else {
+									—
+								}
+							</td>
+						}
+						<td>
+							{{ session.device?.name ?? '—' }}
+							@if (session.client) {
+								<span class="block text-sm text-muted-color">{{ session.client }}</span>
+							}
+							@if (!wideTable()) {
+								<app-method-tag class="block mt-1" [sessions]="[session]" />
+							}
+						</td>
+						@if (wideTable()) {
+							<td><app-method-tag [sessions]="[session]" /></td>
+							<td><app-session-tags [session]="session" /></td>
+						}
+						<td>
+							<button
+								type="button"
+								pButton
+								[outlined]="true"
+								[rounded]="true"
+								severity="secondary"
+								aria-haspopup="menu"
+								[attr.aria-expanded]="openKey() === 's' + session.id"
+								[attr.aria-label]="sessionMenuLabel(session)"
+								(click)="openMenu($event, 's' + session.id, [session], menu)"
+							>
+								<i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+							</button>
+						</td>
+					</tr>
+				}
+			</ng-template>
+			<ng-template #emptymessage>
+				<tr>
+					<td [attr.colspan]="wideTable() ? 11 : 8">Aucun visionnage ne correspond à ces filtres.</td>
+				</tr>
+			</ng-template>
+		</p-table>
+	</p-card>
+
+	<!-- Menu partagé par toutes les lignes ; p-menu ne pose pas aria-expanded sur son déclencheur : suivi par openKey. -->
+	<p-menu
+		#menu
+		[model]="menuItems()"
+		[popup]="true"
+		appendTo="body"
+		ariaLabel="Actions sur la lecture"
+		(onShow)="menuShown()"
+		(onHide)="menuHidden()"
+	/>
+}
+
+<!-- Part regardée d'un visionnage ou d'une lecture : barre fine (verte si terminé) et pourcentage. -->
+<ng-template #shareBar let-share let-completed="completed">
+	<div class="flex items-center gap-2 whitespace-nowrap">
+		<p-progressbar
+			class="w-16"
+			[value]="share.percent"
+			[showValue]="false"
+			[dt]="completed ? completedBarTokens : barTokens"
+			aria-hidden="true"
+		/>
+		<span class="text-sm tabular-nums" [class.text-muted-color]="share.estimated"
+			>@if (share.estimated) {<span aria-hidden="true">≈ </span><span class="sr-only">environ </span>}{{ share.percent }} %@if (completed) {<span class="sr-only">, terminé</span>}</span
+		>
+	</div>
+</ng-template>
+
+<!-- Recherche générale, commune au tableau et à la liste ; boutons de page de la liste. -->
+<ng-template #searchField>
+	<p-iconfield class="filters__search">
+		<p-inputicon class="ti ti-search" aria-hidden="true" />
+		<input
+			pInputText
+			[fluid]="true"
+			type="search"
+			[ngModel]="search()"
+			(ngModelChange)="search.set($event)"
+			placeholder="Média, série ou utilisateur"
+			aria-label="Rechercher un média, une série ou un utilisateur"
+			maxlength="100"
+		/>
+	</p-iconfield>
+</ng-template>
+
+<ng-template #pages let-bottom>
+	<p-button
+		icon="ti ti-chevron-left"
+		severity="secondary"
+		[text]="true"
+		ariaLabel="Page précédente"
+		[disabled]="page() <= 1"
+		(onClick)="bottom ? goToPageFromBottom(page() - 1) : goToPage(page() - 1)"
+	/>
+	<span class="text-sm tabular-nums whitespace-nowrap">{{ page() }} sur {{ pageCount() }}</span>
+	<p-button
+		icon="ti ti-chevron-right"
+		severity="secondary"
+		[text]="true"
+		ariaLabel="Page suivante"
+		[disabled]="page() >= pageCount()"
+		(onClick)="bottom ? goToPageFromBottom(page() + 1) : goToPage(page() + 1)"
+	/>
+</ng-template>

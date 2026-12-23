@@ -1,0 +1,104 @@
+@if (summary(); as text) {
+  <p class="text-sm text-muted-color">{{ text }}</p>
+}
+@for (day of days(); track day.key) {
+  <h3 class="pt-4 pb-2 text-sm font-semibold text-muted-color">{{ day.label }}</h3>
+  <p-timeline [value]="day.lines" [pt]="timelinePt">
+    <ng-template #opposite let-item>
+      <span class="text-sm leading-7 tabular-nums">{{ asLine(item).event.occurredAt | date: 'HH:mm:ss' }}</span>
+    </ng-template>
+    <ng-template #marker let-item>
+      <span class="grid rounded-full size-7 shrink-0 place-items-center" [class]="asLine(item).tone" aria-hidden="true">
+        <i [class]="asLine(item).icon"></i>
+      </span>
+    </ng-template>
+    <ng-template #content let-item>
+      @let line = asLine(item);
+      @let open = opened().has(line.key);
+      @if (line.expandable) {
+        <!-- `after:` étend la zone à toucher à toute la ligne, heure et icône comprises. -->
+        <button
+          type="button"
+          class="flex items-start w-full gap-2 text-left cursor-pointer min-h-11 after:absolute after:inset-0"
+          [attr.aria-expanded]="open"
+          (click)="toggle(line.key)"
+        >
+          <ng-container [ngTemplateOutlet]="step" [ngTemplateOutletContext]="{ $implicit: line }" />
+          <i class="mt-1.5 shrink-0 text-muted-color" [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+        </button>
+      } @else {
+        <div class="flex min-h-11"><ng-container [ngTemplateOutlet]="step" [ngTemplateOutletContext]="{ $implicit: line }" /></div>
+      }
+
+      <ng-container
+        [ngTemplateOutlet]="origin"
+        [ngTemplateOutletContext]="{
+          $implicit: line.event,
+          method: commonMethod() === undefined || (open && line.children.length === 0),
+          source: commonSource() === undefined || (open && line.children.length === 0),
+        }"
+      />
+
+      @if (open) {
+        @if (line.children.length > 0) {
+          <ol class="relative flex flex-col gap-2 p-3 mt-2 text-sm rounded-md bg-emphasis">
+            @for (child of line.children; track child.id) {
+              <li>
+                <span class="flex gap-3 tabular-nums">
+                  <span>{{ child.occurredAt | date: 'HH:mm:ss' }}</span>
+                  <span class="flex-1 min-w-0">{{ typeLabel(child.type) }}</span>
+                  <span>{{ child.positionTicks | ticks }}</span>
+                </span>
+                @if (differs(child, line)) {
+                  <ng-container [ngTemplateOutlet]="origin" [ngTemplateOutletContext]="{ $implicit: child, method: true, source: true }" />
+                }
+              </li>
+            }
+          </ol>
+        } @else {
+          <pre
+            class="relative p-3 mt-2 overflow-auto text-xs whitespace-pre-wrap rounded-md max-h-72 wrap-anywhere bg-emphasis"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="'Données d’origine de l’événement ' + line.label"
+            >{{ line.event.payload | json }}</pre
+          >
+        }
+      }
+    </ng-template>
+  </p-timeline>
+} @empty {
+  <p class="py-4">Aucun événement enregistré pour cette lecture.</p>
+}
+@if (rows().length > perPage) {
+  <p-paginator [first]="first()" [rows]="perPage" [totalRecords]="rows().length" [pageLinkSize]="3" (onPageChange)="changePage($event)" />
+}
+
+<ng-template #step let-line>
+  <span class="flex flex-col flex-1 min-w-0">
+    <span class="flex flex-wrap items-center gap-x-2 font-medium min-h-7">
+      {{ asLine(line).label }}
+      @if (asLine(line).badge; as badge) {
+        <p-tag [severity]="badge.severity" [value]="badge.value" />
+      }
+    </span>
+    @if (asLine(line).position; as position) {
+      <span class="text-sm text-muted-color tabular-nums">{{ position }}</span>
+    }
+  </span>
+</ng-template>
+
+<!-- Méthode (cliquable) et provenance d'un événement, au-dessus de la zone à toucher de la ligne. -->
+<ng-template #origin let-event let-method="method" let-source="source">
+  @let seen = method && event.playMethod ? sessions().get(event.id) : undefined;
+  @if (seen || source) {
+    <div class="relative flex flex-wrap items-center gap-2 mt-1 text-sm w-fit">
+      @if (seen) {
+        <app-method-tag [sessions]="seen" />
+      }
+      @if (source) {
+        <span class="text-muted-color">{{ sourceLabel(event.source) }}</span>
+      }
+    </div>
+  }
+</ng-template>

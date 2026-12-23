@@ -1,0 +1,92 @@
+:host {
+  display: block;
+}
+
+/* Séparateur entre deux groupes, sur toute la largeur du menu, dans les deux états. */
+.section-divider {
+  display: block;
+  margin: 0.5rem 0;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/*
+ * Titre de section. Sa hauteur passe de 1fr à 0fr au repli : il s'enroule (le bas disparaît en
+ * premier) puis se déroule de haut en bas au dépliage. La marge (0.5rem 0.75rem dans Aura, retirée
+ * de p-menu) est portée par le texte pour s'enrouler avec lui.
+ */
+.section-title {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.5s ease,
+    opacity 0.5s ease,
+    visibility 0s;
+}
+
+.section-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.section-label {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:host(.collapsed) .section-title {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.5s ease,
+    opacity 0.5s ease,
+    visibility 0s 0.5s;
+}
+
+.nav-link {
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: var(--p-navigation-item-border-radius);
+}
+
+.nav-icon {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+}
+
+/* Libellé : reste en place, s'estompe au repli (la barre le coupe en rétrécissant), revient en fondu. */
+.nav-label {
+  transition:
+    opacity 0.2s ease,
+    visibility 0s;
+}
+
+:host(.collapsed) .nav-label {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s 0.2s;
+}
+
+.nav-link--active {
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+}
+
+.nav-link--active .nav-icon {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-title,
+  .nav-label,
+  :host(.collapsed) .section-title,
+  :host(.collapsed) .nav-label {
+    transition: none;
+  }
+}

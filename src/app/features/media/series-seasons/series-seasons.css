@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.unwatched {
+  color: var(--p-text-muted-color);
+}
+
+/* Titre d'un épisode : lien vers sa fiche, en couleur d'accent au survol et au focus clavier. */
+.episode__link {
+  transition: color 0.2s;
+}
+
+.episode__link:hover,
+.episode__link:focus-visible {
+  color: var(--p-primary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .episode__link {
+    transition: none;
+  }
+}

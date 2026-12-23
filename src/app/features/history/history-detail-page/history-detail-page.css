@@ -1,0 +1,162 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.header__poster {
+  flex: none;
+  width: 6rem;
+}
+
+.header__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.header__meta {
+  color: var(--p-text-muted-color);
+}
+
+.header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.header__hint {
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+/* Titre en lien : couleur du texte, accent et soulignement au survol (comme l'historique). */
+.header__title:hover,
+.header__title:focus-visible {
+  color: var(--p-primary-color);
+  text-decoration: underline;
+}
+
+.header__user {
+  color: var(--p-primary-color);
+}
+
+.header__user:hover,
+.header__user:focus-visible {
+  text-decoration: underline;
+}
+
+/* Anneau de la part regardée (comme le bandeau des chiffres clés) : départ en haut, sens horaire. */
+.progress-ring {
+  transform: rotate(-90deg);
+}
+
+.progress-ring__track,
+.progress-ring__value {
+  fill: none;
+  stroke-width: 8;
+}
+
+.progress-ring__track {
+  stroke: var(--p-content-border-color);
+}
+
+.progress-ring__value {
+  stroke: var(--p-primary-color);
+  stroke-linecap: round;
+}
+
+/* Frise : la durée du média, la partie lue en accent, un trait à chaque pause. */
+.frise {
+  position: relative;
+  height: 0.875rem;
+  border-radius: var(--p-border-radius-md);
+  background: var(--p-content-hover-background);
+}
+
+.frise__segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--p-border-radius-md);
+  background: var(--p-primary-color);
+}
+
+/* Partie revue après un retour en arrière : accent éclairci. */
+.frise__segment--again {
+  background: color-mix(in srgb, var(--p-primary-color) 45%, var(--p-content-background));
+}
+
+/* Partie sautée (avance rapide) : hachures, comme le générique de la boîte de détail. */
+.frise__skipped,
+.legend--skipped {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--p-text-muted-color) 55%, transparent) 4px 6px
+  );
+}
+
+.frise__skipped {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* Légende de la frise : petites pastilles aux couleurs des parties. */
+.legend {
+  display: inline-block;
+  width: 1.125rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+}
+
+.legend--seen {
+  background: var(--p-primary-color);
+}
+
+.legend--again {
+  background: color-mix(in srgb, var(--p-primary-color) 45%, var(--p-content-background));
+}
+
+.legend--skipped {
+  border: 1px solid var(--p-content-border-color);
+}
+
+.legend--pause {
+  width: 5px;
+  border-radius: 2px;
+  background: var(--p-amber-500);
+}
+
+.frise__pause {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 2px;
+  background: var(--p-amber-500);
+  cursor: default;
+}
+
+/* Lecture comptée dans les statistiques : vert (nuance 700 sur fond clair, contraste AA). */
+.counted {
+  color: var(--p-green-700);
+}
+
+:host-context(.app-dark) .counted {
+  color: var(--p-green-400);
+}
+
+.payload {
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

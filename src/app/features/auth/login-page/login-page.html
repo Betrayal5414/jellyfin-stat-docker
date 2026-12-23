@@ -1,0 +1,76 @@
+<div class="login">
+  <header class="login__toolbar">
+    <app-theme-toggle />
+  </header>
+
+  <main class="login__main">
+    <div class="login__intro">
+      <app-logo [size]="56" class="mx-auto" />
+      <h1 class="login__title"><app-wordmark /></h1>
+      <p class="login__subtitle">Connectez-vous avec le compte créé au premier lancement.</p>
+    </div>
+
+    <p-card>
+      <form [formRoot]="loginForm" class="login__form" aria-labelledby="titre-connexion">
+        <h2 id="titre-connexion" class="sr-only">Connexion</h2>
+
+        @if (restoredAt(); as date) {
+          <p-message severity="success" icon="ti ti-database-import"
+            >Base restaurée à partir de la sauvegarde du {{ date | date: "dd/MM/yyyy 'à' HH:mm" }}. Reconnectez-vous avec le
+            mot de passe de cette date.</p-message
+          >
+        }
+
+        @if (serverError(); as error) {
+          <p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+        }
+
+        <div class="login__field">
+          <p-iftalabel>
+            <input
+              pInputText
+              id="identifiant"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              [fluid]="true"
+              [formField]="loginForm.username"
+              [attr.aria-invalid]="showError('username')"
+              [attr.aria-describedby]="showError('username') ? 'identifiant-erreur' : null"
+            />
+            <label for="identifiant">Identifiant</label>
+          </p-iftalabel>
+          @if (showError('username')) {
+            <p-message id="identifiant-erreur" severity="error" size="small" variant="simple">Saisissez votre identifiant.</p-message>
+          }
+        </div>
+
+        <div class="login__field">
+          <p-iftalabel>
+            <input
+              pInputText
+              id="mot-de-passe"
+              type="password"
+              autocomplete="current-password"
+              [fluid]="true"
+              [formField]="loginForm.password"
+              [attr.aria-invalid]="showError('password')"
+              [attr.aria-describedby]="showError('password') ? 'mot-de-passe-erreur' : null"
+            />
+            <label for="mot-de-passe">Mot de passe</label>
+          </p-iftalabel>
+          @if (showError('password')) {
+            <p-message id="mot-de-passe-erreur" severity="error" size="small" variant="simple">Saisissez votre mot de passe.</p-message>
+          }
+        </div>
+
+        <p-button type="submit" label="Se connecter" icon="ti ti-login-2" [loading]="submitting()" [fluid]="true" />
+      </form>
+    </p-card>
+
+    <p class="mt-6 text-center">
+      <a [routerLink]="passwordResetPath" class="underline underline-offset-4">Mot de passe oublié ?</a>
+    </p>
+  </main>
+</div>

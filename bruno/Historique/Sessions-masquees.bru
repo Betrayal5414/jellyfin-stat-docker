@@ -1,0 +1,30 @@
+meta {
+  name: Sessions masquées
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/history?hidden=only&limit=20
+  body: none
+  auth: none
+}
+
+params:query {
+  hidden: only
+  limit: 20
+}
+
+docs {
+  `hidden` : `exclude` (par défaut), `include` ou `only`. Ici, seulement les sessions masquées.
+}
+
+tests {
+  test("la session masquée figure dans la liste", function() {
+    expect(res.status).to.equal(200);
+    if (bru.getVar("sessionId") !== 999999999) {
+      const ids = res.body.items.map(function(s) { return s.id; });
+      expect(ids).to.include(bru.getVar("sessionId"));
+    }
+  });
+}

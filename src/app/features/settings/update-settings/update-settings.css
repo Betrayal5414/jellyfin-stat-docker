@@ -1,0 +1,4 @@
+/* p-message est « en ligne » chez Optimus : sa marge ne s'appliquerait pas. */
+p-message {
+  display: block;
+}

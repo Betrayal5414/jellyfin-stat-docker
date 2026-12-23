@@ -1,0 +1,25 @@
+<div class="status" [attr.data-status]="state()">
+  <span class="status__dot" aria-hidden="true"></span>
+  <div class="min-w-0" aria-live="polite">
+    <p class="font-semibold">{{ title() }}</p>
+    <p class="text-sm text-muted-color wrap-anywhere">{{ detail() }}</p>
+  </div>
+  <div class="status__actions">
+    @if (state() === 'dirty' || state() === 'error') {
+      <p-button class="max-sm:flex-1" type="button" label="Annuler" severity="secondary" [text]="true" [fluid]="true" (onClick)="cancelled.emit()" />
+    }
+    <p-button
+      class="max-sm:flex-1"
+      [type]="submit() ? 'submit' : 'button'"
+      [label]="state() === 'error' ? 'Réessayer' : 'Enregistrer'"
+      icon="ti ti-device-floppy"
+      [fluid]="true"
+      [loading]="state() === 'saving'"
+      [disabled]="!canSave()"
+      (onClick)="saved.emit()"
+    />
+  </div>
+  @if (state() === 'saving' || state() === 'rebuild') {
+    <p-progressbar class="status__progress" mode="indeterminate" [dt]="progressTokens" aria-label="Travail en cours" />
+  }
+</div>

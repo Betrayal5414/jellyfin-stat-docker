@@ -1,0 +1,36 @@
+meta {
+  name: Reprise d'un historique - refusée hors premier lancement
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/setup/history-import
+  body: text
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+  Content-Type: application/octet-stream
+}
+
+body:text {
+  -- pas une sauvegarde
+}
+
+docs {
+  `POST /setup/history-import` reçoit la sauvegarde SQL d'une autre installation (corps brut,
+  `.sql.gz` ou `.sql`) et la restaure en gardant le compte, les sessions et les paramètres de
+  celle-ci (202). Possible une seule fois, en dernière étape de l'assistant de premier lancement.
+
+  Sur une installation déjà configurée, la reprise n'est plus proposée : 409 `CONFLICT`, et rien
+  n'est modifié.
+}
+
+tests {
+  test("la reprise est refusée hors du premier lancement", function() {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("CONFLICT");
+  });
+}

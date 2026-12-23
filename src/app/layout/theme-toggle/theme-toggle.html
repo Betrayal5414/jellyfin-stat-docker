@@ -1,0 +1,10 @@
+<p-button
+  [icon]="theme.isDark() ? 'ti ti-sun' : 'ti ti-moon'"
+  [text]="true"
+  [rounded]="true"
+  severity="secondary"
+  [ariaLabel]="label()"
+  [pTooltip]="label()"
+  tooltipPosition="bottom"
+  (onClick)="theme.toggle()"
+/>

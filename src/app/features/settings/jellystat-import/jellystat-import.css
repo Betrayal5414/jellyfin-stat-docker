@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+.running {
+  margin-top: 1rem;
+}
+
+.running__text {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.break {
+  overflow-wrap: anywhere;
+}

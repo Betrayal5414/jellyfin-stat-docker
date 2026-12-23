@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.chart {
+  height: 20rem;
+}
+
+.toggle {
+  margin-top: 0.5rem;
+}
+
+.table-wrap:not(.sr-only) {
+  width: 0;
+  min-width: 100%;
+  max-height: 24rem;
+  margin-top: 0.5rem;
+  overflow: auto;
+}
+
+.table-wrap:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
+/* Tableau p-table d'Optimus (taille « small ») : nombres alignés à droite, en-tête fixe. */
+.data th,
+.data td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.data th[scope='row'],
+.data th[scope='col']:first-child {
+  text-align: left;
+}
+
+.data th[scope='col'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.total {
+  font-weight: 600;
+}

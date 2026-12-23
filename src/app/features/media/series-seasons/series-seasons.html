@@ -1,0 +1,133 @@
+@if (tabs().length === 0) {
+  <p class="py-4 text-center text-muted-color">Aucun épisode connu pour cette série.</p>
+} @else {
+  <p-tabs [value]="initialTab()" [scrollable]="true" [dt]="stacked() ? listTabsTokens : undefined">
+    <p-tablist>
+      @for (tab of tabs(); track tab.index) {
+        <p-tab [value]="tab.index">{{ tab.name }}</p-tab>
+      }
+    </p-tablist>
+    <p-tabpanels>
+      @for (tab of tabs(); track tab.index) {
+        <p-tabpanel [value]="tab.index">
+          <p class="mb-3 text-muted-color">{{ tab.summary }}</p>
+          @if (stacked()) {
+            <ul>
+              @for (episode of tab.episodes; track episode.id) {
+                @let open = opened().has(episode.id);
+                <li class="border-b border-surface last:border-b-0">
+                  <div class="flex items-center gap-3 py-2.5" [class.unwatched]="episode.watchCount === 0">
+                    <span class="w-6 font-semibold text-center shrink-0 tabular-nums text-muted-color">{{ episode.indexNumber ?? '—' }}</span>
+                    <div class="flex flex-col flex-1 min-w-0">
+                      <span class="flex flex-wrap items-center font-medium gap-x-2 gap-y-1">
+                        @if (episode.isPlaceholder) {
+                          <span class="wrap-anywhere">{{ episode.name }}</span>
+                        } @else {
+                          <a class="episode__link wrap-anywhere" [routerLink]="['/series', seriesId(), 'episodes', episode.id]">{{ episode.name }}</a>
+                        }
+                        @if (episode.archived || episode.isPlaceholder) {
+                          <p-tag value="Supprimé" severity="secondary" />
+                        }
+                      </span>
+                      <span class="text-sm text-muted-color">
+                        @if (episode.runtimeTicks) {
+                          {{ episode.runtimeTicks | ticks }} ·
+                        }
+                        @if (episode.watchCount > 0) {
+                          {{ episode.watchCount }} visionnage{{ episode.watchCount > 1 ? 's' : '' }} · {{ episode.totalPlayMs | duration }}
+                        } @else {
+                          Jamais vu
+                        }
+                      </span>
+                      @if (episode.lastWatchedAt) {
+                        <span class="text-sm text-muted-color">Dernière lecture {{ episode.lastWatchedAt | relativeTime }}</span>
+                      }
+                    </div>
+                    @if (episode.watchCount > 0) {
+                      <button
+                        type="button"
+                        pButton
+                        [text]="true"
+                        [rounded]="true"
+                        severity="secondary"
+                        class="-me-2"
+                        [attr.aria-expanded]="open"
+                        [attr.aria-label]="(open ? 'Masquer' : 'Afficher') + ' les visionnages de « ' + episode.name + ' »'"
+                        (click)="toggle(episode.id)"
+                      >
+                        <i [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
+                      </button>
+                    }
+                  </div>
+                  <!-- Visionnages de l'épisode, chargés à l'ouverture. -->
+                  @if (open) {
+                    <div class="px-3 mb-3 border rounded-md border-surface">
+                      <app-episode-watches [episodeId]="episode.id" />
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p-table [value]="tab.episodes" dataKey="id" [tableStyle]="{ 'min-width': '40rem' }">
+              <ng-template #header>
+                <tr>
+                  <th scope="col"><span class="sr-only">Visionnages de l’épisode</span></th>
+                  <th scope="col">N°</th>
+                  <th scope="col">Épisode</th>
+                  <th scope="col">Durée</th>
+                  <th scope="col">Visionnages</th>
+                  <th scope="col">Temps</th>
+                  <th scope="col">Dernière lecture</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-episode let-expanded="expanded">
+                <tr [class.unwatched]="episode.watchCount === 0">
+                  <td class="w-12">
+                    @if (episode.watchCount > 0) {
+                      <button
+                        type="button"
+                        pButton
+                        [pRowToggler]="episode"
+                        [text]="true"
+                        [rounded]="true"
+                        severity="secondary"
+                        [attr.aria-expanded]="expanded"
+                        [attr.aria-label]="(expanded ? 'Masquer' : 'Afficher') + ' les visionnages de « ' + episode.name + ' »'"
+                      >
+                        <i [class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
+                      </button>
+                    }
+                  </td>
+                  <td>{{ episode.indexNumber ?? '—' }}</td>
+                  <td>
+                    @if (episode.isPlaceholder) {
+                      {{ episode.name }}
+                    } @else {
+                      <a class="episode__link" [routerLink]="['/series', seriesId(), 'episodes', episode.id]">{{ episode.name }}</a>
+                    }
+                    @if (episode.archived || episode.isPlaceholder) {
+                      <p-tag value="Supprimé" severity="secondary" />
+                    }
+                  </td>
+                  <td class="whitespace-nowrap">{{ episode.runtimeTicks ? (episode.runtimeTicks | ticks) : '—' }}</td>
+                  <td>{{ episode.watchCount }}</td>
+                  <td class="whitespace-nowrap">{{ episode.watchCount > 0 ? (episode.totalPlayMs | duration) : '—' }}</td>
+                  <td class="whitespace-nowrap">{{ episode.lastWatchedAt ? (episode.lastWatchedAt | relativeTime) : 'Jamais' }}</td>
+                </tr>
+              </ng-template>
+              <!-- Ligne dépliée : visionnages de l'épisode, chargés à l'ouverture. -->
+              <ng-template #expandedrow let-episode>
+                <tr>
+                  <td colspan="7">
+                    <app-episode-watches [episodeId]="episode.id" />
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </p-tabpanel>
+      }
+    </p-tabpanels>
+  </p-tabs>
+}

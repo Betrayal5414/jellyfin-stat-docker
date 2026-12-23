@@ -1,0 +1,131 @@
+@if (loading()) {
+  <p-skeleton height="13rem" />
+  <span class="sr-only">Chargement</span>
+} @else if (!hasData()) {
+  <p class="py-4 text-center text-muted-color">{{ emptyMessage() }}</p>
+} @else {
+  @if (peak(); as peak) {
+    <p class="peak">Créneau le plus regardé : <strong>{{ peak }}</strong></p>
+  }
+
+  <!-- Ordinateur et tablette : 7 jours × 24 heures. -->
+  <div class="scroll hidden sm:block" role="region" tabindex="0" [attr.aria-label]="label()">
+    <table class="heatmap">
+      <caption class="sr-only">{{ label() }} (temps de visionnage, heure locale)</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="corner"><span class="sr-only">Jour</span></th>
+          @for (hour of hours; track hour) {
+            <th scope="col" class="hour">
+              <span [class.sr-only]="hour % 3 !== 0">{{ hour }} h</span>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.day) {
+          <tr>
+            <th scope="row" class="day">
+              <span aria-hidden="true">{{ row.short }}</span>
+              <span class="sr-only">{{ row.day }}</span>
+            </th>
+            @for (cell of row.cells; track cell.hour) {
+              <!-- Info-bulle sur deux lignes : gabarit (Optimus accepte un TemplateRef), sans HTML brut. -->
+              <td [class]="'cell level-' + cell.level" [pTooltip]="tip" [tooltipPosition]="cell.tooltipPosition" [pTooltipPT]="tooltipPt">
+                <span class="sr-only">{{ cell.text }}</span>
+                <ng-template #tip>
+                  <span class="block font-semibold">{{ cell.slot }}</span>
+                  <span class="block">{{ cell.text }}</span>
+                </ng-template>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Téléphone : 7 jours × 4 moments de la journée ; le détail d'une case s'ouvre dans une fenêtre. -->
+  <div class="sm:hidden">
+    <table class="slots">
+      <caption class="sr-only">{{ label() }} (temps de visionnage par moment de la journée, heure locale)</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="corner"><span class="sr-only">Jour</span></th>
+          @for (part of dayParts; track part.start) {
+            <th scope="col" class="part">
+              <span class="part-name">{{ part.name }}</span>
+              {{ part.start }}–{{ part.end }} h
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of slotRows(); track row.day) {
+          <tr>
+            <th scope="row" class="day">
+              <span aria-hidden="true">{{ row.short }}</span>
+              <span class="sr-only">{{ row.day }}</span>
+            </th>
+            @for (slot of row.slots; track slot.key) {
+              <td>
+                <button
+                  type="button"
+                  [class]="'slot level-' + slot.level"
+                  [attr.aria-label]="slot.title + ' : ' + slot.text"
+                  aria-haspopup="dialog"
+                  [attr.aria-expanded]="selected()?.key === slot.key"
+                  (click)="toggleSlot($event, slot, detail)"
+                ></button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- p-popover ne pose pas aria-expanded sur son déclencheur (contrairement à sa doc) : suivi sur chaque case. -->
+  <p-popover #detail [ariaLabel]="selected()?.title" appendTo="body" (onHide)="onDetailHide(detail)">
+    @if (selected(); as slot) {
+      <div class="w-64 max-w-full">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold">{{ slot.title }}</p>
+            <p class="text-sm text-muted-color">{{ slot.text }}</p>
+          </div>
+          <p-button
+            icon="ti ti-x"
+            [text]="true"
+            [rounded]="true"
+            severity="secondary"
+            size="small"
+            ariaLabel="Fermer le détail"
+            [autofocus]="true"
+            (onClick)="detail.hide()"
+          />
+        </div>
+        <ul class="mt-2 flex flex-col gap-1 text-xs">
+          @for (hour of slot.hours; track hour.hour) {
+            <li>
+              <span class="sr-only">{{ hour.text }}</span>
+              <span class="hour-row" aria-hidden="true">
+                <span class="text-muted-color">{{ hour.hour }} h</span>
+                <span class="hour-track"><span class="hour-bar" [style.width.%]="hour.share"></span></span>
+                <span class="text-right tabular-nums">{{ hour.duration }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </p-popover>
+
+  <div class="legend" aria-hidden="true">
+    <span>Moins</span>
+    @for (level of levels; track level) {
+      <span [class]="'swatch level-' + level"></span>
+    }
+    <span>Plus</span>
+  </div>
+}

@@ -1,0 +1,255 @@
+<!-- Alerte seulement quand il se passe quelque chose : tâche en cours ou en attente, dernier échec. -->
+<div aria-live="polite">
+	@if (activity(); as alert) {
+		<p-message [severity]="alert.severity" [icon]="alert.icon" class="block mb-6">{{
+			alert.text
+		}}</p-message>
+	}
+</div>
+
+<p-card
+	class="mb-6"
+	role="region"
+	aria-labelledby="titre-taches"
+	[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+>
+	<!-- Titre et nombre de tâches actives sur la même ligne : l'étiquette n'appartient pas au titre. -->
+	<ng-template #title>
+		<span id="titre-taches" role="heading" aria-level="2">Tâches planifiées</span>
+		@if (status.hasValue()) {
+			<p-tag [value]="activeCount()" severity="secondary" />
+		}
+	</ng-template>
+
+	@if (error(); as message) {
+		<p-message severity="error" icon="ti ti-alert-triangle" class="block mb-4">{{
+			message
+		}}</p-message>
+	}
+	<div class="mt-5">
+		@if (status.hasValue() && stacked()) {
+			<app-job-list
+				[jobs]="jobs()"
+				[pending]="pending()"
+				(launched)="run($event)"
+				(changed)="update($event.job, $event.patch)"
+			/>
+		} @else if (status.hasValue()) {
+			<ul class="jobs">
+				@for (job of jobs(); track job.name) {
+					<li class="job">
+						<i class="job__icon" [class]="stateIcon(job)" role="img" [attr.aria-label]="stateLabel(job)"></i>
+						<div class="job__name">
+							<h3 class="job__title">
+								{{ job.label }}
+								@if (job.running) {
+									<p-tag value="En cours" severity="info" />
+								} @else if (job.queued) {
+									<p-tag value="En attente" severity="secondary" />
+								} @else if (!job.enabled) {
+									<p-tag value="Suspendue" severity="warn" />
+								} @else if (job.lastStatus === 'failed' || job.lastStatus === 'interrupted') {
+									<p-tag [value]="runStatus[job.lastStatus].label" [severity]="runStatus[job.lastStatus].severity" />
+								}
+							</h3>
+							<p class="text-sm text-muted-color">{{ descriptions[job.name] }}</p>
+						</div>
+						<dl class="job__when">
+							<dt>Dernière</dt>
+							<dd>{{ job.lastRunAt ? (job.lastRunAt | date: 'dd/MM HH:mm') : 'jamais' }}</dd>
+							<dt>Prochaine</dt>
+							<dd>{{ job.enabled && job.nextRunAt ? (job.nextRunAt | date: 'dd/MM HH:mm') : '—' }}</dd>
+						</dl>
+
+						<div class="job__controls">
+							@if (job.schedule === 'daily') {
+								<p-select
+									[options]="hourOptions(job)"
+									optionLabel="label"
+									optionValue="value"
+									[ngModel]="job.dailyHour"
+									(ngModelChange)="update(job, { dailyHour: $event })"
+									[pt]="selectPt"
+									[disabled]="pending() === job.name"
+									[ariaLabel]="'Heure de la tâche « ' + job.label + ' »'"
+								/>
+							} @else {
+								<p-select
+									[options]="intervalOptions(job)"
+									optionLabel="label"
+									optionValue="value"
+									[ngModel]="job.intervalMinutes"
+									(ngModelChange)="update(job, { intervalMinutes: $event })"
+									[pt]="selectPt"
+									[disabled]="pending() === job.name"
+									[ariaLabel]="'Rythme de la tâche « ' + job.label + ' »'"
+								/>
+							}
+							<div class="job__switch">
+								<p-toggleswitch
+									[inputId]="'active-' + job.name"
+									[ngModel]="job.enabled"
+									(ngModelChange)="update(job, { enabled: $event })"
+									[disabled]="pending() === job.name"
+								/>
+								<label [for]="'active-' + job.name">Active</label>
+							</div>
+							<p-button
+								icon="ti ti-player-play"
+								severity="secondary"
+								[loading]="pending() === job.name"
+								[disabled]="job.running || job.queued"
+								[ariaLabel]="'Lancer maintenant la tâche « ' + job.label + ' »'"
+								pTooltip="Exécuter maintenant"
+								tooltipPosition="top"
+								(onClick)="run(job)"
+							/>
+						</div>
+					</li>
+				}
+			</ul>
+		} @else if (status.error()) {
+			<p-message severity="error" icon="ti ti-alert-triangle"
+				>Impossible de lire l’état des tâches.</p-message
+			>
+		} @else {
+			<p-skeleton height="16rem" />
+		}
+	</div>
+
+	<!-- Dernière ligne : lien du journal, qui s'ouvre dans une boîte de dialogue. -->
+	<div class="journal">
+		<p-button
+			[link]="true"
+			icon="ti ti-history"
+			label="Journal des exécutions"
+			(onClick)="journalOpen.set(true)"
+		/>
+	</div>
+</p-card>
+
+<p-dialog
+	header="Journal des exécutions"
+	[visible]="journalOpen()"
+	(visibleChange)="journalOpen.set($event)"
+	[modal]="true"
+	[dismissableMask]="true"
+	closeAriaLabel="Fermer"
+	[draggable]="false"
+	[style]="{ width: '68rem' }"
+	[breakpoints]="{ '1100px': '95vw' }"
+>
+	<div class="toolbar">
+		<p-select
+			[options]="jobFilterOptions()"
+			optionLabel="label"
+			optionValue="value"
+			[ngModel]="runFilter()"
+			(ngModelChange)="runFilter.set($event)"
+			[showClear]="true"
+			placeholder="Toutes les tâches"
+			ariaLabel="Filtrer le journal par tâche"
+			class="max-sm:flex-1 max-sm:min-w-0"
+		/>
+		<p-button
+			[label]="phone() ? undefined : 'Actualiser'"
+			ariaLabel="Actualiser"
+			icon="ti ti-refresh"
+			[text]="true"
+			[size]="phone() ? undefined : 'small'"
+			(onClick)="refresh()"
+		/>
+	</div>
+
+	@if (stacked()) {
+		<app-run-list
+			[runs]="runItems()"
+			[labels]="labels()"
+			[loading]="runs.isLoading() && !runs.hasValue()"
+			[perPage]="runsPerPage"
+			[(first)]="runFirst"
+		/>
+	} @else {
+		<!-- Pagination par le tableau lui-même : les exécutions sont déjà toutes chargées. -->
+		<p-table
+			[value]="runItems()"
+			dataKey="id"
+			[loading]="runs.isLoading() && !runs.hasValue()"
+			[tableStyle]="{ 'min-width': '44rem' }"
+			[paginator]="runItems().length > runsPerPage"
+			[rows]="runsPerPage"
+			[first]="runFirst()"
+			(onPage)="runFirst.set($event.first)"
+			[rowsPerPageOptions]="[10, 25, 50]"
+			[showCurrentPageReport]="true"
+			currentPageReportTemplate="{first} à {last} sur {totalRecords}"
+		>
+			<ng-template #header>
+				<tr>
+					<th scope="col"><span class="sr-only">Détail</span></th>
+					<th scope="col">Tâche</th>
+					<th scope="col">Début</th>
+					<th scope="col">Durée</th>
+					<th scope="col">Déclenchement</th>
+					<th scope="col">Résultat</th>
+				</tr>
+			</ng-template>
+			<ng-template #body let-run let-expanded="expanded">
+				<tr>
+					<td>
+						@if (run.stats !== null || run.error) {
+							<button
+								type="button"
+								pButton
+								[pRowToggler]="run"
+								[text]="true"
+								[rounded]="true"
+								[attr.aria-expanded]="expanded"
+								[attr.aria-label]="
+									(expanded ? 'Masquer' : 'Afficher') +
+									' le détail de l’exécution du ' +
+									(run.startedAt | date: 'dd/MM/yyyy HH:mm')
+								"
+							>
+								<i
+									[class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'"
+									pButtonIcon
+									aria-hidden="true"
+								></i>
+							</button>
+						}
+					</td>
+					<td>{{ labelOf(run.jobName) }}</td>
+					<td class="whitespace-nowrap">{{ run.startedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+					<td class="whitespace-nowrap">{{ runDuration(run) }}</td>
+					<td>{{ triggerLabel(run) }}</td>
+					<td><p-tag [value]="runStatusOf(run).label" [severity]="runStatusOf(run).severity" /></td>
+				</tr>
+			</ng-template>
+			<ng-template #expandedrow let-run>
+				<tr>
+					<td colspan="6">
+						@if (run.error) {
+							<p class="run-error">{{ run.error }}</p>
+						}
+						@if (run.stats !== null) {
+							<pre
+								class="payload"
+								role="region"
+								tabindex="0"
+								[attr.aria-label]="
+									'Compteurs de l’exécution du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')
+								"
+								>{{ run.stats | json }}</pre>
+						}
+					</td>
+				</tr>
+			</ng-template>
+			<ng-template #emptymessage>
+				<tr>
+					<td colspan="6">Aucune exécution enregistrée.</td>
+				</tr>
+			</ng-template>
+		</p-table>
+	}
+</p-dialog>

@@ -1,0 +1,31 @@
+meta {
+  name: Envoi d'un type non accepté refusé
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/imports
+  body: text
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+  Content-Type: image/png
+}
+
+body:text {
+  pas un export
+}
+
+docs {
+  Seuls `application/gzip` (export compressé) et `application/x-ndjson` (non compressé) sont acceptés.
+}
+
+tests {
+  test("l'envoi est refusé", function() {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+  });
+}

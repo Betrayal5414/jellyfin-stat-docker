@@ -1,0 +1,23 @@
+.progress-column {
+  width: 14rem;
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.media__poster {
+  flex: none;
+  width: 2.25rem;
+}
+
+.media__link {
+  color: var(--p-primary-color);
+}
+
+.media__link:hover,
+.media__link:focus-visible {
+  text-decoration: underline;
+}

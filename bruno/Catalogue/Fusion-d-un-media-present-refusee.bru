@@ -1,0 +1,40 @@
+meta {
+  name: Fusion d'un média présent refusée
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/items/{{catalogMovieId}}/merge
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "targetId": "{{catalogMovieId}}"
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("catalogMovieId")) bru.setVar("catalogMovieId", "ffffffffffffffffffffffffffffffff");
+}
+
+tests {
+  test("un film encore présent dans Jellyfin ne peut pas être fusionné : 409 (404 sans catalogue)", function() {
+    expect([404, 409]).to.include(res.status);
+    expect(res.body.error.code).to.equal(res.status === 404 ? "NOT_FOUND" : "CONFLICT");
+  });
+}
+
+docs {
+  `POST /items/{id}/merge` rattache une série, un film ou un épisode **supprimé** de Jellyfin (ou
+  venu de l'import Jellystat sous un ancien identifiant) à la fiche présente qui le remplace (corps
+  `{ "targetId": "…" }`) : ses lectures y sont déplacées, épisode par épisode pour une série. Pour ne rien modifier en lançant la collection, cette requête vise le premier film
+  du catalogue (présent) : 409. Pour une vraie fusion, remplacer l'adresse par l'identifiant de
+  l'ancienne fiche et `targetId` par celui de la nouvelle.
+}

@@ -1,0 +1,45 @@
+/* Ligne d'un thème : vignette « Aa », nom, coche du thème en cours. */
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: var(--p-content-border-radius);
+  background: none;
+  color: var(--p-text-color);
+  cursor: pointer;
+}
+
+.theme:hover {
+  background: var(--p-content-hover-background);
+}
+
+.theme--current {
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+  font-weight: 600;
+}
+
+.theme:focus-visible,
+.accent:focus-visible {
+  outline: 2px solid var(--p-focus-ring-color, var(--p-primary-color));
+  outline-offset: 2px;
+}
+
+/* Pastille d'accent : anneau dans la couleur d'accentuation une fois choisie. */
+.accent {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.accent[aria-pressed='true'] {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}

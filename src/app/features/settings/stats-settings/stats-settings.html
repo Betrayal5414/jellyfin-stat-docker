@@ -1,0 +1,190 @@
+<p class="mb-4 text-muted-color">
+	Ces réglages décident de ce qui compte dans les statistiques. L’historique et les événements ne
+	sont jamais modifiés : les statistiques sont recalculées à partir d’eux.
+</p>
+
+@if (current.hasValue()) {
+	<form [formGroup]="form" (ngSubmit)="save()" class="form" aria-label="Réglages des statistiques">
+		<app-save-card
+			[state]="status()"
+			[title]="statusTitle()"
+			[detail]="statusDetail()"
+			[canSave]="changes().length > 0"
+			[submit]="true"
+			(cancelled)="cancel()"
+		/>
+
+		<div class="cards">
+			<p-card
+				role="group"
+				aria-labelledby="titre-compte"
+				header="Visionnage compté"
+				[pt]="{ title: { id: 'titre-compte', role: 'heading', 'aria-level': 2 } }"
+			>
+				<div class="fields mt-5">
+					<div class="field">
+						<label for="duree-minimale">Durée minimale d'une lecture</label>
+						<p-inputnumber
+							inputId="duree-minimale"
+							formControlName="minPlaySeconds"
+							[min]="0"
+							[max]="3600"
+							suffix=" s"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('minPlaySeconds')"
+							ariaDescribedBy="duree-minimale-aide"
+						/>
+						<small id="duree-minimale-aide" class="text-muted-color">
+							Évite de compter un média lancé par erreur ou abandonné aussitôt. (0 : tout compte)
+						</small>
+					</div>
+					<div class="field">
+						<label for="seuil-termine">Pourcentage d'un média terminé</label>
+						<p-inputnumber
+							inputId="seuil-termine"
+							formControlName="completionPercent"
+							[min]="1"
+							[max]="100"
+							suffix=" %"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('completionPercent')"
+							ariaDescribedBy="seuil-termine-aide"
+						/>
+						<small id="seuil-termine-aide" class="text-muted-color">
+              Pourcentage à partir duquel un média est considéré comme vu en entier (1 à
+							100%).
+              </small>
+					</div>
+					<div class="field">
+						<label for="temps-restant">Durée des génériques</label>
+						<p-inputnumber
+							inputId="temps-restant"
+							formControlName="completionRemainingMinutes"
+							[min]="0"
+							[max]="30"
+							suffix=" min"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('completionRemainingMinutes')"
+							ariaDescribedBy="temps-restant-aide"
+						/>
+						<small id="temps-restant-aide" class="text-muted-color">
+							Un média est considéré comme terminé si le temps restant correspond à cette durée ou moins, à condition d’avoir regardé au moins 75 %.
+						</small>
+					</div>
+				</div>
+			</p-card>
+			<p-card
+				role="group"
+				aria-labelledby="titre-reprises"
+				header="Regroupement des lectures"
+				[pt]="{ title: { id: 'titre-reprises', role: 'heading', 'aria-level': 2 } }"
+			>
+				<div class="fields mt-5">
+					<div class="field">
+						<label for="fenetre-reprise">Pause maximale entre deux lectures</label>
+						<p-inputnumber
+							inputId="fenetre-reprise"
+							formControlName="resumeWindowHours"
+							[min]="0"
+							[max]="168"
+							[maxFractionDigits]="1"
+							suffix=" h"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('resumeWindowHours')"
+							ariaDescribedBy="fenetre-reprise-aide"
+						/>
+						<small id="fenetre-reprise-aide" class="text-muted-color">
+							Deux lectures dans cet intervalle comptent comme un seul visionnage. (0 jamais, max
+							168 h).
+						</small>
+					</div>
+					<div class="field">
+						<label for="depart-reprise">Pourcentage minimal de reprise</label>
+						<p-inputnumber
+							inputId="depart-reprise"
+							formControlName="resumeMinPercent"
+							[min]="1"
+							[max]="50"
+							suffix=" %"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('resumeMinPercent')"
+							ariaDescribedBy="depart-reprise-aide"
+						/>
+						<small id="depart-reprise-aide" class="text-muted-color">
+							Une lecture qui reprend avant ce point recommence le média. De 1 à 50 %.
+						</small>
+					</div>
+					<div class="field">
+						<label for="delai-reprise">Délai maximal d’une reprise</label>
+						<p-inputnumber
+							inputId="delai-reprise"
+							formControlName="resumeMaxDays"
+							[min]="0"
+							[max]="365"
+							suffix=" j"
+							[showButtons]="true"
+							[fluid]="true"
+							[invalid]="invalid('resumeMaxDays')"
+							ariaDescribedBy="delai-reprise-aide"
+						/>
+						<small id="delai-reprise-aide" class="text-muted-color">
+							Un visionnage inachevé peut être repris jusqu'à ce délai. Passé ce délai, il compte comme un nouveau visionnage. De 0 (jamais) à 365 j.
+						</small>
+					</div>
+				</div>
+			</p-card>
+			<p-card
+				role="group"
+				aria-labelledby="titre-date"
+				header="Date et heure"
+				[pt]="{ title: { id: 'titre-date', role: 'heading', 'aria-level': 2 } }"
+			>
+				<div class="fields mt-5">
+					<div class="field">
+						<label for="date-visionnage" id="date-visionnage-libelle">Dater un visionnage par</label>
+						<p-select
+							inputId="date-visionnage"
+							formControlName="watchDate"
+							[options]="watchDates"
+							optionLabel="label"
+							optionValue="value"
+							ariaLabelledBy="date-visionnage-libelle"
+							ariaDescribedBy="date-visionnage-aide"
+						/>
+						<small id="date-visionnage-aide" class="text-muted-color">
+							Choisit si les statistiques retiennent le début ou la fin de la lecture.
+						</small>
+					</div>
+					<div class="field">
+						<label for="fuseau" id="fuseau-libelle">Fuseau horaire</label>
+						<p-select
+							inputId="fuseau"
+							formControlName="timezone"
+							[options]="timeZones()"
+							[filter]="true"
+							[invalid]="invalid('timezone')"
+							ariaLabelledBy="fuseau-libelle"
+						/>
+					</div>
+				</div>
+			</p-card>
+		</div>
+
+		@if (form.invalid && form.touched) {
+			<p-message severity="error" size="small" variant="simple"
+				>Vérifiez les valeurs : l’une d’elles sort des bornes indiquées.</p-message
+			>
+		}
+	</form>
+} @else if (current.error()) {
+	<p-message severity="error" icon="ti ti-alert-triangle"
+		>Impossible de lire les paramètres statistiques.</p-message
+	>
+} @else {
+	<p-skeleton height="16rem" />
+}

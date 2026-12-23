@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Le rebond des barres (marque de la coque) dépasse un peu de leur hauteur : rien n'est coupé. */
+.logo {
+  display: block;
+  overflow: visible;
+  fill: var(--p-primary-color);
+}
+
+/* Les barres s'étirent depuis leur pied, le reflet depuis son haut, les points depuis leur centre. */
+.logo__bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.logo__reflection {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+/* Courbe du temps total, en couleur du texte ; le pointillé (longueur 1, trou 2) permet de la tracer. */
+.logo__curve {
+  fill: none;
+  stroke: var(--p-text-color);
+  stroke-dasharray: 1 2;
+}
+
+.logo__point {
+  fill: var(--p-text-color);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.logo__curve--cut {
+  stroke: #000;
+}
+
+.logo__point--cut {
+  fill: #000;
+}

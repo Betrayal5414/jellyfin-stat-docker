@@ -1,0 +1,4 @@
+/* Les mots longs (noms de fichiers, adresses) passent à la ligne au lieu d'élargir la carte. */
+.notes {
+  overflow-wrap: anywhere;
+}

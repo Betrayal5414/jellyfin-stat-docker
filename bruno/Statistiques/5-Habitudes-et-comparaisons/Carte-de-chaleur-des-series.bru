@@ -1,0 +1,22 @@
+meta {
+  name: Carte de chaleur des séries
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/stats/heatmap?mediaType=Episode
+  body: none
+  auth: none
+}
+
+docs {
+  Même carte, épisodes de séries seulement.
+}
+
+tests {
+  test("les 168 cases sont présentes", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.cells).to.have.length(168);
+  });
+}

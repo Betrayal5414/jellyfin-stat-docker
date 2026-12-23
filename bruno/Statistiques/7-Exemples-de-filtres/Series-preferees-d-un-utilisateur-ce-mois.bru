@@ -1,0 +1,26 @@
+meta {
+  name: Séries préférées d'un utilisateur ce mois-ci
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/stats/top-media?type=Series&userId={{statsUserId}}&from={{monthStart}}&to={{today}}
+  body: none
+  auth: none
+}
+
+docs {
+  Classement des séries, limité à un utilisateur et au mois en cours.
+}
+
+script:pre-request {
+  if (!bru.getVar("statsUserId")) bru.setVar("statsUserId", "ffffffffffffffffffffffffffffffff");
+}
+
+tests {
+  test("le classement filtré est renvoyé", function() {
+    if (res.status === 400) return; // identifiant absent : base encore vide
+    expect(res.status).to.equal(200);
+  });
+}

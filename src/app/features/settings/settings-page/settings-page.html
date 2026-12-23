@@ -1,0 +1,53 @@
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold">Paramètres</h1>
+</div>
+
+<p-tabs [value]="tab()" (valueChange)="selectTab($event)" [scrollable]="true" [dt]="tabsTokens" class="tabs">
+  <p-tablist>
+    @for (item of tabs; track item.value) {
+      <p-tab [value]="item.value"><i [class]="item.icon" aria-hidden="true"></i> {{ item.label }}</p-tab>
+    }
+  </p-tablist>
+  <p-tabpanels>
+    <p-tabpanel value="jellyfin">
+      @if (tab() === 'jellyfin') {
+        <app-jellyfin-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="account">
+      @if (tab() === 'account') {
+        <app-account-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="sync">
+      @if (tab() === 'sync') {
+        <app-sync-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="stats">
+      @if (tab() === 'stats') {
+        <app-stats-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="exclusions">
+      @if (tab() === 'exclusions') {
+        <app-exclusion-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="appearance">
+      @if (tab() === 'appearance') {
+        <app-appearance-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="data">
+      @if (tab() === 'data') {
+        <app-data-settings />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="about">
+      @if (tab() === 'about') {
+        <app-about-settings />
+      }
+    </p-tabpanel>
+  </p-tabpanels>
+</p-tabs>

@@ -1,0 +1,104 @@
+<a pButton routerLink="/bibliotheques" [text]="true" class="mb-4">
+  <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
+  <span pButtonLabel>Retour aux bibliothèques</span>
+</a>
+
+@if (error(); as message) {
+  <h1 class="text-2xl font-semibold">Bibliothèque introuvable</h1>
+  <app-empty-state icon="ti ti-books-off" title="Impossible d’afficher cette bibliothèque" [message]="message" />
+} @else if (library(); as library) {
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div class="identity">
+      <span class="identity__icon" aria-hidden="true"><i [class]="type().icon"></i></span>
+      <div class="identity__text">
+        <h1 class="text-2xl font-semibold">{{ library.name }}</h1>
+        <p class="identity__meta">{{ type().label }} · {{ content() }}</p>
+        @if (library.archived || !library.isTracked) {
+          <div class="identity__tags">
+            @if (library.archived) {
+              <p-tag value="Archivée" severity="secondary" title="Supprimée de Jellyfin : son historique est conservé" />
+            }
+            @if (!library.isTracked) {
+              <p-tag value="Non suivie" severity="warn" title="Ses lectures ne sont pas comptées dans les statistiques" />
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <app-period-picker [(range)]="period" [storageKey]="periodKey" />
+  </div>
+
+  <!-- Comme sur la fiche d'un média : « En bref » (période fixe) et bandeau (période choisie) réunis. -->
+  <p-card class="mb-6" role="region" aria-label="En bref">
+    <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
+      @for (window of windows(); track window.key) {
+        <div>
+          <dt>{{ window.label }}</dt>
+          <dd><span class="windows__time">{{ window.time }}</span> <span class="windows__count">{{ window.count }}</span></dd>
+        </div>
+      }
+    </dl>
+    <p-divider />
+    <app-key-figures [framed]="false" [totals]="totals()" [loading]="overview.isLoading()" [figures]="keyFigures()" />
+  </p-card>
+
+  <p-card
+    class="relative mb-6"
+    role="region"
+    aria-labelledby="titre-activite"
+    header="Activité"
+    [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-activity-chart class="mt-10" [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
+  </p-card>
+
+  <p-card
+    class="mb-6"
+    role="region"
+    aria-labelledby="titre-habitudes"
+    header="Habitudes"
+    subheader="Jour et heure des visionnages, cumulés sur la période"
+    [pt]="{ title: { id: 'titre-habitudes', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="'Visionnages de la bibliothèque ' + library.name + ' par jour et par heure'" />
+  </p-card>
+
+  <div class="grid grid-cols-1 gap-6 row--thirds">
+    @if (hasMovies()) {
+      <p-card
+        role="region"
+        aria-labelledby="titre-films"
+        header="Films les plus regardés"
+        [pt]="{ title: { id: 'titre-films', role: 'heading', 'aria-level': 2 } }"
+      >
+        <app-ranked-media class="mt-5" [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
+      </p-card>
+    }
+    @if (hasSeries()) {
+      <p-card
+        role="region"
+        aria-labelledby="titre-series"
+        header="Séries les plus regardées"
+        subheader="Épisodes vus"
+        [pt]="{ title: { id: 'titre-series', role: 'heading', 'aria-level': 2 } }"
+      >
+        <app-ranked-media class="mt-5" [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
+      </p-card>
+    }
+    <p-card
+      role="region"
+      aria-labelledby="titre-utilisateurs"
+      header="Utilisateurs les plus actifs"
+      subheader="Par temps de visionnage"
+      [pt]="{ title: { id: 'titre-utilisateurs', role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-ranked-users [items]="topUsers.value()?.items ?? []" [loading]="topUsers.isLoading()" />
+    </p-card>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 gap-6" aria-live="polite">
+    <span class="sr-only">Chargement de la bibliothèque…</span>
+    <p-skeleton height="6rem" />
+    <p-skeleton height="8rem" />
+  </div>
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Par heure (24 dernières heures)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/stats/timeseries?granularity=hour
+  body: none
+  auth: none
+}
+
+docs {
+  Une valeur par heure locale sur les 24 dernières heures (périodes AAAA-MM-JJTHH).
+}
+
+tests {
+  test("une valeur par période, pour chaque courbe", function() {
+    expect(res.status).to.equal(200);
+    const count = res.body.periods.length;
+    expect(count).to.be.within(24, 26);
+    res.body.series.forEach(function(s) { expect(s.values).to.have.length(count); });
+  });
+}

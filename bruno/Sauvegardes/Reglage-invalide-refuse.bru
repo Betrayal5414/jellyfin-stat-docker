@@ -1,0 +1,32 @@
+meta {
+  name: Réglage invalide refusé
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/settings/backups
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "retention": 0
+  }
+}
+
+docs {
+  Le nombre de sauvegardes gardées va de 1 à 60.
+}
+
+tests {
+  test("le réglage est refusé", function() {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+  });
+}

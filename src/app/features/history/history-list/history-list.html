@@ -1,0 +1,87 @@
+@if (loading()) {
+  <div class="flex flex-col gap-3 py-4" aria-busy="true">
+    @for (line of [1, 2, 3, 4, 5]; track line) {
+      <p-skeleton height="5rem" />
+    }
+  </div>
+} @else {
+  @for (day of days(); track day.key) {
+    @if (day.label) {
+      <h2 class="pt-4 pb-1 text-sm font-semibold text-muted-color">{{ day.label }}</h2>
+    }
+    <ul>
+      @for (row of day.rows; track row.key) {
+        @let checked = selectedKeys().has(row.key);
+        <li class="border-b border-surface last:border-b-0">
+          <button
+            type="button"
+            class="flex items-center w-full gap-3 py-3 text-left cursor-pointer"
+            [attr.role]="selecting() ? 'checkbox' : null"
+            [attr.aria-checked]="selecting() ? checked : null"
+            [attr.aria-haspopup]="selecting() ? null : 'dialog'"
+            (click)="press(row)"
+          >
+            @if (selecting()) {
+              <i
+                class="text-2xl shrink-0"
+                [class]="checked ? 'ti ti-square-check text-primary' : 'ti ti-square text-muted-color'"
+                aria-hidden="true"
+              ></i>
+            }
+            <app-poster class="w-12 shrink-0" [src]="imageUrl(row.first)" />
+            <span class="flex flex-col flex-1 min-w-0 gap-0.5">
+              <span class="font-medium leading-snug line-clamp-2">{{ title(row.first) }}</span>
+              <span class="text-sm text-muted-color">
+                {{ subtitle(row.first) }}
+                @if (row.watch.sessions.length > 1) {
+                  · {{ row.watch.sessions.length }} lectures
+                }
+              </span>
+              <span class="flex items-center gap-1.5 text-sm min-w-0">
+                <app-user-avatar
+                  size="small"
+                  [userId]="row.first.user.id"
+                  [name]="row.first.user.name"
+                  [imageTag]="row.first.user.primaryImageTag"
+                />
+                <span class="flex min-w-0 gap-1">
+                  <span class="truncate">{{ row.first.user.name }}</span>
+                  <span class="whitespace-nowrap tabular-nums"
+                    >· {{ row.watch.watchedAt | date: (byDate() ? 'HH:mm' : 'dd/MM/yyyy') }} · {{ row.watch.playDurationMs | duration }}</span
+                  >
+                </span>
+              </span>
+              @if (row.watched; as watched) {
+                <span class="flex items-center gap-2 text-sm">
+                  <p-progressbar
+                    class="flex-1"
+                    [value]="watched.percent"
+                    [showValue]="false"
+                    [dt]="row.completed ? completedBarTokens : barTokens"
+                    aria-hidden="true"
+                  />
+                  <span class="text-right min-w-10 tabular-nums" [class.text-muted-color]="watched.estimated"
+                    >@if (watched.estimated) {<span aria-hidden="true">≈ </span><span class="sr-only">environ </span>}{{ watched.percent }} %@if (row.completed) {<span class="sr-only">, terminé</span>}</span
+                  >
+                </span>
+              }
+              @if (hasTags(row)) {
+                <span class="flex flex-wrap gap-1 mt-1">
+                  @if (row.first.item.deleted) {
+                    <p-tag value="Supprimé" severity="danger" />
+                  }
+                  <app-session-tags [session]="row.tagSource" />
+                </span>
+              }
+            </span>
+            @if (!selecting()) {
+              <i class="ti ti-chevron-right shrink-0 text-muted-color" aria-hidden="true"></i>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  } @empty {
+    <p class="py-4">Aucun visionnage ne correspond à ces filtres.</p>
+  }
+}

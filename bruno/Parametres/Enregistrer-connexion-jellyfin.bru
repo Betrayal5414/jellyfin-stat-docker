@@ -1,0 +1,41 @@
+meta {
+  name: Enregistrer la connexion Jellyfin
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/settings/jellyfin
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "url": "{{jellyfinUrl}}",
+    "apiKey": "{{jellyfinApiKey}}"
+  }
+}
+
+docs {
+  Enregistre l'URL du serveur Jellyfin et sa clé API (secrets `jellyfinUrl` et `jellyfinApiKey`
+  de l'environnement). La clé est chiffrée en base et n'est jamais renvoyée par l'API.
+  Pour ne changer que l'URL, retirer la ligne "apiKey" : la clé déjà enregistrée est conservée.
+  Exemple d’URL depuis le serveur lui-même : http://127.0.0.1:<port-jellyfin>/jellyfin
+}
+
+tests {
+  test("la connexion est enregistrée", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.source).to.equal("database");
+    expect(res.body.hasApiKey).to.equal(true);
+  });
+
+  test("la clé API n'est jamais renvoyée", function() {
+    expect(JSON.stringify(res.body)).to.not.contain(bru.getEnvVar("jellyfinApiKey"));
+  });
+}

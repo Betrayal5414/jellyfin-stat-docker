@@ -1,0 +1,35 @@
+meta {
+  name: Liste des imports Jellystat
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/imports
+  body: none
+  auth: none
+}
+
+docs {
+  Les 50 derniers imports d'un export Jellystat, du plus récent au plus ancien : fichier, mode
+  (`dry_run` = simulation, `apply` = import réel), statut et rapport (lignes lues, compteurs par
+  table, fiches minimales créées, anomalies par code).
+
+  `canApply` : simulation importable (fichier encore sur le serveur) ; `current` : import en cours
+  lancé depuis l'interface. L'import se lance depuis l'interface (Paramètres → Données) ou en ligne
+  de commande : `npm --prefix backend run import:jellystat -- --file <chemin> [--apply]`.
+  Le plus récent est retenu pour la requête « Détail d'un import ».
+}
+
+script:post-response {
+  const first = res.body && res.body.items && res.body.items[0];
+  bru.setVar("importId", first ? first.id : 999999999);
+}
+
+tests {
+  test("la liste est accessible", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+    expect(res.body).to.have.property("current");
+  });
+}

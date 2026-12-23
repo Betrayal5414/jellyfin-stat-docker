@@ -1,0 +1,26 @@
+meta {
+  name: Épisodes les plus regardés
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/stats/top-media?type=Episode&sort=plays&limit=10
+  body: none
+  auth: none
+}
+
+docs {
+  Les 10 épisodes les plus regardés, chacun séparément.
+  Tri modifiable : `sort=plays` (nombre de visionnages) ou `sort=duration` (temps passé) ;
+  `limit` : 1 à 100.
+}
+
+tests {
+  test("le classement est renvoyé, dans l'ordre décroissant", function() {
+    expect(res.status).to.equal(200);
+    const key = req.getUrl().indexOf("sort=duration") >= 0 ? "totalPlayMs" : "watchCount";
+    const values = res.body.items.map(function(e) { return e[key]; });
+    expect(values).to.deep.equal(values.slice().sort(function(a, b) { return b - a; }));
+  });
+}

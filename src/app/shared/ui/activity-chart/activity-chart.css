@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+/*
+ * Grand écran : boutons en haut à droite de la carte, à la hauteur de son titre. La carte qui
+ * contient le graphique est positionnée (`relative`) ; sur téléphone, ils restent sous le titre
+ * pour ne pas recouvrir le sous-titre.
+ */
+@media (min-width: 40rem) {
+  .toolbar {
+    position: absolute;
+    top: var(--p-card-body-padding);
+    right: var(--p-card-body-padding);
+    z-index: 1;
+    margin-bottom: 0;
+  }
+}
+
+.chart {
+  height: 18rem;
+}

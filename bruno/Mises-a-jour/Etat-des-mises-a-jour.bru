@@ -1,0 +1,28 @@
+meta {
+  name: État des mises à jour
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/updates
+  body: none
+  auth: none
+}
+
+docs {
+  Version en service, dernière Release GitHub trouvée (vérification toutes les 6 h en production, ou
+  « Vérifier maintenant »), installation en cours ou dernière installation. En développement,
+  `available` vaut `false` (`unavailableReason` : `not_production`) : seule la vérification est possible.
+  Installation Docker : `unavailableReason` vaut `docker` (mise à jour par `docker compose pull`).
+  Le jeton GitHub n'est jamais renvoyé.
+}
+
+tests {
+  test("l'état des mises à jour est renvoyé sans le jeton", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.include.all.keys("available", "currentVersion", "repository", "hasToken", "latest", "updateAvailable", "install");
+    expect(res.body).to.not.have.property("token");
+    expect(JSON.stringify(res.body)).to.not.include("github_pat_");
+  });
+}

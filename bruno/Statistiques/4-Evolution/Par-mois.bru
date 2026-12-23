@@ -1,0 +1,24 @@
+meta {
+  name: Par mois (12 derniers mois)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/stats/timeseries?granularity=month
+  body: none
+  auth: none
+}
+
+docs {
+  Une valeur par mois sur les 12 derniers mois.
+}
+
+tests {
+  test("une valeur par période, pour chaque courbe", function() {
+    expect(res.status).to.equal(200);
+    const count = res.body.periods.length;
+    expect(count).to.be.within(12, 12);
+    res.body.series.forEach(function(s) { expect(s.values).to.have.length(count); });
+  });
+}

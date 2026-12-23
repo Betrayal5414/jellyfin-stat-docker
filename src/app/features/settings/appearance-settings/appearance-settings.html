@@ -1,0 +1,196 @@
+<!-- Trois cartes de même hauteur : Interface, puis Aperçu et Graphiques (côte à côte sur un très grand écran). -->
+<div class="grid grid-cols-1 items-stretch gap-6 2xl:grid-cols-2 min-[137.5rem]:grid-cols-3">
+  <p-card
+    role="region"
+    aria-labelledby="titre-interface"
+    header="Interface"
+    [pt]="{ root: { class: 'h-full' }, title: { id: 'titre-interface', role: 'heading', 'aria-level': 2 } }"
+  >
+    <span id="titre-mode" class="font-semibold" role="heading" aria-level="3">Mode</span>
+    <p-selectbutton appSelectionPill
+      class="mt-3"
+      [options]="modes"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [fluid]="true"
+      [ngModel]="theme.mode()"
+      (ngModelChange)="theme.mode.set($event)"
+      ariaLabelledBy="titre-mode"
+    >
+      <ng-template #item let-option>
+        <span class="flex items-center gap-2">
+          <i [class]="option.icon" aria-hidden="true"></i>
+          <span>{{ option.label }}</span>
+        </span>
+      </ng-template>
+    </p-selectbutton>
+
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+      <span id="titre-themes" class="font-semibold" role="heading" aria-level="3">Thème</span>
+      <p-selectbutton appSelectionPill
+        [options]="listOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        size="small"
+        [ngModel]="list()"
+        (ngModelChange)="list.set($event)"
+        ariaLabel="Liste des thèmes"
+      />
+    </div>
+    @if (shown().length) {
+      <div class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-1.5" role="radiogroup" aria-labelledby="titre-themes">
+        @for (item of shown(); track item.id) {
+          @let inMenu = menuIds().has(item.id);
+          <div class="option relative min-w-0" [class.option--selected]="theme.currentId() === item.id">
+            <label class="flex min-h-9 min-w-0 cursor-pointer items-center gap-1.5" [class]="item.kind === 'custom' ? 'pr-15' : 'pr-8'" [for]="'theme-' + item.id">
+              <app-theme-thumbnail [themeId]="item.id" [dark]="theme.isDark()" />
+              <p-radiobutton
+                name="ui-theme"
+                [value]="item.id"
+                [ngModel]="theme.currentId()"
+                (ngModelChange)="theme.selectTheme(item.id)"
+                [inputId]="'theme-' + item.id"
+                [ariaLabelledBy]="'theme-nom-' + item.id"
+                size="small"
+              />
+              <span class="min-w-0 truncate text-sm font-semibold" [id]="'theme-nom-' + item.id">{{ item.name }}</span>
+            </label>
+            <span class="absolute inset-y-0 right-0.5 flex items-center">
+              @if (item.kind === 'custom') {
+                <p-button
+                  icon="ti ti-dots-vertical"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  severity="secondary"
+                  [ariaLabel]="'Actions sur le thème ' + item.name"
+                  [pt]="{ root: { 'aria-haspopup': 'menu', 'aria-expanded': openId() === item.id, class: 'hover:text-primary' } }"
+                  (onClick)="openActions($event, item, menu)"
+                />
+              }
+              <p-button
+                [icon]="inMenu ? 'ti ti-star-filled' : 'ti ti-star'"
+                [text]="true"
+                [rounded]="true"
+                size="small"
+                [severity]="inMenu ? 'primary' : 'secondary'"
+                [ariaLabel]="item.name + ' dans le menu'"
+                [pTooltip]="inMenu ? 'Retirer du menu' : 'Proposer dans le menu'"
+                tooltipPosition="top"
+                [pt]="{ root: { 'aria-pressed': inMenu, class: 'hover:text-primary' } }"
+                (onClick)="theme.toggleMenuTheme(item.id)"
+              />
+            </span>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="mt-3 rounded-border border border-dashed border-surface p-5 text-center text-sm text-muted-color">
+        Aucun thème enregistré. Choisissez une couleur et une surface dans « Personnaliser », puis « Enregistrer comme thème… ».
+      </p>
+    }
+
+    <!-- Thème d'éditeur : rien à personnaliser, sauf ses accents s'il en propose. -->
+    @let editor = theme.editorTheme();
+    @if (!editor || editor.accents) {
+      <span id="titre-personnaliser" class="mt-6 block font-semibold" role="heading" aria-level="3">Personnaliser</span>
+      <app-theme-swatches class="mt-2 block" name="settings-theme" />
+    }
+    @if (!editor) {
+      <p-button
+        class="mt-3 block"
+        label="Enregistrer comme thème…"
+        icon="ti ti-device-floppy"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="!!theme.currentId()"
+        (onClick)="naming.set({ kind: 'create' })"
+      />
+    }
+  </p-card>
+
+  <div class="flex flex-col gap-6 min-[137.5rem]:contents">
+    <p-card role="region" aria-labelledby="titre-apercu" header="Aperçu" [pt]="{ root: { class: 'h-full' }, title: { id: 'titre-apercu', role: 'heading', 'aria-level': 2 } }">
+      <app-color-preview />
+      <span id="titre-apercu-repartition" class="mt-6 block font-semibold" role="heading" aria-level="3">Répartition par bibliothèque</span>
+      <app-share-list class="mt-3 block" [entries]="sampleShares()" />
+    </p-card>
+
+    <p-card
+      class="flex-1"
+      role="region"
+      aria-labelledby="titre-graphiques"
+      header="Graphiques"
+      [pt]="{ root: { class: 'h-full' }, title: { id: 'titre-graphiques', role: 'heading', 'aria-level': 2 } }"
+    >
+      <div class="grid gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="titre-couleurs" class="w-28 text-sm font-semibold text-muted-color">Couleurs</span>
+          <p-selectbutton appSelectionPill
+            [options]="colorModes"
+            optionLabel="name"
+            optionValue="id"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="theme.chartColorMode()"
+            (ngModelChange)="theme.chartColorMode.set($event)"
+            ariaLabelledBy="titre-couleurs"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="titre-forme" class="w-28 text-sm font-semibold text-muted-color">Forme</span>
+          <p-selectbutton appSelectionPill
+            [options]="shapes"
+            optionLabel="name"
+            optionValue="id"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="theme.chartShape()"
+            (ngModelChange)="theme.chartShape.set($event)"
+            ariaLabelledBy="titre-forme"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="titre-repartitions" class="w-28 text-sm font-semibold text-muted-color">Répartitions</span>
+          <p-selectbutton appSelectionPill
+            [options]="shareStyles"
+            optionLabel="name"
+            optionValue="id"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="theme.shareStyle()"
+            (ngModelChange)="theme.shareStyle.set($event)"
+            ariaLabelledBy="titre-repartitions"
+          />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="titre-mesure" class="w-28 text-sm font-semibold text-muted-color">Mesure</span>
+          <p-selectbutton appSelectionPill
+            [options]="measures"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            size="small"
+            [ngModel]="theme.shareMeasure()"
+            (ngModelChange)="theme.shareMeasure.set($event)"
+            ariaLabelledBy="titre-mesure"
+          />
+        </div>
+      </div>
+    </p-card>
+  </div>
+</div>
+
+<!-- Thèmes enregistrés : menu ⋮ partagé ; p-menu ne pose pas aria-expanded sur son déclencheur : suivi par openId. -->
+<p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" ariaLabel="Actions sur le thème" (onShow)="openId.set(pendingId)" (onHide)="openId.set(null)" />
+
+<app-theme-name-dialog
+  [visible]="naming() !== null"
+  (visibleChange)="$event || naming.set(null)"
+  [header]="namingHeader()"
+  [submitLabel]="naming()?.kind === 'rename' ? 'Renommer' : 'Enregistrer'"
+  [initialName]="namingInitial()"
+  (saved)="named($event)"
+/>

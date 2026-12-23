@@ -1,0 +1,32 @@
+meta {
+  name: Informations système
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/system/info
+  body: none
+  auth: none
+}
+
+docs {
+  Route protégée : nécessite d'avoir exécuté « Connexion » auparavant. Versions, environnement,
+  démarrage, base de données (version, place occupée) et volume des données (`counts`).
+}
+
+tests {
+  test("les informations système sont accessibles avec une session", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("la base de données est joignable", function() {
+    expect(res.body.database.reachable).to.equal(true);
+    expect(res.body.database.version).to.be.a("string");
+  });
+
+  test("le volume des données est fourni", function() {
+    expect(res.body.counts.sessions).to.be.a("number");
+    expect(res.body.counts.hiddenSessions).to.be.a("number");
+  });
+}

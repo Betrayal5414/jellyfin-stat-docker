@@ -1,0 +1,18 @@
+@if (detailed()) {
+  <button
+    #trigger
+    type="button"
+    class="method-tag__button"
+    aria-haspopup="dialog"
+    [attr.aria-label]="buttonLabel()"
+    [attr.aria-expanded]="open()"
+    (click)="open.set(true)"
+  >
+    <p-tag [value]="label()" [severity]="severity()" />
+  </button>
+  @if (open()) {
+    <app-transcoding-dialog [sessions]="sessions()" (closed)="onClosed()" />
+  }
+} @else {
+  <p-tag [value]="label()" [severity]="severity()" />
+}

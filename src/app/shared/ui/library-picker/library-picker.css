@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  max-width: 100%;
+}
+
+@media (width < 40rem) {
+  :host {
+    width: 100%;
+  }
+}

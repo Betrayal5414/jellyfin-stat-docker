@@ -1,0 +1,32 @@
+meta {
+  name: État du premier lancement
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/setup/status
+  body: none
+  auth: none
+}
+
+docs {
+  Route publique (sans session). Indique si le compte de l'application existe (`accountCreated`),
+  si la connexion Jellyfin est enregistrée (`jellyfinConfigured`) et si elle est obligatoire
+  (`jellyfinRequired`, `false` en mode démonstration).
+  Le compte se crée dans l'assistant de l'interface (« Premier lancement »), avec le code écrit
+  dans le journal du backend : la collection ne le crée pas.
+}
+
+tests {
+  test("l'état est lisible sans session", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.accountCreated).to.be.a("boolean");
+    expect(res.body.jellyfinConfigured).to.be.a("boolean");
+    expect(res.body.jellyfinRequired).to.be.a("boolean");
+  });
+
+  test("le compte existe (sinon, suivre l'assistant avant de lancer la collection)", function() {
+    expect(res.body.accountCreated).to.equal(true);
+  });
+}

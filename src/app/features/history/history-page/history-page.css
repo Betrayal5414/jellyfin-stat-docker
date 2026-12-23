@@ -1,0 +1,80 @@
+.history-table {
+  --p-datatable-row-background : transparent;
+  --p-datatable-header-cell-background: transparent;
+  --p-datatable-header-background: transparent;
+}
+
+.filters__search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+/* Interrupteurs du filtre « État » : interrupteur, puis libellé et explication. */
+.filters__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Trait vertical entre l'actualisation et la pagination. */
+.toolbar__separator {
+  width: 1px;
+  height: 1.5rem;
+  margin-inline: 0.25rem;
+  background: var(--p-content-border-color);
+}
+
+/*
+ * Téléphone et tablette : actions sur la sélection, collées en bas de l'écran pendant le défilement. Les marges
+ * négatives reprennent celles de la page (`.content` : 1.5rem en bas, 1rem sur les côtés, 1.5rem dès 40rem).
+ */
+.selection-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 1rem -1rem -1.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+}
+
+@media (min-width: 40rem) {
+  .selection-bar {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+
+.media-column {
+  min-width: 14rem;
+}
+
+/* Hors du palier resserré : le nom de l'application (« Jellyfin Android TV ») tient sur une ligne. */
+.device-column {
+  min-width: 11rem;
+}
+
+/* Grand écran : colonnes d'origine, plus de place pour le titre. */
+.media-column--wide {
+  min-width: 20rem;
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.media__poster {
+  flex: none;
+  width: 2rem;
+}
+
+.media__link {
+  color: var(--p-primary-color);
+}
+
+.media__link:hover,
+.media__link:focus-visible {
+  text-decoration: underline;
+}

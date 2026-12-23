@@ -1,0 +1,15 @@
+/* Thème de la liste : vignette « Aa », bouton radio, nom et étoile sur une ligne ; bordure d'accent une fois choisi. */
+.option {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius);
+}
+
+.option:hover {
+  background: var(--p-content-hover-background);
+}
+
+.option--selected {
+  border-color: var(--p-primary-color);
+  background: var(--p-highlight-background);
+}

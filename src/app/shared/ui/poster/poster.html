@@ -1,0 +1,26 @@
+<div
+  class="poster"
+  [class.poster--square]="!rounded()"
+  [class.poster--highlighted]="highlighted()"
+  [style.aspect-ratio]="ratio()"
+  [style.background-image]="preview() ? 'url(' + preview() + ')' : null"
+>
+  @if (src() && !failed()) {
+    <img
+      [ngSrc]="src()!"
+      fill
+      [alt]="alt()"
+      class="poster__image"
+      [class.poster__image--loading]="!loaded()"
+      (load)="loaded.set(true)"
+      (error)="failed.set(true)"
+    />
+  } @else if (!preview()) {
+    <div class="poster__fallback">
+      <i class="ti ti-photo-off" aria-hidden="true"></i>
+    </div>
+  }
+  @if ((!src() || failed()) && alt()) {
+    <span class="sr-only">{{ alt() }}</span>
+  }
+</div>

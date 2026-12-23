@@ -1,0 +1,59 @@
+@if (stacked()) {
+  <ul>
+    @for (row of rows(); track row.user.id) {
+      <li class="border-b border-surface last:border-b-0">
+        <a class="flex items-center gap-3 py-3" [routerLink]="['/utilisateurs', row.user.id]">
+          <app-user-avatar [userId]="row.user.id" [name]="row.user.name" [imageTag]="row.user.primaryImageTag" />
+          <span class="flex flex-col flex-1 min-w-0 gap-1">
+            <span class="flex items-baseline justify-between gap-3">
+              <span class="font-medium wrap-anywhere">{{ row.user.name }}</span>
+              <span class="font-semibold whitespace-nowrap tabular-nums">{{ row.watched }}<span class="sr-only"> épisodes vus</span></span>
+            </span>
+            <p-progressbar class="block" [value]="row.percent" [showValue]="false" [dt]="listBarTokens" aria-hidden="true" />
+            <span class="text-sm text-muted-color">{{ row.completedLabel }} · {{ row.time }}</span>
+            <span class="text-sm text-muted-color">{{ row.lastLabel }}</span>
+          </span>
+        </a>
+      </li>
+    } @empty {
+      <li class="py-4">Personne n’a encore regardé cette série.</li>
+    }
+  </ul>
+} @else {
+  <p-table [value]="rows()" dataKey="user.id" [tableStyle]="{ 'min-width': '44rem' }">
+    <ng-template #header>
+      <tr>
+        <th scope="col">Utilisateur</th>
+        <th scope="col">Épisodes vus</th>
+        <th scope="col">Terminés</th>
+        <th scope="col">Temps</th>
+        <th scope="col">Dernier épisode</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-row>
+      <tr>
+        <td>
+          <div class="user">
+            <app-user-avatar [userId]="row.user.id" [name]="row.user.name" [imageTag]="row.user.primaryImageTag" />
+            <a class="user__link" [routerLink]="['/utilisateurs', row.user.id]">{{ row.user.name }}</a>
+          </div>
+        </td>
+        <td class="progress">
+          <span class="whitespace-nowrap">{{ row.watched }}</span>
+          <p-progressbar [value]="row.percent" [showValue]="false" [dt]="barTokens" aria-hidden="true" />
+        </td>
+        <td>{{ row.completed }}</td>
+        <td class="whitespace-nowrap">{{ row.time }}</td>
+        <td>
+          {{ row.lastEpisode }}
+          <span class="block text-sm text-muted-color">{{ row.lastWatched }}</span>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="5">Personne n’a encore regardé cette série.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+}

@@ -1,0 +1,211 @@
+<p-card
+  role="region"
+  aria-labelledby="titre-mises-a-jour"
+  header="Mises à jour"
+  subheader="Versions publiées sur GitHub"
+  [pt]="{ title: { id: 'titre-mises-a-jour', role: 'heading', 'aria-level': 2 } }"
+>
+  @if (!loaded()) {
+    <p-skeleton height="8rem" />
+  } @else {
+    @if (status(); as current) {
+      <div class="flex flex-col gap-4">
+        @if (current.unavailableReason; as reason) {
+          <p-message severity="info" icon="ti ti-info-circle">{{ unavailableLabels[reason] }}</p-message>
+        }
+
+        <!-- Versions et vérification. -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div aria-live="polite">
+            <p class="font-semibold">Version en service : {{ current.currentVersion }}</p>
+            <p class="text-sm text-muted-color">
+              {{ statusLine(current) }}
+              @if (current.lastCheckAt) {
+                Dernière vérification le {{ current.lastCheckAt | date: "dd/MM/yyyy 'à' HH:mm" }}.
+              }
+            </p>
+          </div>
+          <p-button
+            label="Vérifier maintenant"
+            icon="ti ti-refresh"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="checking()"
+            [disabled]="!current.repository || (!current.hasToken && !isDocker())"
+            (onClick)="checkNow()"
+          />
+        </div>
+        @if (checkError() ?? current.lastError; as error) {
+          <p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+        }
+
+        <!-- Installation en cours ou terminée. -->
+        @if (install(); as job) {
+          @if (installRunning()) {
+            <div class="flex flex-col gap-2" role="status">
+              <p class="font-medium">Mise à jour vers la version {{ job.version }}</p>
+              <p-progressbar mode="indeterminate" [dt]="barTokens" aria-hidden="true" />
+              <p class="text-sm text-muted-color">{{ stepLabel() }} Le serveur redémarre en fin d’installation : la page se reconnecte d’elle-même.</p>
+            </div>
+          } @else if (job.state === 'succeeded') {
+            <p-message severity="success" icon="ti ti-circle-check">
+              Version {{ job.version }} installée.
+              @if (reloadNeeded()) {
+                Rechargez la page pour utiliser la nouvelle interface.
+              }
+            </p-message>
+            @if (reloadNeeded()) {
+              <div><p-button label="Recharger la page" icon="ti ti-reload" (onClick)="reload()" /></div>
+            }
+          } @else if (job.state === 'failed') {
+            <p-message severity="error" icon="ti ti-alert-triangle">
+              La mise à jour vers la version {{ job.version }} a échoué. {{ job.message }}
+            </p-message>
+            @if (job.logTail.length > 0) {
+              <pre class="p-3 overflow-auto text-xs rounded-lg bg-emphasis max-h-60" aria-label="Fin du journal de l’installation">{{ job.logTail.join('\n') }}</pre>
+            }
+          }
+        }
+
+        <!-- Nouvelle version : notes et bouton. -->
+        @if (current.updateAvailable && current.latest; as latest) {
+          <section class="p-4 rounded-lg bg-emphasis" aria-labelledby="titre-nouvelle-version">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div>
+                <h3 id="titre-nouvelle-version" class="text-lg font-semibold">Version {{ latest.version }}</h3>
+                @if (latest.publishedAt) {
+                  <p class="text-sm text-muted-color">Publiée le {{ latest.publishedAt | date: 'dd/MM/yyyy' }}</p>
+                }
+              </div>
+              @if (current.available && latest.installable && !installRunning()) {
+                <p-button [label]="'Mettre à jour vers ' + latest.version" icon="ti ti-download" (onClick)="openDialog()" />
+              }
+            </div>
+            @if (isDocker()) {
+              <p class="mb-2 text-sm">Pour installer cette version, lancez dans le dossier de l’installation :</p>
+              <pre class="p-3 mb-3 overflow-auto text-sm rounded-lg border border-surface">{{ dockerCommand }}</pre>
+            } @else if (!latest.installable) {
+              <p-message severity="warn" icon="ti ti-alert-triangle" class="mb-3">
+                Cette version n’a pas d’archive signée : elle ne peut pas être installée depuis l’interface.
+              </p-message>
+            }
+            <app-release-notes [notes]="latest.notes" />
+          </section>
+        }
+
+        <!-- Réglages : dépôt et jeton (rien à saisir pour une installation Docker). -->
+        @if (!isDocker()) {
+          <form [formRoot]="settingsForm" class="flex flex-col gap-4 pt-4 border-t border-surface" aria-labelledby="titre-depot">
+            <div>
+              <h3 id="titre-depot" class="font-semibold">Dépôt GitHub</h3>
+              <p class="text-sm text-muted-color">
+                Jeton à portée limitée : permission « Contents » en lecture, sur ce seul dépôt. Il est gardé chiffré et n’est jamais réaffiché.
+              </p>
+            </div>
+            @if (settingsError(); as error) {
+              <p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+            }
+            @if (settingsSaved()) {
+              <p-message severity="success" icon="ti ti-check" [life]="4000">Réglages enregistrés.</p-message>
+            }
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              @if (current.repositoryDetected) {
+                <!-- Dépôt inscrit par GitHub dans la version installée : rien à saisir. -->
+                <div class="flex flex-col justify-center gap-0.5">
+                  <p class="text-sm text-muted-color">Dépôt</p>
+                  <p class="font-medium wrap-anywhere">{{ current.repository }}</p>
+                </div>
+              } @else {
+                <div class="flex flex-col gap-1">
+                  <p-floatlabel variant="on">
+                    <input
+                      pInputText
+                      id="depot-github"
+                      autocomplete="off"
+                      [fluid]="true"
+                      [formField]="settingsForm.repository"
+                      [attr.aria-invalid]="repositoryInvalid()"
+                      [attr.aria-describedby]="repositoryInvalid() ? 'depot-github-erreur' : 'depot-github-aide'"
+                    />
+                    <label for="depot-github">Dépôt</label>
+                  </p-floatlabel>
+                  @if (repositoryInvalid()) {
+                    <p-message id="depot-github-erreur" severity="error" size="small" variant="simple">Format attendu : propriétaire/dépôt.</p-message>
+                  } @else {
+                    <small id="depot-github-aide" class="text-muted-color">Par exemple : propriétaire/jellyfin-stat.</small>
+                  }
+                </div>
+              }
+              <div class="flex flex-col gap-1">
+                <p-floatlabel variant="on">
+                  <input
+                    pInputText
+                    id="jeton-github"
+                    type="password"
+                    autocomplete="off"
+                    [fluid]="true"
+                    [formField]="settingsForm.token"
+                    aria-describedby="jeton-github-aide"
+                  />
+                  <label for="jeton-github">Jeton</label>
+                </p-floatlabel>
+                <small id="jeton-github-aide" class="text-muted-color">
+                  {{ current.hasToken ? 'Un jeton est enregistré : laisser vide pour le garder.' : 'Commence par github_pat_.' }}
+                </small>
+              </div>
+            </div>
+            <div>
+              <p-button type="submit" label="Enregistrer" icon="ti ti-device-floppy" [loading]="saving()" />
+            </div>
+          </form>
+        }
+      </div>
+    } @else {
+      <p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire l’état des mises à jour.</p-message>
+    }
+  }
+</p-card>
+
+<p-dialog
+  header="Mettre à jour l’application ?"
+  [visible]="dialogOpen()"
+  (visibleChange)="$event || dialogOpen.set(false)"
+  [modal]="true"
+  [closable]="!installing()"
+  closeAriaLabel="Fermer"
+  [draggable]="false"
+  [style]="{ width: '32rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <form [formRoot]="passwordForm" class="flex flex-col gap-4" aria-label="Confirmer la mise à jour">
+    <p class="text-sm">
+      La base est sauvegardée, puis la nouvelle version est installée et le serveur redémarre (environ une minute). Si elle ne répond pas,
+      l’ancienne version est remise en service automatiquement.
+    </p>
+    @if (installError(); as error) {
+      <p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+    }
+    <div class="flex flex-col gap-1">
+      <p-floatlabel variant="on">
+        <input
+          pInputText
+          id="mot-de-passe-maj"
+          type="password"
+          autocomplete="current-password"
+          [fluid]="true"
+          [formField]="passwordForm.password"
+          [attr.aria-invalid]="passwordInvalid()"
+          [attr.aria-describedby]="passwordInvalid() ? 'mot-de-passe-maj-erreur' : null"
+        />
+        <label for="mot-de-passe-maj">Mot de passe du compte</label>
+      </p-floatlabel>
+      @if (passwordInvalid()) {
+        <p-message id="mot-de-passe-maj-erreur" severity="error" size="small" variant="simple">Saisissez votre mot de passe.</p-message>
+      }
+    </div>
+    <div class="flex justify-end gap-2">
+      <p-button label="Annuler" severity="secondary" [text]="true" [disabled]="installing()" (onClick)="dialogOpen.set(false)" />
+      <p-button type="submit" label="Mettre à jour" icon="ti ti-download" [loading]="installing()" />
+    </div>
+  </form>
+</p-dialog>

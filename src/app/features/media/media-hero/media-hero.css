@@ -1,0 +1,148 @@
+:host {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+
+/* Même arrondi que les cartes (p-card), sans bordure, comme elles. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--p-card-border-radius, var(--p-border-radius-xl));
+  background: var(--p-content-background);
+}
+
+.hero__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+/* Voile sombre : le texte reste lisible quel que soit le fond (texte clair sur fond assombri). */
+.hero:not(.hero--plain)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(9 9 11 / 0.92) 0%, rgb(9 9 11 / 0.8) 45%, rgb(9 9 11 / 0.45) 100%);
+}
+
+.hero__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.hero:not(.hero--plain) .hero__content {
+  padding-top: 6rem;
+  color: #fafafa;
+}
+
+.hero__poster {
+  flex: none;
+  width: 8rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+.hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.hero__title {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Informations en ligne, séparées par des points ; un peu plus grandes que le texte courant. */
+.hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  font-size: 1rem;
+}
+
+.hero__dot {
+  opacity: 0.6;
+}
+
+/* Classification : badge coloré (TP vert, 10 bleu, 12 orange, 16 rouge, 18 noir ; nuances 700 : texte blanc lisible, AA), encadré sinon. */
+.hero__age {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.hero__age[data-tone='all'] {
+  background: var(--p-green-700);
+}
+
+.hero__age[data-tone='10'] {
+  background: var(--p-sky-700);
+}
+
+.hero__age[data-tone='12'] {
+  background: var(--p-orange-700);
+}
+
+.hero__age[data-tone='16'] {
+  background: var(--p-red-700);
+}
+
+.hero__age[data-tone='18'] {
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+
+.hero__age[data-tone='other'] {
+  border: 1.5px solid currentColor;
+  color: inherit;
+}
+
+/* Note : dix crans dorés, chacun rempli selon la part de la note qu'il représente. */
+.hero__gauge {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.hero__gauge i {
+  width: 0.625rem;
+  height: 0.875rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--p-amber-400) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
+}
+
+.hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+@media (max-width: 40rem) {
+  .hero__content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero__poster {
+    width: 6rem;
+  }
+
+  .hero__title {
+    font-size: 1.5rem;
+  }
+}

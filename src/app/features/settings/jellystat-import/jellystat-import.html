@@ -1,0 +1,111 @@
+<p-card
+  role="region"
+  aria-labelledby="titre-imports"
+  header="Imports"
+  subheader="Reprenez l’historique de Jellystat à partir de son export (.jsonl)."
+  [pt]="{ title: { id: 'titre-imports', role: 'heading', 'aria-level': 2 } }"
+>
+
+  <p-fileupload
+    #uploader
+    mode="basic"
+    name="export"
+    accept=".jsonl,.json,application/x-ndjson,application/json"
+    [maxFileSize]="maxBytes"
+    [customUpload]="true"
+    [auto]="true"
+    [disabled]="busy()"
+    chooseLabel="Choisir l’export Jellystat"
+    chooseIcon="ti ti-file-upload"
+    chooseStyleClass="max-sm:w-full"
+    [pt]="{ basicContent: { class: 'max-sm:grid' } }"
+    (uploadHandler)="choose($event, uploader)"
+  />
+
+  <!-- Pendant que la boîte de dialogue est ouverte, l'avancement s'affiche dans la boîte seulement. -->
+  @if (current() && !dialogFile()) {
+    <!-- Barre décorative (aria-level invalide posé par Optimus) : l'avancement est écrit en clair. -->
+    <div class="running" aria-live="polite">
+      @if (currentPercent() !== null) {
+        <p-progressbar [value]="currentPercent()!" [showValue]="false" aria-hidden="true" />
+      } @else {
+        <p-progressbar mode="indeterminate" aria-hidden="true" />
+      }
+      <p class="running__text">{{ currentText() }}</p>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p-message severity="error" icon="ti ti-alert-triangle" class="block mt-4">{{ message }}</p-message>
+  }
+
+  <ul class="mt-4">
+    @for (run of rows(); track run.id) {
+      @let open = opened().has(run.id);
+      <li class="py-3 border-t border-surface">
+        <div class="relative flex items-center gap-2">
+          <div class="flex-1 min-w-0">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+              <span class="break">{{ run.fileName }}</span>
+              <p-tag [value]="statusOf(run).label" [severity]="statusOf(run).severity" />
+            </p>
+            <p class="text-sm text-muted-color">{{ modeLabel(run) }} · {{ run.startedAt | date: "dd/MM/yyyy 'à' HH:mm" }}</p>
+            @if (run.report) {
+              <p class="text-sm text-muted-color">{{ summary(run) }}</p>
+            }
+          </div>
+          @if (run.report) {
+            <!-- `after:` : toucher le texte de la ligne déplie aussi le rapport. -->
+            <button
+              type="button"
+              class="grid cursor-pointer size-11 shrink-0 place-items-center text-muted-color after:absolute after:inset-0"
+              [attr.aria-expanded]="open"
+              [attr.aria-label]="(open ? 'Masquer' : 'Afficher') + ' le rapport : ' + modeLabel(run) + ' du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+              (click)="toggle(run.id)"
+            >
+              <i [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+            </button>
+          }
+          @if (run.status !== 'running') {
+            <button
+              type="button"
+              pButton
+              class="relative z-1 shrink-0"
+              severity="secondary"
+              [text]="true"
+              [rounded]="true"
+              [loading]="removing() === run.id || applying() === run.id"
+              [disabled]="busy()"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="menuFor() === run.id"
+              [attr.aria-label]="'Actions : ' + modeLabel(run) + ' de ' + run.fileName + ' du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+              (click)="openMenu($event, run, menu)"
+            >
+              <i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+        @if (open && run.report) {
+          <app-import-report class="p-3 mt-2 rounded-md bg-emphasis" [compact]="true" [report]="run.report" role="region" [attr.aria-label]="'Rapport : ' + modeLabel(run) + ' de ' + run.fileName" />
+        }
+      </li>
+    } @empty {
+      @if (!imports.isLoading()) {
+        <li class="py-3">Aucun import.</li>
+      }
+    }
+  </ul>
+</p-card>
+
+<!-- Menu ⋮ de la liste ; p-menu ne pose pas aria-expanded sur son déclencheur : suivi par menuFor. -->
+<p-menu
+  #menu
+  [model]="menuItems()"
+  [popup]="true"
+  appendTo="body"
+  ariaLabel="Actions sur l’import"
+  (onShow)="menuFor.set(pendingMenu)"
+  (onHide)="menuFor.set(null)"
+/>
+
+<app-import-dialog [(file)]="dialogFile" (imported)="afterDialog()" />

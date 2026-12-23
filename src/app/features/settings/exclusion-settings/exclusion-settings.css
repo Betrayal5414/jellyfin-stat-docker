@@ -1,0 +1,36 @@
+/* Conteneur : la disposition suit la largeur de l'onglet, barre latérale ouverte ou repliée. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+/* Une ligne par élément sur téléphone ; au-dessus, des tuiles d'au moins 16rem, `--columns` par rangée au plus. */
+.tiles {
+  --columns: 4;
+  --gap: 0.625rem;
+}
+
+@media (min-width: 40rem) {
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(16rem, (100% - (var(--columns) - 1) * var(--gap)) / var(--columns)), 1fr));
+    gap: var(--gap);
+  }
+}
+
+/* Grand écran : utilisateurs et bibliothèques côte à côte, cartes de même hauteur. */
+@container (min-width: 88rem) {
+  .cards {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .tiles--libraries {
+    --columns: 2;
+  }
+}

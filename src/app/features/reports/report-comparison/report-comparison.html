@@ -1,0 +1,105 @@
+@if (!range()) {
+  <app-empty-state
+    icon="ti ti-arrows-diff"
+    title="Choisissez une période datée"
+    message="La comparaison porte sur des jours précis : choisissez « 7 jours », « 30 jours », « 12 mois » ou une période personnalisée."
+  />
+} @else {
+  <div class="controls">
+    <div class="reference">
+      <p-toggleswitch inputId="reference-libre" [ngModel]="custom()" (ngModelChange)="custom.set($event)" />
+      <label for="reference-libre">Choisir la période de référence</label>
+    </div>
+    @if (custom()) {
+      <label for="reference-dates" class="sr-only">Dates de la période de référence</label>
+      <p-datepicker
+        inputId="reference-dates"
+        [ngModel]="referenceDates()"
+        (ngModelChange)="referenceDates.set($event)"
+        selectionMode="range"
+        [readonlyInput]="true"
+        [showIcon]="true"
+        dateFormat="dd/mm/yy"
+        placeholder="Début – fin"
+      />
+    }
+    <div class="metric">
+      <span class="metric__label" id="comparaison-barres">Barres</span>
+      <p-selectbutton appSelectionPill
+        class="max-sm:w-full"
+        styleClass="max-sm:flex-auto max-sm:text-sm"
+        [pt]="phoneButtons"
+        [options]="barOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="barsShown()"
+        (ngModelChange)="bars.set($event)"
+        ariaLabelledBy="comparaison-barres"
+      />
+    </div>
+    <div class="metric">
+      <span class="metric__label" id="comparaison-mesure">Mesure</span>
+      <p-selectbutton appSelectionPill
+        class="max-sm:w-full"
+        styleClass="max-sm:flex-auto max-sm:text-sm"
+        [pt]="phoneButtons"
+        [options]="metricOptions"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="metric()"
+        (ngModelChange)="metric.set($event)"
+        ariaLabelledBy="comparaison-mesure"
+      />
+    </div>
+  </div>
+
+  @if (custom() && !compare.hasValue() && !compare.isLoading()) {
+    <p class="hint">Choisissez les deux dates de la période de référence.</p>
+  } @else if (periods(); as periods) {
+    <ul class="tiles">
+      @for (tile of tiles(); track tile.label) {
+        <li>
+          <p-card>
+            <p class="tile__label">{{ tile.label }}</p>
+            <p class="tile__value">{{ tile.current }}</p>
+            <p class="tile__change" [class]="'tile__change tile__change--' + tile.trend">
+              <i [class]="tile.trend === 'up' ? 'ti ti-trending-up' : tile.trend === 'down' ? 'ti ti-trending-down' : 'ti ti-minus'" aria-hidden="true"></i>
+              {{ tile.change }}
+              <span class="font-normal text-muted-color">(avant : {{ tile.previous }})</span>
+            </p>
+          </p-card>
+        </li>
+      }
+    </ul>
+    <p-card
+      class="section"
+      role="region"
+      aria-labelledby="titre-courbes"
+      header="Comparatif de visionnage"
+      [pt]="{ title: { id: 'titre-courbes', role: 'heading', 'aria-level': 2 } }"
+    >
+      <ng-template #subtitle>
+        <span class="periods" aria-live="polite">
+          <span class="periods__item">
+            <span class="periods__mark" [style.--mark]="legendColors().current" aria-hidden="true"></span>
+            Période <span class="font-medium text-color">{{ periods.current }}</span>
+          </span>
+          <span class="periods__item">
+            <span class="periods__mark periods__mark--dashed" [style.--mark]="legendColors().previous" aria-hidden="true"></span>
+            Référence <span class="font-medium text-color">{{ periods.previous }}</span>
+          </span>
+        </span>
+      </ng-template>
+      <app-comparison-chart
+        [current]="currentSeries.value()"
+        [previous]="previousSeries.value()"
+        [metric]="metric()"
+        [loading]="!currentSeries.hasValue() || !previousSeries.hasValue()"
+      />
+    </p-card>
+  } @else {
+    <p-skeleton height="8rem" />
+  }
+}

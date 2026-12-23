@@ -1,0 +1,9 @@
+<router-outlet />
+<!-- Téléphone : marges égales, au lieu des 25rem calés à droite par défaut (plus larges que l'écran). -->
+<p-toast
+  position="top-right"
+  [preventOpenDuplicates]="true"
+  [breakpoints]="{ '639.98px': { width: 'auto', left: '1rem', right: '1rem' } }"
+/>
+<!-- Confirmations (suppressions), demandées par ConfirmationService. -->
+<p-confirmdialog [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '90vw' }" />

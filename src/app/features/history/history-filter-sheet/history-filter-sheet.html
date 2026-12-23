@@ -1,0 +1,113 @@
+<p-dialog
+  [(visible)]="visible"
+  position="bottom"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  header="Filtres et tri"
+  closeAriaLabel="Fermer sans appliquer"
+  styleClass="w-full m-0 rounded-b-none sm:max-w-xl"
+>
+  <div class="flex flex-col gap-4">
+    <div class="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
+      <div class="flex flex-col gap-1.5">
+        <label for="tri-mobile" class="text-sm text-muted-color">Trier par</label>
+        <p-select inputId="tri-mobile" [options]="sortOptions" optionLabel="label" optionValue="value" [(ngModel)]="sort" [fluid]="true" appendTo="body" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="lignes-mobile" class="text-sm text-muted-color">Lignes</label>
+        <p-select inputId="lignes-mobile" [options]="rowsPerPage" optionLabel="label" optionValue="value" [(ngModel)]="rows" [fluid]="true" appendTo="body" />
+      </div>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <span class="text-sm text-muted-color" aria-hidden="true">Utilisateurs</span>
+      <p-multiselect
+        [options]="users()"
+        optionLabel="name"
+        optionValue="id"
+        [ngModel]="draft().userIds"
+        (ngModelChange)="set('userIds', $event ?? [])"
+        [filter]="true"
+        filterBy="name"
+        [showClear]="true"
+        [fluid]="true"
+        placeholder="Tous les utilisateurs"
+        ariaLabel="Utilisateurs"
+        appendTo="body"
+      >
+        <ng-template #item let-user>
+          <div class="flex items-center gap-2">
+            <app-user-avatar [userId]="user.id" [name]="user.name" [imageTag]="user.primaryImageTag" />
+            <span>{{ user.name }}</span>
+          </div>
+        </ng-template>
+      </p-multiselect>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <span class="text-sm text-muted-color" aria-hidden="true">Bibliothèque</span>
+      <app-library-picker [libraryId]="draft().libraryId" (libraryIdChange)="set('libraryId', $event)" appendTo="body" [fluid]="true" />
+    </div>
+    @if (hasMediaSearch()) {
+      <div class="flex flex-col gap-1.5">
+        <label for="media-mobile" class="text-sm text-muted-color">Nom du média</label>
+        <input pInputText id="media-mobile" type="search" [fluid]="true" [ngModel]="draft().mediaSearch" (ngModelChange)="set('mediaSearch', $event)" maxlength="100" />
+      </div>
+    }
+    <div class="grid grid-cols-2 gap-3">
+      <div class="flex flex-col min-w-0 gap-1.5">
+        <label for="application-mobile" class="text-sm text-muted-color">Application</label>
+        <p-select
+          inputId="application-mobile"
+          [options]="clients()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="draft().client"
+          (ngModelChange)="set('client', $event)"
+          [showClear]="true"
+          [fluid]="true"
+          placeholder="Toutes"
+          appendTo="body"
+        />
+      </div>
+      <div class="flex flex-col min-w-0 gap-1.5">
+        <label for="methode-mobile" class="text-sm text-muted-color">Méthode</label>
+        <p-select
+          inputId="methode-mobile"
+          [options]="methods()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="draft().playMethod"
+          (ngModelChange)="set('playMethod', $event)"
+          [showClear]="true"
+          [fluid]="true"
+          placeholder="Toutes"
+          appendTo="body"
+        />
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <label for="courtes-mobile">Afficher les lectures courtes</label>
+        <span class="block text-xs text-muted-color">{{ shortHint() }}</span>
+      </div>
+      <span class="flex flex-none">
+        <p-toggleswitch inputId="courtes-mobile" [ngModel]="draft().includeShort" (ngModelChange)="set('includeShort', $event)" />
+      </span>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <label for="masquees-mobile">Afficher les lectures masquées</label>
+        <span class="block text-xs text-muted-color">Écartées à la main, hors statistiques</span>
+      </div>
+      <span class="flex flex-none">
+        <p-toggleswitch inputId="masquees-mobile" [ngModel]="draft().includeHidden" (ngModelChange)="set('includeHidden', $event)" />
+      </span>
+    </div>
+  </div>
+  <ng-template #footer>
+    <div class="grid w-full grid-cols-2 gap-3">
+      <p-button label="Tout effacer" severity="secondary" [outlined]="true" [fluid]="true" (onClick)="clear()" />
+      <p-button label="Appliquer" [fluid]="true" (onClick)="apply()" />
+    </div>
+  </ng-template>
+</p-dialog>

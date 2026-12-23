@@ -1,0 +1,32 @@
+meta {
+  name: Valeurs des filtres
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/history/filters
+  body: none
+  auth: none
+}
+
+docs {
+  Utilisateurs ayant au moins une session, applications et méthodes de lecture présentes dans
+  l'historique, triés : ce sont les choix proposés par les filtres de la page Historique.
+}
+
+script:post-response {
+  // Deux utilisateurs pour la requête « Plusieurs utilisateurs » (identifiants fictifs s'il en manque).
+  const users = (res.body && res.body.users) || [];
+  bru.setVar("historyUser1", users[0] ? users[0].id : "ffffffffffffffffffffffffffffffff");
+  bru.setVar("historyUser2", users[1] ? users[1].id : "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+}
+
+tests {
+  test("les trois listes sont renvoyées", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.users).to.be.an("array");
+    expect(res.body.clients).to.be.an("array");
+    expect(res.body.playMethods).to.be.an("array");
+  });
+}

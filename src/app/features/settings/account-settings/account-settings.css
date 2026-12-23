@@ -1,0 +1,37 @@
+:host {
+  display: block;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+/*.form {*/
+/*  display: flex;*/
+/*  flex-direction: column;*/
+/*  gap: 1.25rem;*/
+/*}*/
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

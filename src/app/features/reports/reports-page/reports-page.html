@@ -1,0 +1,63 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-semibold">Statistiques</h1>
+  <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
+    <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey" />
+    <p-select
+      class="max-sm:w-full"
+      [options]="users()"
+      optionLabel="name"
+      optionValue="id"
+      [ngModel]="userId()"
+      (ngModelChange)="userId.set($event)"
+      [showClear]="true"
+      [filter]="true"
+      filterBy="name"
+      placeholder="Tous les utilisateurs"
+      ariaLabel="Utilisateur"
+    />
+    <p-select
+      class="max-sm:w-full"
+      [options]="mediaTypes"
+      optionLabel="label"
+      optionValue="value"
+      [ngModel]="mediaType()"
+      (ngModelChange)="mediaType.set($event)"
+      [showClear]="true"
+      placeholder="Films et séries"
+      ariaLabel="Type de média"
+    />
+    <app-period-picker [(range)]="period" [storageKey]="periodKey" defaultPreset="12m" />
+  </div>
+</div>
+
+<app-key-figures class="mb-6" [totals]="totals()" [loading]="overview.isLoading()" />
+
+<p-tabs [value]="tab()" (valueChange)="selectTab($event)" [scrollable]="true" [dt]="tabsTokens" class="tabs">
+  <p-tablist>
+    @for (item of tabs; track item.value) {
+      <p-tab [value]="item.value"><i [class]="item.icon" aria-hidden="true"></i> {{ item.label }}</p-tab>
+    }
+  </p-tablist>
+  <p-tabpanels>
+    <p-tabpanel value="evolution">
+      @if (tab() === 'evolution') {
+        <app-report-evolution [(bars)]="bars" [filters]="filters()" [firstWatchedAt]="firstWatchedAt()" [ready]="overview.hasValue()" />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="comparison">
+      @if (tab() === 'comparison') {
+        <app-report-comparison [(bars)]="bars" [filters]="filters()" />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="habits">
+      @if (tab() === 'habits') {
+        <app-report-habits [filters]="filters()" />
+      }
+    </p-tabpanel>
+    <p-tabpanel value="breakdown">
+      @if (tab() === 'breakdown') {
+        <app-report-breakdown [filters]="filters()" [overview]="overview.value()" [loading]="overview.isLoading()" />
+      }
+    </p-tabpanel>
+  </p-tabpanels>
+</p-tabs>

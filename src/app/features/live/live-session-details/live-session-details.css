@@ -1,0 +1,14 @@
+/* Une rangée par thème : libellé à gauche (colonne fixe), pastilles à droite  (plus étroite sur téléphone). */
+.details__row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .details__row {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    column-gap: 0.5rem;
+  }
+}

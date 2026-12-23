@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.empty__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--p-highlight-background);
+  color: var(--p-primary-color);
+  font-size: 1.875rem;
+}
+
+.empty__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.empty__message {
+  max-width: 65ch;
+  color: var(--p-text-muted-color);
+}

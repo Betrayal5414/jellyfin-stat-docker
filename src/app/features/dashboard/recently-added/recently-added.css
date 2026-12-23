@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+
+/* Squelettes au chargement : autant de colonnes que d'affiches visibles dans le carrousel. */
+.skeletons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+/*
+ * Les éléments du carrousel se touchent : l'écart entre les affiches vient de cette marge.
+ * `width: 0` puis `min-width: 100%` : la vignette remplit sa colonne sans jamais l'élargir. Sinon,
+ * un titre long (sur une ligne) élargirait sa colonne, et le carrousel, qui compte des colonnes
+ * de même largeur, défilerait de travers.
+ */
+.tile {
+  position: relative;
+  width: 0;
+  min-width: 100%;
+  padding: 0 0.375rem;
+}
+
+/* Le lien couvre toute la vignette (affiche comprise). */
+.tile__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.tile__link:focus-visible {
+  outline: none;
+}
+
+/* Survol : titre en couleur d'accent (l'affiche s'éclaircit et zoome, entrée `highlighted`). */
+.tile:hover .tile__title {
+  color: var(--p-primary-color);
+}
+
+/* Contour réservé à la navigation au clavier, pour que le focus reste visible. */
+.tile:has(.tile__link:focus-visible) app-poster {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+  border-radius: var(--p-border-radius-xl);
+}
+
+.tile__title,
+.tile__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile__title {
+  margin-top: 0.375rem;
+  transition: color 0.2s;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.tile__meta {
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}
+
+@media (min-width: 40rem) {
+  .skeletons {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

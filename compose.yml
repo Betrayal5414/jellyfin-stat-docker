@@ -1,0 +1,49 @@
+# Jellyfin Stat with Docker Compose: the application and its MariaDB database.
+#   1. copy .env.example to .env and choose the two passwords;
+#   2. docker compose up -d;
+#   3. open http://<machine>:3000 and follow the wizard (setup code: docker compose logs app).
+# Update: docker compose pull && docker compose up -d
+name: jellyfin-stat
+
+services:
+  app:
+    image: ghcr.io/betrayal5414/jellyfin-stat-docker:latest
+    container_name: jellyfin-stat
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: '3306'
+      DB_NAME: jellyfin_stat
+      DB_USER: jellyfin_stat
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      # Optional: otherwise the key is created on first start in the app-data volume.
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '${APP_PORT:-3000}:3000'
+    volumes:
+      - app-data:/data
+
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: jellyfin_stat
+      MARIADB_USER: jellyfin_stat
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  app-data:
+  mariadb-data:

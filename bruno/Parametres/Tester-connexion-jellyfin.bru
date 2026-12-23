@@ -1,0 +1,38 @@
+meta {
+  name: Tester la connexion Jellyfin
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/settings/jellyfin/test
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {}
+}
+
+docs {
+  Teste la connexion enregistrée (corps vide). Pour tester d'autres valeurs avant de les
+  enregistrer, envoyer { "url": "...", "apiKey": "..." }.
+  Réponse toujours en 200 : `ok: true` avec la version du serveur, ou `ok: false` avec un code
+  (JELLYFIN_INVALID_API_KEY, JELLYFIN_UNAVAILABLE, JELLYFIN_UNEXPECTED_RESPONSE, JELLYFIN_NOT_CONFIGURED…).
+}
+
+tests {
+  test("le serveur Jellyfin répond", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.ok).to.equal(true);
+  });
+
+  test("la version est prise en charge", function() {
+    expect(res.body.server.version).to.be.a("string");
+    expect(res.body.capabilities.supported).to.equal(true);
+  });
+}

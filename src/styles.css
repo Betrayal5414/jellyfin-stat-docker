@@ -1,0 +1,141 @@
+/*
+ * Styles globaux. Ordre des couches : thème Optimus, base Tailwind, composants Optimus, puis utilitaires
+ * Tailwind (non classés en couche nommée : ils l'emportent). Voir TECHNICAL_DOCUMENTATION.md §15.
+ */
+@layer theme, base, optimus;
+
+@import 'tailwindcss';
+@import '@openng/optimus-ui-tailwindcss';
+@import '@tabler/icons-webfont/dist/tabler-icons.min.css';
+@import "@openng/icons/openng-icons.css";
+
+/*
+ * Étoile pleine de Tabler (thèmes du menu, Paramètres → Apparence). La feuille des icônes pleines n'est pas
+ * importée : elle donnerait sa police à toutes les icônes « ti ». Seul ce glyphe est déclaré ; le navigateur
+ * ne télécharge la police que s'il l'affiche.
+ */
+@font-face {
+  font-family: 'tabler-icons-filled';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../node_modules/@tabler/icons-webfont/dist/fonts/tabler-icons-filled.core.woff2') format('woff2');
+  unicode-range: U+F6A6;
+}
+
+.ti-star-filled::before {
+  font-family: 'tabler-icons-filled';
+  content: '\f6a6';
+}
+
+/*
+ * Poppins grasse, pour le nom de l'application (composant Wordmark) : fichier de Google Fonts, sous-ensemble
+ * latin (7,8 Ko), fourni avec l'application ; licence SIL OFL 1.1 dans public/fonts/Poppins-OFL.txt.
+ * « block » : le nom reste invisible le temps du chargement plutôt que de changer de police sous les yeux.
+ */
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('./fonts/poppins-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Variante sombre de Tailwind reliée à la classe posée par ThemeService (et par index.html au chargement). */
+@custom-variant dark (&:where(.app-dark, .app-dark *));
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.app-dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--p-surface-50);
+    color: var(--p-text-color);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.app-dark body {
+    background: var(--p-surface-950);
+  }
+
+  /* Contour de focus visible partout (navigation au clavier). */
+  :focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Sélecteurs : bandeau et pastille (directive SelectionPill, posée sur chaque p-selectbutton). Optimus ne
+ * prévoit pas de pastille qui glisse : ses boutons sont rendus transparents par le preset, et ce bloc,
+ * hors couche pour passer devant les styles d'Optimus, dessine le bandeau (surface 100 en clair, 800 en
+ * sombre, comme les boutons d'Aura) et, sous les libellés, la pastille au fond teinté par l'accent
+ * (variante « accent doux »). La directive la place sous l'option choisie par les variables
+ * --selection-pill-* ; elle glisse en 350 ms (maquette « Sélecteurs : glissade de la pastille », variante
+ * « glissade simple » allongée de 250 à 350 ms, 21/12/2026), sans glissade si le système demande moins d'animations (règle de @layer base).
+ */
+.selection-pill {
+  position: relative;
+  isolation: isolate;
+  background: var(--p-surface-100);
+}
+
+.app-dark .selection-pill {
+  background: var(--p-surface-800);
+}
+
+.selection-pill::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--selection-pill-width, 0);
+  height: var(--selection-pill-height, 0);
+  transform: translate(var(--selection-pill-x, 0), var(--selection-pill-y, 0));
+  border-radius: var(--p-togglebutton-content-border-radius);
+  background: var(--p-primary-100);
+  opacity: var(--selection-pill-opacity, 0);
+  pointer-events: none;
+  transition:
+    transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 350ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.app-dark .selection-pill::before {
+  background: color-mix(in srgb, var(--p-primary-400), transparent 84%);
+}
+
+/* Premier affichage et changement de taille : la pastille se place sans glisser. */
+.selection-pill--still::before {
+  transition: none;
+}
+
+/*
+ * Pas d'onde au clic sur les options (demande de l'utilisateur, 21/12/2026) : la pastille suffit. L'onde
+ * (« ripple », activée pour toute l'application dans app.config.ts) est un élément .p-ink créé par script,
+ * sans option par composant ; Optimus la coupe de la même façon sous .p-ripple-disabled : masquée, elle
+ * n'est plus déclenchée (Ripple.onMouseDown ne fait rien si .p-ink a display: none).
+ */
+.selection-pill .p-ink {
+  display: none;
+}

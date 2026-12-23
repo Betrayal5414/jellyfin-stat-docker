@@ -1,0 +1,243 @@
+<p-card
+	role="region"
+	aria-labelledby="titre-sauvegardes"
+	[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+>
+	<!-- Titre et état des sauvegardes sur la même ligne : l'étiquette n'appartient pas au titre. -->
+	<ng-template #title>
+		<span id="titre-sauvegardes" role="heading" aria-level="2">Sauvegardes</span>
+		@if (stateTag(); as tag) {
+			<p-tag [value]="tag.value" [severity]="tag.severity"/>
+		}
+	</ng-template>
+	<!-- Prochaine sauvegarde (ou en cours, ou suspendues) en sous-titre. -->
+	<ng-template #subtitle>
+		@if (job(); as job) {
+			<span aria-live="polite">
+				@if (busy()) {
+					Sauvegarde en cours…
+				} @else if (!job.enabled) {
+					Sauvegardes automatiques suspendues (onglet Synchronisation).
+				} @else if (job.nextRunAt) {
+					Prochaine sauvegarde : {{ job.nextRunAt | date: 'EEEE d MMMM y à HH:mm' }}.
+				}
+			</span>
+		}
+	</ng-template>
+
+	@if (error(); as message) {
+		<p-message severity="error" icon="ti ti-alert-triangle" class="block mb-4">{{
+			message
+		}}</p-message>
+	}
+
+	@if (backups.hasValue()) {
+		<form [formGroup]="form" (ngSubmit)="save()" class="form flex flex-wrap flex-start gap-2 mt-8 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-7" aria-labelledby="titre-sauvegardes">
+			<p-floatlabel class="field">
+				<p-select
+					inputId="sauvegarde-frequence"
+					formControlName="frequency"
+					[options]="frequencyOptions"
+					optionLabel="label"
+					optionValue="value"
+					ariaLabelledBy="sauvegarde-frequence-libelle"
+					[fluid]="phone()"
+				/>
+				<label for="sauvegarde-frequence" id="sauvegarde-frequence-libelle">Fréquence</label>
+			</p-floatlabel>
+			<p-floatlabel class="field">
+				<p-select
+					inputId="sauvegarde-heure"
+					formControlName="hour"
+					[options]="hourOptions"
+					optionLabel="label"
+					optionValue="value"
+					ariaLabelledBy="sauvegarde-heure-libelle"
+					[fluid]="phone()"
+				/>
+				<label for="sauvegarde-heure" id="sauvegarde-heure-libelle">Heure</label>
+			</p-floatlabel>
+			<p-floatlabel class="field max-sm:col-span-2">
+				<p-inputnumber
+					inputId="sauvegarde-conservation"
+					formControlName="retention"
+					[min]="1"
+					[max]="60"
+					[showButtons]="true"
+					[buttonLayout]="phone() ? 'horizontal' : 'stacked'"
+					[incrementButtonIcon]="phone() ? 'ti ti-plus' : undefined"
+					[decrementButtonIcon]="phone() ? 'ti ti-minus' : undefined"
+					[inputStyleClass]="phone() ? 'text-center' : undefined"
+					[fluid]="phone()"
+					[invalid]="form.controls.retention.invalid && form.controls.retention.touched"
+					pTooltip="De 1 à 60 ; les plus anciennes sont supprimées."
+				/>
+				<label for="sauvegarde-conservation" class="max-sm:ms-0">Sauvegardes gardées</label>
+			</p-floatlabel>
+			<p-button
+				type="submit"
+				class="max-sm:col-span-2"
+				[fluid]="phone()"
+				label="Enregistrer"
+				icon="ti ti-device-floppy"
+				[loading]="saving()"
+				[disabled]="form.pristine"
+			/>
+			<p-button
+				type="button"
+				class="max-sm:col-span-2 max-sm:-mt-4"
+				[fluid]="phone()"
+				label="Sauvegarder maintenant"
+				icon="ti ti-database-export"
+				severity="secondary"
+				[loading]="starting() || busy()"
+				[disabled]="busy()"
+				(onClick)="runNow()"
+			/>
+		</form>
+
+		@if (restoreFailure(); as restore) {
+			<p-message severity="error" icon="ti ti-alert-triangle" class="block mb-4">
+				La restauration de la sauvegarde du {{ restore.backupCreatedAt | date: "dd/MM/yyyy 'à' HH:mm" }} a échoué :
+				{{ restore.error }}
+				@if (restore.rolledBack) {
+					La base a été remise dans son état d’avant la restauration.
+				}
+			</p-message>
+		}
+
+		@if (lastFailure(); as failure) {
+			<p-message severity="warn" icon="ti ti-alert-triangle" class="block mb-4">
+				La sauvegarde du {{ failure.createdAt | date: "dd/MM/yyyy 'à' HH:mm" }} a échoué.
+				@if (failure.error) {
+					<span class="run-error">{{ failure.error }}</span>
+				}
+			</p-message>
+		}
+
+		@if (stacked()) {
+			<ul class="mt-4">
+				@for (backup of items(); track backup.id) {
+					<li class="flex items-center gap-2 py-3 border-t border-surface">
+						<div class="flex-1 min-w-0">
+							<p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+								{{ when(backup) }}
+								@if (backup.beforeRestore) {
+									<p-tag value="Avant restauration" severity="secondary" />
+								}
+								@if (backup.imported) {
+									<p-tag value="Importée" severity="info" />
+								}
+								@if (backup.beforeMigration) {
+									<p-tag value="Avant migration" severity="secondary" />
+								}
+							</p>
+							<p class="text-sm text-muted-color">{{ sizeOf(backup) }} · {{ filesOf(backup) }}</p>
+						</div>
+						<button
+							type="button"
+							pButton
+							severity="secondary"
+							[text]="true"
+							[rounded]="true"
+							[loading]="removing() === backup.id"
+							aria-haspopup="menu"
+							[attr.aria-expanded]="openKey() === 'p-' + backup.id"
+							[attr.aria-label]="'Actions sur la sauvegarde du ' + when(backup)"
+							(click)="openAll($event, backup, menu)"
+						>
+							<i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+						</button>
+					</li>
+				} @empty {
+					<li class="py-3">Aucune sauvegarde sur le serveur pour l’instant.</li>
+				}
+			</ul>
+		} @else {
+			<p-table [value]="items()" dataKey="id" [tableStyle]="{ 'min-width': '32rem' }">
+				<ng-template #header>
+					<tr>
+						<th scope="col">Date</th>
+						<th scope="col">Taille</th>
+						<th scope="col"><span class="sr-only">Actions</span></th>
+					</tr>
+				</ng-template>
+				<ng-template #body let-backup>
+					<tr>
+						<td>
+							<span class="whitespace-nowrap">{{ backup.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+							@if (backup.beforeRestore) {
+								<p-tag value="Avant restauration" severity="secondary" class="ml-2" />
+							}
+							@if (backup.imported) {
+								<p-tag value="Importée" severity="info" class="ml-2" />
+							}
+							@if (backup.beforeMigration) {
+								<p-tag value="Avant migration" severity="secondary" class="ml-2" />
+							}
+						</td>
+						<td>
+							<span class="block whitespace-nowrap">{{ sizeOf(backup) }}</span>
+							<span class="block text-sm text-muted-color">{{ filesOf(backup) }}</span>
+						</td>
+						<td class="whitespace-nowrap text-right">
+							<button
+								type="button"
+								pButton
+								size="small"
+								severity="secondary"
+								[outlined]="true"
+								aria-haspopup="menu"
+								[attr.aria-expanded]="openKey() === 't-' + backup.id"
+								[attr.aria-label]="'Télécharger la sauvegarde du ' + when(backup)"
+								(click)="openDownloads($event, backup, menu)"
+							>
+								<i class="ti ti-download" pButtonIcon aria-hidden="true"></i>
+								<span pButtonLabel>Télécharger</span>
+								<i class="ti ti-chevron-down" aria-hidden="true"></i>
+							</button>
+							<button
+								type="button"
+								pButton
+								size="small"
+								severity="secondary"
+								[text]="true"
+								[loading]="removing() === backup.id"
+								aria-haspopup="menu"
+								[attr.aria-expanded]="openKey() === 'a-' + backup.id"
+								[attr.aria-label]="'Autres actions sur la sauvegarde du ' + when(backup)"
+								(click)="openActions($event, backup, menu)"
+							>
+								<i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+							</button>
+						</td>
+					</tr>
+				</ng-template>
+				<ng-template #emptymessage>
+					<tr>
+						<td colspan="3">Aucune sauvegarde sur le serveur pour l’instant.</td>
+					</tr>
+				</ng-template>
+			</p-table>
+		}
+	} @else if (backups.error()) {
+		<p-message severity="error" icon="ti ti-alert-triangle"
+			>Impossible de lire les sauvegardes.</p-message
+		>
+	} @else {
+		<p-skeleton height="12rem" />
+	}
+</p-card>
+
+<!-- Menu partagé par toutes les lignes ; p-menu ne pose pas aria-expanded sur son déclencheur : suivi par openKey. -->
+<p-menu
+	#menu
+	[model]="menuItems()"
+	[popup]="true"
+	appendTo="body"
+	ariaLabel="Actions sur la sauvegarde"
+	(onShow)="menuShown()"
+	(onHide)="menuHidden()"
+/>
+
+<app-restore-dialog [(backup)]="restoring" [databaseName]="databaseName()" (finished)="restoreFinished()" />

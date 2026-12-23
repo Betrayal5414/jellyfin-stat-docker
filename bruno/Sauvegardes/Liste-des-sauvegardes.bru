@@ -1,0 +1,41 @@
+meta {
+  name: Liste des sauvegardes
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/backups
+  body: none
+  auth: none
+}
+
+docs {
+  Réglages (`settings` : fréquence `daily`, `weekly` ou `monthly`, nombre gardé `retention`), état de
+  la tâche planifiée `backup` (`job` : heure `dailyHour`, prochaine exécution) et sauvegardes
+  présentes sur le serveur, une par sauvegarde : `id` (nom commun des fichiers), `sql` (restaurable)
+  et `jsonl` (export lisible), chacun `null` si son fichier manque. Aussi : `lastFailure`, `restore`
+  (dernière restauration) et `databaseName` (à recopier pour restaurer).
+  La première sauvegarde avec un fichier SQL est retenue pour « Télécharger une sauvegarde ».
+}
+
+script:post-response {
+  const items = (res.body && res.body.items) || [];
+  const withSql = items.find(function(item) { return item.sql !== null; });
+  bru.setVar("backupId", withSql ? withSql.id : "jellyfin-stat-inconnue-20000101-000000");
+}
+
+tests {
+  test("la liste est accessible, avec les réglages et la tâche", function() {
+    const items = res.body.items;
+    expect(res.status).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+    expect(["daily", "weekly", "monthly"]).to.include(res.body.settings.frequency);
+    expect(res.body.job.name).to.equal("backup");
+    expect(res.body.databaseName).to.be.a("string");
+    items.forEach(function(item) {
+      expect(item.id).to.match(/^jellyfin-stat-/);
+      expect(item.beforeMigration).to.be.a("boolean");
+    });
+  });
+}

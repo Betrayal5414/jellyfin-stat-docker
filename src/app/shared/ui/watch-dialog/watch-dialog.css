@@ -1,0 +1,97 @@
+/* Titres en lien : couleur du texte, accent et soulignement au survol (comme l'historique). */
+.title-link:hover {
+  color: var(--p-primary-color);
+  text-decoration: underline;
+}
+
+/* Une case des chiffres clés : valeur puis libellé, centrés entre les traits. */
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+
+.figure__value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Anneau de la part vue : départ en haut ; gris, vert si le visionnage est terminé (comme l'historique). */
+.completion-gauge {
+  transform: rotate(-90deg);
+}
+
+.completion-gauge__track,
+.completion-gauge__value {
+  fill: none;
+  stroke-width: 5;
+}
+
+.completion-gauge__track {
+  stroke: var(--p-content-border-color);
+}
+
+.completion-gauge__value {
+  stroke: var(--p-surface-400);
+  stroke-linecap: round;
+}
+
+.completion-gauge__value--done {
+  stroke: var(--p-green-500);
+}
+
+/* Frise : la durée du média, les parties regardées en accent, le générique hachuré à la fin. */
+.frise__track {
+  position: relative;
+  height: 1.375rem;
+  overflow: hidden;
+  border-radius: var(--p-border-radius-md);
+  background: var(--p-content-hover-background);
+}
+
+.frise__segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--p-border-radius-sm);
+  background: var(--p-primary-color);
+}
+
+.frise__credits {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--p-text-muted-color) 30%, transparent) 5px 7px
+  );
+}
+
+
+/* Une lecture : pastille, horaires, durée ; positions et appareil dessous. */
+.session {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  padding: 0.625rem 0;
+}
+
+.session + .session {
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.session__dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--p-primary-color);
+}

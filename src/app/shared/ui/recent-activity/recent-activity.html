@@ -1,0 +1,71 @@
+@if (loading()) {
+  <div class="flex flex-col gap-2" aria-busy="true">
+    @for (line of [1, 2, 3, 4]; track line) {
+      <p-skeleton height="3.5rem" />
+    }
+  </div>
+} @else {
+  <p-dataview [value]="rows()" [emptyMessage]="emptyMessage()">
+    <ng-template #list let-watches>
+      @if (watches.length > 0) {
+        <ul class="sessions">
+          @for (watch of watches; track watch.key) {
+            <li class="session">
+              <button
+                type="button"
+                class="session__open"
+                aria-haspopup="dialog"
+                (click)="open(watch)"
+                (mouseenter)="hovered.set(watch.key)"
+                (mouseleave)="hovered.set(null)"
+              >
+                @if (showMedia()) {
+                  <app-poster class="session__poster" [src]="imageUrl(watch.first)" [highlighted]="hovered() === watch.key" />
+                }
+                <span class="session__text">
+                  <span class="session__title">{{ showMedia() ? title(watch.first) : watch.first.user.name }}</span>
+                  <span class="session__meta">
+                    @if (showMedia()) {
+                      @if (episode(watch.first); as episode) {
+                        {{ episode }} ·
+                      }
+                      @if (showUser()) {
+                        {{ watch.first.user.name }} ·
+                      }
+                    }
+                    {{ watch.watchedAt | relativeTime }} · {{ watch.playDurationMs | duration }}
+                    @if (watch.sessionCount > 1) {
+                      · {{ watch.sessionCount }} lectures
+                    }
+                    @if (watch.client) {
+                      · {{ watch.client }}
+                    }
+                  </span>
+                </span>
+              </button>
+              @if (watch.state === 'active' || watch.state === 'paused') {
+                <p-tag [value]="watch.state === 'paused' ? 'En pause' : 'En cours'" [severity]="watch.state === 'paused' ? 'warn' : 'success'" />
+              }
+              <button
+                type="button"
+                pButton
+                [text]="true"
+                [rounded]="true"
+                severity="secondary"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="openKey() === watch.key"
+                [attr.aria-label]="menuLabel(watch)"
+                (click)="openMenu($event, watch, menu)"
+              >
+                <i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </ng-template>
+  </p-dataview>
+}
+<app-watch-dialog [(watch)]="selected" />
+<!-- p-menu ne pose pas aria-expanded sur son déclencheur : suivi par openKey. -->
+<p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" ariaLabel="Actions sur la lecture" (onShow)="menuShown()" (onHide)="menuHidden()" />

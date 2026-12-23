@@ -1,0 +1,22 @@
+meta {
+  name: Carte de chaleur (jour × heure)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/stats/heatmap
+  body: none
+  auth: none
+}
+
+docs {
+  168 cases : jour de la semaine (`dow` 1 = lundi … 7 = dimanche) × heure de début (0 à 23).
+}
+
+tests {
+  test("les 168 cases sont présentes", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.cells).to.have.length(168);
+  });
+}

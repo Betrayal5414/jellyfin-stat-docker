@@ -1,0 +1,193 @@
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: var(--p-content-border-radius);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.layout {
+  display: flex;
+  min-height: 100dvh;
+}
+
+/* Barre latérale (grand écran uniquement). Ce qui dépasse pendant l’animation est coupé. */
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: none;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 16rem;
+  height: 100dvh;
+  overflow: hidden;
+  border-right: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+  transition: width 0.5s ease;
+}
+
+/*
+ * Réduite : 4.25rem, soit les marges du menu (2 × 0.75rem), celles du lien (2 × 0.75rem) et l’icône
+ * (1.25rem), plus la bordure droite (1px). Les icônes ne bougent pas pendant l’animation et tombent au
+ * centre de la colonne.
+ */
+.sidebar--collapsed {
+  width: calc(4.25rem + 1px);
+}
+
+/*
+ * En-tête : bouton de repli (2.5rem) calé à droite, à 0.875rem du bord, soit au centre de la colonne
+ * réduite ((4.25rem − 2.5rem) / 2) ; il ne bouge donc pas pendant l’animation. La marque est posée à
+ * gauche, hors du flux : réduite, elle est cachée.
+ */
+.sidebar__header {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  height: 4rem;
+  padding-right: 0.875rem;
+}
+
+.sidebar__brand {
+  position: absolute;
+  top: 50%;
+  left: 1.25rem;
+  transform: translateY(-50%);
+}
+
+/* Réduite, la marque est cachée ; la chute de ses barres est jouée par la coque avant le repli (Brand.hide). */
+.sidebar--collapsed .sidebar__brand {
+  visibility: hidden;
+}
+
+.sidebar__nav {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+/* Colonne principale : barre haute et contenu. */
+.main-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Barre haute : transparente en haut de page, fond flouté et bordure dès que la page défile. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.5s ease,
+    border-color 0.5s ease,
+    backdrop-filter 0.5s ease;
+}
+
+.topbar--scrolled {
+  /* border-bottom-color: var(--p-content-border-color); */
+  background: var(--p-content-background);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .topbar--scrolled {
+    background: color-mix(in srgb, var(--p-content-background) 70%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(1.5);
+    backdrop-filter: blur(12px) saturate(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar {
+    transition: none;
+  }
+}
+
+.topbar__start,
+.topbar__end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar__end {
+  gap: 0.25rem;
+}
+
+/* Marque de la barre haute : grand écran seulement, quand le menu réduit ne la montre plus. */
+.topbar__brand {
+  display: none;
+}
+
+.user-name {
+  display: none;
+  max-width: 10rem;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--p-text-color);
+}
+
+.user-chevron {
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.content {
+  flex: 1;
+  padding: 1.5rem 1rem;
+  outline: none;
+}
+
+@media (min-width: 40rem) {
+  .user-name {
+    display: inline;
+  }
+
+  .content {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .sidebar {
+    display: flex;
+  }
+
+  .mobile-only {
+    display: none;
+  }
+
+  .topbar__brand--shown {
+    display: flex;
+  }
+
+  .content {
+    padding: 1.5rem 2rem;
+  }
+}
+
+.user-avatar {
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+}

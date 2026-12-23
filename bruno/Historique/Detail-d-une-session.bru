@@ -1,0 +1,29 @@
+meta {
+  name: Détail d'une session
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/history/{{sessionId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Détail de la session retenue par « Liste des sessions de lecture » (la plus récente), avec ses
+  événements bruts dans l'ordre chronologique. Si aucune session n'existe encore, la réponse
+  attendue est 404.
+}
+
+tests {
+  test("le détail est cohérent avec l'existence d'une session", function() {
+    if (bru.getVar("sessionId") === 999999999) {
+      expect(res.status).to.equal(404);
+    } else {
+      expect(res.status).to.equal(200);
+      expect(res.body.session.id).to.equal(bru.getVar("sessionId"));
+      expect(res.body.events).to.be.an("array");
+    }
+  });
+}

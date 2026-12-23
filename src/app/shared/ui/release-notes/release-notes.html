@@ -1,0 +1,43 @@
+<ng-template #inline let-parts>
+  @for (part of parts; track $index) {
+    @switch (part.kind) {
+      @case ('strong') {
+        <strong class="font-semibold">{{ part.text }}</strong>
+      }
+      @case ('code') {
+        <code class="px-1 py-0.5 text-[0.85em] rounded bg-emphasis">{{ part.text }}</code>
+      }
+      @default {
+        {{ part.text }}
+      }
+    }
+  }
+</ng-template>
+
+<div class="flex flex-col gap-2 text-sm notes">
+  @for (block of blocks(); track $index) {
+    @switch (block.kind) {
+      @case ('heading') {
+        @if (block.level === 3) {
+          <h3 class="mt-2 text-base font-semibold">
+            <ng-container [ngTemplateOutlet]="inline" [ngTemplateOutletContext]="{ $implicit: block.content }" />
+          </h3>
+        } @else {
+          <h4 class="mt-1 font-semibold">
+            <ng-container [ngTemplateOutlet]="inline" [ngTemplateOutletContext]="{ $implicit: block.content }" />
+          </h4>
+        }
+      }
+      @case ('list') {
+        <ul class="flex flex-col gap-1 pl-5 list-disc">
+          @for (item of block.items; track $index) {
+            <li><ng-container [ngTemplateOutlet]="inline" [ngTemplateOutletContext]="{ $implicit: item }" /></li>
+          }
+        </ul>
+      }
+      @default {
+        <p><ng-container [ngTemplateOutlet]="inline" [ngTemplateOutletContext]="{ $implicit: block.content }" /></p>
+      }
+    }
+  }
+</div>

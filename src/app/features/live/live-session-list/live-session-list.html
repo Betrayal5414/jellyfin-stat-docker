@@ -1,0 +1,65 @@
+<p-card>
+  <ul>
+    @for (row of rows(); track row.session.jellyfinSessionId) {
+      @let open = opened().has(row.session.jellyfinSessionId);
+      <li class="border-b border-surface last:border-b-0">
+        <button
+          type="button"
+          class="flex items-center w-full gap-3 py-3 text-left cursor-pointer"
+          [attr.aria-expanded]="open"
+          (click)="toggle(row.session.jellyfinSessionId)"
+        >
+          <app-poster class="w-12 shrink-0" [src]="row.posterSrc" [blurhash]="row.posterBlurhash" />
+          <span class="flex flex-col flex-1 min-w-0 gap-0.5">
+            <span class="font-medium leading-snug line-clamp-2">{{ row.title }}</span>
+            @if (row.subtitle) {
+              <span class="text-sm text-muted-color">{{ row.subtitle }}</span>
+            }
+            <span class="flex items-center gap-1.5 text-sm min-w-0">
+              @if (row.session.user.id; as userId) {
+                <app-user-avatar size="small" [userId]="userId" [name]="row.session.user.name ?? '?'" [imageTag]="row.session.user.primaryImageTag" />
+              }
+              <span class="truncate">{{ row.session.user.name ?? '—' }}@if (row.session.device.name; as device) {<span class="text-muted-color"> · {{ device }}</span>}</span>
+            </span>
+            <span class="flex items-center gap-2 text-sm">
+              @if (row.isPaused) {
+                <i class="ti ti-player-pause text-muted-color" aria-hidden="true"></i>
+              } @else {
+                <app-playing-bars />
+              }
+              <span class="sr-only">{{ row.isPaused ? 'En pause' : 'Lecture' }},</span>
+              <p-progressbar class="flex-1" [value]="row.percent ?? 0" [showValue]="false" [dt]="row.isPaused ? pausedBarTokens : barTokens" aria-hidden="true" />
+              @if (row.percent !== null) {
+                <span class="text-right min-w-10 tabular-nums">{{ row.percent }} %</span>
+              }
+            </span>
+            <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span class="text-sm tabular-nums text-muted-color">{{ row.position }}</span>
+              <p-tag [value]="row.method" [severity]="row.isTranscoding ? 'warn' : 'info'" />
+            </span>
+          </span>
+          <i class="shrink-0 text-muted-color" [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
+        </button>
+        @if (open) {
+          <div class="p-3 mb-3 border rounded-md border-surface">
+            <app-live-session-details [session]="row.session" />
+            <!-- Toute la ligne sert à déplier : les liens vers les fiches sont ici. -->
+            @if (row.mediaRoute || row.session.user.id) {
+              <div class="flex gap-2 mt-2.5 text-sm sm:gap-3">
+                <span class="w-22 shrink-0 text-muted-color sm:w-26">Fiches</span>
+                <span class="flex flex-wrap min-w-0 gap-x-4 gap-y-2">
+                  @if (row.mediaRoute) {
+                    <a class="font-medium text-primary wrap-anywhere hover:underline" [routerLink]="row.mediaRoute">{{ row.session.item.name }}</a>
+                  }
+                  @if (row.session.user.id; as userId) {
+                    <a class="font-medium text-primary wrap-anywhere hover:underline" [routerLink]="['/utilisateurs', userId]">{{ row.session.user.name ?? 'Utilisateur' }}</a>
+                  }
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</p-card>

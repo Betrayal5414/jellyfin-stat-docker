@@ -1,0 +1,12 @@
+<p-select
+  class="max-sm:w-full"
+  [options]="options()"
+  optionLabel="label"
+  optionValue="value"
+  [ngModel]="selected()"
+  (ngModelChange)="select($event)"
+  [loading]="libraries.isLoading()"
+  [appendTo]="appendTo()"
+  [fluid]="fluid()"
+  ariaLabel="Bibliothèque"
+/>

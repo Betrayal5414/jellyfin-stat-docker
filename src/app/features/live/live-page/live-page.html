@@ -1,0 +1,33 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6 min-h-[2.625rem]">
+  <h1 class="text-2xl font-semibold">En direct</h1>
+</div>
+
+<!-- Annonce le nombre de lectures aux lecteurs d'écran quand il change (texte invisible à l'écran). -->
+<p class="sr-only" aria-live="polite">{{ firstLoad() ? 'Chargement des lectures en cours…' : summary() }}</p>
+
+@if (failed()) {
+  <p-message severity="error" icon="ti ti-plug-connected-x">
+    Impossible de joindre le serveur. Nouvel essai automatique dans quelques secondes.
+  </p-message>
+} @else if (trackingWarning(); as warning) {
+  <p-message severity="warn" icon="ti ti-alert-triangle">{{ warning }}</p-message>
+}
+
+@if (firstLoad()) {
+  <div aria-busy="true">
+    <p-skeleton height="10rem" />
+  </div>
+} @else if (sessions().length === 0) {
+  @if (!failed()) {
+    <app-empty-state
+      icon="ti ti-broadcast"
+      title="Aucune lecture en cours"
+    />
+  }
+} @else {
+  @if (stacked()) {
+    <app-live-session-list [sessions]="sessions()" />
+  } @else {
+    <app-live-sessions-table [sessions]="sessions()" />
+  }
+}

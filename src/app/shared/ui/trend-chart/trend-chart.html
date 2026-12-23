@@ -1,0 +1,66 @@
+@if (loading()) {
+  <p-skeleton height="20rem" />
+} @else if (!hasData()) {
+  <p class="py-16 text-center text-muted-color">Aucun visionnage sur cette période.</p>
+} @else {
+  @if (phone()) {
+    <app-phone-chart [panels]="panels()" [labels]="labels()" [longLabels]="touchLabels()" [rangeLabel]="rangeLabel()" [summary]="summary()" />
+  } @else {
+    <div class="chart">
+      <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" height="20rem" [ariaLabel]="summary()" />
+    </div>
+  }
+  <button
+    pButton
+    type="button"
+    [text]="true"
+    size="small"
+    class="toggle"
+    [attr.aria-expanded]="showTable()"
+    [attr.aria-controls]="tableId()"
+    (click)="showTable.set(!showTable())"
+  >
+    <i [class]="showTable() ? 'ti ti-chevron-up' : 'ti ti-table'" pButtonIcon aria-hidden="true"></i>
+    <span pButtonLabel>{{ showTable() ? 'Masquer le tableau' : 'Voir les données en tableau' }}</span>
+  </button>
+  <!-- Zone de défilement (atteignable au clavier) autour du tableau p-table, en-tête fixe. -->
+  <div
+    class="table-wrap"
+    [id]="tableId()"
+    [class.sr-only]="!showTable()"
+    role="region"
+    [attr.tabindex]="showTable() ? 0 : null"
+    [attr.aria-label]="tableLabel()"
+  >
+    <p-table [value]="rows()" size="small" [pt]="{ table: { 'aria-label': tableLabel() } }" class="data">
+      <ng-template #header>
+        <tr>
+          <th scope="col">Période</th>
+          @for (serie of series(); track serie.key) {
+            <th scope="col">{{ serie.label }}</th>
+          }
+          @if (series().length > 1) {
+            <th scope="col">Total</th>
+          }
+          @if (mixed()) {
+            <th scope="col">Temps total</th>
+          }
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <th scope="row">{{ row.period }}</th>
+          @for (value of row.values; track $index) {
+            <td>{{ value }}</td>
+          }
+          @if (series().length > 1) {
+            <td class="total">{{ row.total }}</td>
+          }
+          @if (mixed()) {
+            <td>{{ row.time }}</td>
+          }
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+}

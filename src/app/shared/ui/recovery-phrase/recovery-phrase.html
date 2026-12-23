@@ -1,0 +1,12 @@
+<ol class="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Phrase de secours, 12 mots dans l’ordre">
+	@for (word of words(); track $index) {
+		<li class="flex items-baseline gap-2 px-3 py-2 rounded-lg bg-emphasis">
+			<span class="w-5 text-xs text-right tabular-nums text-muted-color" aria-hidden="true">{{ $index + 1 }}</span>
+			<span class="font-mono">{{ word }}</span>
+		</li>
+	}
+</ol>
+<div class="flex flex-wrap gap-2 mt-4">
+	<p-button label="Copier" icon="ti ti-copy" severity="secondary" [outlined]="true" (onClick)="copy()"/>
+	<p-button label="Télécharger" icon="ti ti-download" severity="secondary" [outlined]="true" (onClick)="download()"/>
+</div>

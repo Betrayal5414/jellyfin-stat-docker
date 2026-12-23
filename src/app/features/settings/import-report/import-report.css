@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+.meta,
+.issues {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+/* Tableau p-table d'Optimus (taille « small ») : nombres alignés à droite. */
+.counters {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.counters td,
+.counters th[scope='col'] {
+  text-align: right;
+}
+
+.counters th[scope='row'],
+.counters th[scope='col']:first-child {
+  text-align: left;
+}

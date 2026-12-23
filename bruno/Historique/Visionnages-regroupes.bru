@@ -1,0 +1,52 @@
+meta {
+  name: Historique regroupé par visionnage
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/history/watches?limit=20
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+}
+
+docs {
+  Mêmes sessions que « Liste des sessions de lecture », regroupées par visionnage : les reprises
+  d'un même média par le même utilisateur (écart sous la fenêtre de reprise, visionnage pas encore
+  terminé) ne font qu'une ligne.
+  - `key` : `w<id du visionnage>`, ou `s<id de la session>` pour une session seule ;
+  - `watchId` : null pour une session rattachée à aucun visionnage (en cours, masquée…) ;
+  - `startedAt`, `playDurationMs` : début de la première session et durée cumulée ;
+  - `sessions` : sessions retenues par les filtres, de la plus ancienne à la plus récente.
+
+  Mêmes paramètres facultatifs que `/history` ; `limit`, `offset` et `total` comptent des visionnages.
+}
+
+tests {
+  test("la liste est accessible, avec le total de visionnages", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+    expect(res.body.total).to.be.a("number");
+    expect(res.body.items.length).to.be.at.most(20);
+  });
+
+  test("chaque visionnage a au moins une session, dans l'ordre chronologique", function() {
+    res.body.items.forEach(function(watch) {
+      expect(watch.key).to.match(/^[ws][0-9]+$/);
+      // « terminé » : booléen pour un visionnage calculé, null pour une session seule.
+      if (watch.watchId === null) expect(watch.completed).to.equal(null);
+      else expect(watch.completed).to.be.a("boolean");
+      expect(watch.sessions.length).to.be.at.least(1);
+      expect(watch.startedAt).to.equal(watch.sessions[0].startedAt);
+      // Date du visionnage (réglage watchDate) : au plus tôt le début de sa première lecture.
+      expect(watch.watchedAt >= watch.startedAt).to.equal(true);
+      const total = watch.sessions.reduce(function(sum, s) { return sum + s.playDurationMs; }, 0);
+      expect(watch.playDurationMs).to.equal(total);
+      if (watch.watchId === null) expect(watch.sessions.length).to.equal(1);
+    });
+  });
+}

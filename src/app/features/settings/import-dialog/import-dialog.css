@@ -1,0 +1,30 @@
+.file {
+  margin: 0 0 1rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.stepper {
+  margin-bottom: 1rem;
+}
+
+.progress {
+  margin-bottom: 1rem;
+}
+
+.progress__text,
+.hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.hint {
+  margin: 0 0 1rem;
+}
+
+.summary,
+.error {
+  display: block;
+  margin-bottom: 1rem;
+}

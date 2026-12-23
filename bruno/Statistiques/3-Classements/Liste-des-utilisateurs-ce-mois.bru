@@ -1,0 +1,35 @@
+meta {
+  name: Liste des utilisateurs (mois en cours)
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/users?from={{monthStart}}&to={{today}}
+  body: none
+  auth: none
+}
+
+docs {
+  Tous les utilisateurs connus (archivés et exclus compris) avec leurs chiffres du mois en cours,
+  zéro s'ils n'ont rien regardé, et leur rang (`rank.duration` par temps, `rank.plays` par nombre
+  de visionnages ; ex aequo au même rang). Ordre : temps décroissant. Sans `from` ni `to` : depuis
+  toujours. Filtres possibles : `libraryId`, `mediaType`, `since`.
+  La somme des chiffres est égale aux totaux de « Vue d'ensemble › Mois en cours ».
+}
+
+tests {
+  test("tous les utilisateurs, par temps décroissant, avec un rang seulement s'ils ont regardé", function() {
+    expect(res.status).to.equal(200);
+    const items = res.body.items;
+    const times = items.map(function(e) { return e.totalPlayMs; });
+    expect(times).to.deep.equal(times.slice().sort(function(a, b) { return b - a; }));
+    items.forEach(function(e) {
+      expect(e.user).to.have.property("excludedFromStats");
+      if (e.watchCount === 0) expect(e.rank).to.deep.equal({ duration: null, plays: null });
+      else expect(e.rank.duration).to.be.at.least(1);
+    });
+    const active = items.filter(function(e) { return e.watchCount > 0; }).length;
+    expect(res.body.activeUserCount).to.equal(active);
+  });
+}

@@ -1,0 +1,4041 @@
+openapi: 3.1.0
+info:
+  title: API Jellyfin Stat
+  version: 0.1.0
+  summary: Statistiques de lecture d'un serveur Jellyfin (alternative à Jellystat).
+  description: |
+    API REST du backend Jellyfin Stat. Guide de lecture en français, avec exemples : `doc/API.md`.
+    Requêtes prêtes à l'emploi : collection Bruno du dossier `bruno/`.
+
+    **Premier lancement.** Tant qu'aucun compte n'existe, `GET /setup/status` renvoie
+    `accountCreated: false` et `POST /setup/account` crée le compte unique de l'application, avec le
+    code de configuration écrit dans les journaux du backend au démarrage.
+
+    **Connexion.** `POST /auth/login` (ou la création du compte) dépose le cookie de session
+    `jfs_session` (HttpOnly, SameSite=Strict). Toutes les routes exigent ce cookie, sauf
+    `GET /health`, `POST /auth/login`, `POST /auth/logout`, `GET /setup/status` et
+    `POST /setup/account`. La reprise d'un historique (`/setup/history-import`) exige la session
+    ouverte par la création du compte. Sans session valide : 401 `UNAUTHENTICATED`.
+
+    **Protection CSRF.** Toute requête POST, PUT, PATCH ou DELETE (connexion comprise) doit porter
+    l'en-tête `X-Requested-With: jellyfin-stat`, sinon 403 `CSRF_HEADER_MISSING`. Ce contrôle passe
+    avant la vérification de la session.
+
+    **Formats.** JSON (100 ko au maximum par requête). Instants en ISO 8601 UTC. Durées en
+    millisecondes, positions et durées de médias en *ticks* Jellyfin (1 ms = 10 000 ticks).
+    Identifiants Jellyfin : 32 caractères hexadécimaux minuscules. Toutes les erreurs ont la forme
+    `{ "error": { "code", "message", "details"? } }`.
+
+    **Pagination par curseur** (`/events`) : du plus récent au plus ancien ; passer `nextCursor`
+    dans `before` pour la page suivante ; `nextCursor` vaut `null` à la dernière page.
+    **Pagination par page** (`/history`, `/history/watches`) : `limit` et `offset`, avec le nombre total `total`.
+servers:
+  - url: http://127.0.0.1:3000/api/v1
+    description: Développement (backend local)
+  - url: '{origin}/jellyfin-stat/api/v1'
+    description: Production (derrière un proxy inverse ; préfixe BASE_PATH)
+    variables:
+      origin:
+        default: https://serveur.exemple
+        description: Adresse publique du serveur (non versionnée).
+security:
+  - sessionCookie: []
+tags:
+  - name: Système
+    description: Santé et informations sur l'application.
+  - name: Authentification
+    description: Connexion avec le compte de l'application, session, mot de passe, déconnexion.
+  - name: Mises à jour
+    description: |
+      Versions publiées sur GitHub (Releases du dépôt, archive signée) et installation depuis l'interface
+      (phase 27, décision D15).
+  - name: Premier lancement
+    description: Assistant de création du compte (routes publiques, utilisables une seule fois).
+  - name: Paramètres
+    description: Connexion au serveur Jellyfin et réglages du calcul des statistiques.
+  - name: Événements
+    description: Événements bruts de lecture, tels que reçus (jamais filtrés).
+  - name: Direct
+    description: État du suivi des lectures en temps réel.
+  - name: Historique
+    description: Sessions de lecture reconstituées (toutes, même très courtes).
+  - name: Synchronisation
+    description: Tâches planifiées (catalogue, rattrapage, reconstruction des statistiques, sauvegarde).
+  - name: Imports
+    description: Imports Jellystat, depuis l'interface (envoi, simulation, import) ou en ligne de commande.
+  - name: Sauvegardes
+    description: |
+      Sauvegardes SQL (mariadb-dump, restaurables depuis l'interface ou en ligne de commande) et JSONL
+      (export lisible), compressées ; planifiées (tâche `backup`), avec rotation.
+  - name: Médias
+    description: Catalogue synchronisé (ajouts récents) et relais des images Jellyfin.
+  - name: Statistiques
+    description: |
+      Statistiques calculées à partir des **visionnages retenus** : un visionnage regroupe les
+      reprises d'un même média par un même utilisateur ; il est retenu si sa durée jouée atteint la
+      durée minimale (30 s par défaut). Il est daté par son début, dans le fuseau des statistiques
+      (Europe/Paris par défaut). Les lectures plus courtes restent dans l'historique.
+
+paths:
+  /health:
+    get:
+      tags: [Système]
+      operationId: health
+      summary: Santé du backend
+      description: Public et minimal ; ne révèle rien de la configuration.
+      security: []
+      responses:
+        '200':
+          description: Le backend répond.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+              example: { status: ok }
+
+  /maintenance:
+    get:
+      tags: [Système]
+      operationId: maintenance
+      summary: Maintenance (restauration en cours)
+      description: |
+        Public : l'interface suit une restauration jusqu'au bout, alors que les sessions sont fermées
+        à la fin. `active` : l'API répond 503 `MAINTENANCE` (sauf `/health` et cette adresse).
+        `restore` : dernière restauration depuis le démarrage du backend, sans message d'erreur ni
+        nom de fichier (détail dans `GET /backups`).
+      security: []
+      responses:
+        '200':
+          description: État de la maintenance.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceStatus' }
+              example:
+                active: true
+                restore: { state: running, step: restore, backupCreatedAt: '2026-11-24T02:00:00.000Z', startedAt: '2026-11-25T10:00:00.000Z', finishedAt: null, rolledBack: false }
+
+  /system/info:
+    get:
+      tags: [Système]
+      operationId: systemInfo
+      summary: Informations sur l'application
+      responses:
+        '200':
+          description: Version, environnement, source des données, démarrage, base de données et volume des données.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SystemInfoResponse' }
+              example:
+                version: 0.1.0
+                environment: development
+                dataSource: demo
+                nodeVersion: v26.13.1
+                uptimeSeconds: 3600
+                startedAt: '2026-11-24T08:00:00.000Z'
+                database: { reachable: true, version: 11.4.4-MariaDB, sizeBytes: 52428800 }
+                counts: { users: 15, libraries: 8, mediaItems: 4128, sessions: 4297, hiddenSessions: 2, events: 120000, watches: 3811 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /updates:
+    get:
+      tags: [Mises à jour]
+      operationId: getUpdateStatus
+      summary: État des mises à jour
+      description: |
+        Version en service, dernière Release GitHub trouvée à la dernière vérification (toutes les 6 h
+        en production, ou à la demande), installation en cours ou dernière installation. Le jeton
+        GitHub n'est jamais renvoyé (`hasToken` seulement). Une installation en cours est relue à
+        chaque appel : réussie si la version en service est la version visée, échouée si le script
+        d'installation s'est terminé en erreur.
+      responses:
+        '200':
+          description: État courant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatusResponse' }
+              example:
+                available: true
+                unavailableReason: null
+                currentVersion: '0.8'
+                repository: proprietaire/jellyfin-stat
+                repositoryDetected: true
+                hasToken: true
+                lastCheckAt: '2026-11-29T12:00:00.000Z'
+                lastError: null
+                latest: { tag: v0.8.1, version: 0.8.1, notes: "### Points forts\n- …", publishedAt: '2026-11-29T10:00:00Z', url: 'https://github.com/proprietaire/jellyfin-stat/releases/tag/v0.8.1', installable: true }
+                updateAvailable: true
+                install: null
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /updates/settings:
+    put:
+      tags: [Mises à jour]
+      operationId: saveUpdateSettings
+      summary: Dépôt GitHub et jeton
+      description: |
+        Nouveau jeton (sans `token`, le jeton enregistré est gardé) et, si la version installée ne
+        connaît pas son dépôt, le dépôt (`propriétaire/dépôt`) ; un dépôt détecté reste prioritaire. Jeton à portée limitée : permission « Contents » en lecture sur ce seul dépôt ; gardé
+        chiffré en base (AES-256-GCM, `APP_SECRET_KEY`). La dernière vérification est oubliée.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSettingsRequest' }
+            example: { token: github_pat_… }
+      responses:
+        '200':
+          description: Réglages enregistrés ; état des mises à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatusResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /updates/check:
+    post:
+      tags: [Mises à jour]
+      operationId: checkUpdates
+      summary: Vérifier maintenant
+      description: |
+        Interroge GitHub (`/releases/latest`). Une erreur de GitHub (jeton refusé, dépôt inaccessible,
+        réseau) est enregistrée dans `lastError` et la réponse reste 200.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: État après la vérification.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatusResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`UPDATES_UNAVAILABLE` : dépôt ou jeton non renseigné, ou jeton illisible.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /updates/install:
+    post:
+      tags: [Mises à jour]
+      operationId: installUpdate
+      summary: Installer la dernière version
+      description: |
+        Exige le mot de passe du compte (mêmes limites de tentatives que la connexion). En arrière-plan :
+        téléchargement de l'empreinte et de sa signature, vérification de la signature (Ed25519, clé
+        publique intégrée à l'application), téléchargement de l'archive et comparaison de son empreinte,
+        puis installation par `bin/ssh-entry.sh` dans une unité `systemd-run --user` (sauvegarde de la
+        base, migrations, bascule, redémarrage, retour automatique si la nouvelle version ne répond
+        pas). Suivre l'avancement par `GET /updates` ; le serveur redémarre en fin d'installation.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateInstallRequest' }
+            example: { password: mot-de-passe-du-compte }
+      responses:
+        '202':
+          description: Installation lancée ; état (`install.state` `downloading`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatusResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: '`INVALID_CURRENT_PASSWORD` : mot de passe incorrect (ou en-tête CSRF absent).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: |
+            `CONFLICT` : une mise à jour est déjà en cours. `UPDATES_UNAVAILABLE` : installation impossible
+            ici (hors production, démonstration, installation introuvable, clé de signature absente), aucune
+            version plus récente, ou version sans archive signée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop de mots de passe incorrects.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/login:
+    post:
+      tags: [Authentification]
+      operationId: login
+      summary: Se connecter
+      description: |
+        Compte unique de l'application, créé au premier lancement (nom insensible à la casse).
+        Aucun appel à Jellyfin. Dépose le cookie `jfs_session`.
+        Limitation : après 5 échecs en 15 minutes depuis une même adresse (50 au total), 429 avec
+        l'en-tête `Retry-After` (secondes).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { username: admin, password: mot-de-passe-exemple }
+      responses:
+        '200':
+          description: Connecté. Le cookie `jfs_session` est déposé (en-tête `Set-Cookie`).
+          headers:
+            Set-Cookie:
+              description: '`jfs_session=<jeton>; Path=<BASE_PATH ou />; Max-Age=…; HttpOnly; SameSite=Strict` (et `Secure` en production).'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSessionResponse' }
+              example: { user: { id: account, name: admin }, expiresAt: '2026-11-30T12:00:00.000Z' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: '`INVALID_CREDENTIALS` : identifiant ou mot de passe incorrect.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: INVALID_CREDENTIALS, message: Identifiant ou mot de passe incorrect. } }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`SETUP_REQUIRED` : aucun compte n''existe encore (suivre l''assistant de premier lancement).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop de tentatives.'
+          headers:
+            Retry-After:
+              description: Délai d'attente en secondes.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: TOO_MANY_ATTEMPTS, message: Trop de tentatives. Réessayez dans 15 minute(s). } }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/logout:
+    post:
+      tags: [Authentification]
+      operationId: logout
+      summary: Se déconnecter
+      description: Révoque la session (si un cookie est présent) et efface le cookie. Réussit même sans session.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Déconnecté.
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/me:
+    get:
+      tags: [Authentification]
+      operationId: me
+      summary: Session courante
+      description: Utilisateur connecté et fin de validité. La session est prolongée à l'usage (au plus une fois toutes les 5 minutes, cookie renvoyé).
+      responses:
+        '200':
+          description: Session valide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSessionResponse' }
+              example: { user: { id: account, name: admin }, expiresAt: '2026-11-30T12:00:00.000Z' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /auth/password:
+    put:
+      tags: [Authentification]
+      operationId: changePassword
+      summary: Changer le mot de passe
+      description: |
+        Exige le mot de passe actuel. Les autres sessions ouvertes sont fermées ; celle qui fait la
+        demande reste valide. Mêmes limites de tentatives que la connexion. Mot de passe oublié :
+        `POST /auth/password-reset` (phrase de secours), ou en dernier recours la commande serveur
+        `npm --prefix backend run auth:reset-password` (`prod:reset-password`).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+            example: { currentPassword: ancien-mot-de-passe, newPassword: nouveau-mot-de-passe }
+      responses:
+        '204':
+          description: Mot de passe modifié.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: '`INVALID_CURRENT_PASSWORD` (403 et non 401 : la session reste valide) ou `CSRF_HEADER_MISSING`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: INVALID_CURRENT_PASSWORD, message: Le mot de passe actuel est incorrect. } }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop d''échecs (en-tête `Retry-After`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/password-reset:
+    post:
+      tags: [Authentification]
+      operationId: resetPassword
+      summary: Mot de passe oublié
+      description: |
+        Route publique. Choisit un nouveau mot de passe avec la **phrase de secours** : 12 mots tirés
+        au hasard dans la liste française de BIP-39, donnés à la création du compte ou par
+        `POST /auth/recovery-phrase`. Saisie tolérante : majuscules, accents et séparateurs (espaces,
+        tirets, virgules, retours à la ligne, numéros) ignorés ; un mot peut être abrégé à ses quatre
+        premières lettres ; l'ordre compte. La phrase reste valable après usage. Toutes les sessions
+        ouvertes sont fermées, puis une nouvelle est ouverte (cookie `jfs_session`). Mêmes limites de
+        tentatives que la connexion. Dernier recours, sur le serveur : commande `prod:reset-password`.
+        (Le code écrit dans les journaux, `POST /auth/password-reset/log-code`, a été retiré le
+        01/12/2026.)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+            example: { phrase: abeille élève zèbre acajou wagon yacht adéquat zeste voyage abolir académie zoologie, newPassword: nouveau-mot-de-passe }
+      responses:
+        '200':
+          description: Mot de passe changé, session ouverte (en-tête `Set-Cookie`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetPasswordResponse' }
+              example: { user: { id: account, name: admin }, expiresAt: '2026-11-30T12:00:00.000Z' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403':
+          description: '`RECOVERY_PHRASE_INVALID` (phrase fausse, incomplète, ou aucune phrase générée) ou `CSRF_HEADER_MISSING`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: RECOVERY_PHRASE_INVALID, message: Phrase de secours incorrecte. } }
+        '409':
+          description: '`SETUP_REQUIRED` : aucun compte n''existe encore.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop d''essais (en-tête `Retry-After`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/password-reset/verify:
+    post:
+      tags: [Authentification]
+      operationId: verifyRecoveryPhrase
+      summary: Vérifier la phrase de secours (première étape)
+      description: |
+        Route publique. Première étape de « Mot de passe oublié » : la phrase est-elle la bonne ?
+        Rien n'est modifié (ni mot de passe, ni sessions). L'interface ne demande le nouveau mot de
+        passe qu'après cette vérification ; `POST /auth/password-reset` revérifie ensuite la phrase.
+        Même saisie tolérante, mêmes limites de tentatives (les échecs comptent).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyRecoveryPhraseRequest' }
+            example: { phrase: abeille élève zèbre acajou wagon yacht adéquat zeste voyage abolir académie zoologie }
+      responses:
+        '204':
+          description: Phrase reconnue.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403':
+          description: '`RECOVERY_PHRASE_INVALID` (phrase fausse, incomplète, ou aucune phrase générée) ou `CSRF_HEADER_MISSING`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: '`SETUP_REQUIRED` : aucun compte n''existe encore.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop d''essais (en-tête `Retry-After`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /auth/recovery-phrase:
+    get:
+      tags: [Authentification]
+      operationId: getRecoveryPhraseStatus
+      summary: État de la phrase de secours
+      description: Phrase générée ou non, et sa date. Jamais la phrase elle-même.
+      responses:
+        '200':
+          description: État courant (`configured` faux et `createdAt` nul sans phrase, par exemple juste après la migration 0014).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryPhraseStatus' }
+              example: { configured: true, createdAt: '2026-12-01T10:00:00.000Z' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Authentification]
+      operationId: regenerateRecoveryPhrase
+      summary: Nouvelle phrase de secours
+      description: |
+        Exige le mot de passe actuel. Tire 12 nouveaux mots, renvoyés **une seule fois** ; l'ancienne
+        phrase ne sert plus. Seule l'empreinte SHA-256 est gardée en base (132 bits d'aléa : un
+        hachage lent n'apporterait rien). Mêmes limites de tentatives que la connexion.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegenerateRecoveryPhraseRequest' }
+            example: { currentPassword: mot-de-passe-actuel }
+      responses:
+        '201':
+          description: Nouvelle phrase.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryPhraseResponse' }
+              example: { words: [abeille, élève, zèbre, acajou, wagon, yacht, adéquat, zeste, voyage, abolir, académie, zoologie], createdAt: '2026-12-01T10:00:00.000Z' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: '`INVALID_CURRENT_PASSWORD` (403 et non 401 : la session reste valide) ou `CSRF_HEADER_MISSING`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop d''échecs (en-tête `Retry-After`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /setup/status:
+    get:
+      tags: [Premier lancement]
+      operationId: getSetupStatus
+      summary: État de l'assistant
+      description: |
+        Route publique. Indique si le compte existe et si la connexion Jellyfin est enregistrée
+        (`jellyfinRequired: false` en mode démonstration), et si la reprise de l'historique d'une
+        autre installation est encore proposée (`historyImportPending`). Ne révèle ni le nom du
+        compte ni l'adresse de Jellyfin.
+      security: []
+      responses:
+        '200':
+          description: État courant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetupStatusResponse' }
+              example: { accountCreated: false, jellyfinConfigured: false, jellyfinRequired: true, historyImportPending: false }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /setup/account:
+    post:
+      tags: [Premier lancement]
+      operationId: createAccount
+      summary: Créer le compte de l'application
+      description: |
+        Route publique, utilisable **une seule fois**. Exige le code de configuration écrit dans les
+        journaux du backend au démarrage (« Code de configuration à saisir dans l'assistant :
+        ABCD-EFGH-JKLM »), saisi sans tenir compte de la casse, des espaces ni des tirets. Le code
+        change à chaque démarrage tant que le compte n'existe pas. Ouvre aussitôt une session
+        (cookie `jfs_session`) et renvoie la première série de **codes de secours**, montrée une
+        seule fois. Mêmes limites de tentatives que la connexion.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAccountRequest' }
+            example: { setupCode: ABCD-EFGH-JKLM, username: admin, password: mot-de-passe-exemple }
+      responses:
+        '201':
+          description: Compte créé et session ouverte (en-tête `Set-Cookie`), codes de secours.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateAccountResponse' }
+              example: { user: { id: account, name: admin }, expiresAt: '2026-11-30T12:00:00.000Z', recoveryPhrase: [abeille, élève, zèbre, acajou, wagon, yacht, adéquat, zeste, voyage, abolir, académie, zoologie] }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403':
+          description: '`SETUP_CODE_INVALID` (code incorrect) ou `CSRF_HEADER_MISSING`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: SETUP_CODE_INVALID, message: Code de configuration incorrect. } }
+        '409':
+          description: '`SETUP_ALREADY_DONE` : le compte existe déjà.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: '`TOO_MANY_ATTEMPTS` : trop d''essais de code (en-tête `Retry-After`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /setup/history-import:
+    get:
+      tags: [Premier lancement]
+      operationId: getHistoryImport
+      summary: État de la reprise d'un historique
+      description: |
+        `pending` : la dernière étape de l'assistant (reprendre l'historique d'une autre installation)
+        est encore proposée. `restore` : reprise (ou restauration) en cours ou dernière depuis le
+        démarrage, avec son message d'erreur.
+      responses:
+        '200':
+          description: État de la reprise.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryImportStatus' }
+              example: { pending: true, restore: null }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Premier lancement]
+      operationId: startHistoryImport
+      summary: Reprendre l'historique d'une autre installation
+      description: |
+        Dernière étape de l'assistant, possible **une seule fois**, juste après la création du compte
+        (sinon 409 `CONFLICT`). Corps brut : la sauvegarde SQL d'une autre installation de Jellyfin
+        Stat (`.sql.gz` téléchargé dans Paramètres › Données › Sauvegardes, ou `.sql` non compressé),
+        2 Go au plus. Le fichier rejoint la liste des sauvegardes (`…-importee`, jamais supprimé par
+        la rotation), puis il est restauré comme par `POST /backups/{id}/restore` (maintenance,
+        sauvegarde de sécurité, migrations, statistiques, retour en arrière en cas d'échec), **sauf** :
+        - le compte, sa phrase de secours et les sessions de connexion de cette installation sont
+          gardés : personne n'est déconnecté ;
+        - les paramètres de cette installation sont gardés (connexion Jellyfin, sauvegardes, mises à
+          jour), sauf les réglages des statistiques (`stats`) et le curseur du journal d'activité,
+          repris du fichier.
+        Un fichier refusé (pas une sauvegarde de l'application, version plus récente) est retiré.
+        Suivre l'avancement avec `GET /maintenance`, puis le détail avec `GET /setup/history-import`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '202':
+          description: Reprise lancée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunRequestResponse' }
+              example: { accepted: true }
+        '400':
+          description: '`VALIDATION_ERROR` : fichier vide, trop gros ou envoi interrompu.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`CONFLICT` (reprise déjà faite, passée ou en cours ; sauvegarde ou import en cours) ou `RESTORE_INCOMPATIBLE` (pas une sauvegarde de Jellyfin Stat, ou version plus récente).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: RESTORE_INCOMPATIBLE, message: Ce fichier ne contient pas de sauvegarde de Jellyfin Stat. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /setup/history-import/skip:
+    post:
+      tags: [Premier lancement]
+      operationId: skipHistoryImport
+      summary: Passer la reprise d'un historique
+      description: L'utilisateur commence à zéro ; l'étape n'est plus proposée.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204': { description: Étape passée. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /settings/jellyfin:
+    get:
+      tags: [Paramètres]
+      operationId: getJellyfinSettings
+      summary: Lire la connexion Jellyfin
+      description: La clé API n'est jamais renvoyée, seulement `hasApiKey`.
+      responses:
+        '200':
+          description: Configuration courante.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JellyfinSettingsResponse' }
+              example: { url: 'http://127.0.0.1:8096/jellyfin', hasApiKey: true, source: database, updatedAt: '2026-11-23T10:00:00.000Z' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Paramètres]
+      operationId: updateJellyfinSettings
+      summary: Enregistrer la connexion Jellyfin
+      description: |
+        Enregistre l'URL et la clé API (chiffrée en base). Sans `apiKey`, la clé déjà enregistrée est
+        conservée. Le suivi en temps réel redémarre avec la nouvelle connexion, et les tâches
+        `catalog_full`, `catalog_recent` et `activity_reconcile` se lancent aussitôt (déclenchement `manual`).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateJellyfinSettingsRequest' }
+            example: { url: 'http://127.0.0.1:8096/jellyfin', apiKey: 0123456789abcdef0123456789abcdef }
+      responses:
+        '200':
+          description: Enregistré ; configuration mise à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JellyfinSettingsResponse' }
+              example: { url: 'http://127.0.0.1:8096/jellyfin', hasApiKey: true, source: database, updatedAt: '2026-11-23T10:00:00.000Z' }
+        '400':
+          description: '`VALIDATION_ERROR` (URL ou clé invalide) ou `JELLYFIN_API_KEY_MISSING` (aucune clé fournie ni enregistrée).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`JELLYFIN_API_KEY_UNREADABLE` (clé enregistrée illisible, APP_SECRET_KEY modifiée) ou `JELLYFIN_NOT_CONFIGURED`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /settings/jellyfin/test:
+    post:
+      tags: [Paramètres]
+      operationId: testJellyfinSettings
+      summary: Tester la connexion Jellyfin
+      description: |
+        Sans corps : teste la configuration enregistrée. Avec `url` seule : cette URL avec la clé
+        enregistrée. Avec `url` et `apiKey` : ces valeurs, sans rien enregistrer.
+        Répond **toujours 200** : le résultat du test est dans `ok`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TestJellyfinConnectionRequest' }
+            example: { url: 'http://127.0.0.1:8096/jellyfin' }
+      responses:
+        '200':
+          description: Résultat du test (réussi ou non).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JellyfinTestResponse' }
+              examples:
+                reussi:
+                  value: { ok: true, latencyMs: 42, server: { id: 9a99873fede54d4fbb1d1bd53dae96e5, name: mon-serveur, version: 12.4.0 }, userCount: 6, capabilities: { supported: true, sessionsWebSocket: true }, warnings: [] }
+                echec:
+                  value: { ok: false, error: { code: JELLYFIN_INVALID_API_KEY, message: Clé API refusée par Jellyfin. } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /settings/stats:
+    get:
+      tags: [Paramètres, Statistiques]
+      operationId: getStatsSettings
+      summary: Lire les paramètres statistiques
+      description: Réglages du calcul et état de la mise à jour des statistiques.
+      responses:
+        '200':
+          description: Réglages et état.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatsSettingsResponse' }
+              example:
+                settings: { minPlaySeconds: 30, completionPercent: 90, completionRemainingMinutes: 10, resumeWindowHours: 4, resumeMinPercent: 5, resumeMaxDays: 30, watchDate: end, timezone: Europe/Paris, version: 1 }
+                state: { watchCount: 215, outdatedCount: 0, pendingSessionCount: 0, rebuildRunning: false, rebuildQueued: false }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Paramètres, Statistiques]
+      operationId: updateStatsSettings
+      summary: Modifier les paramètres statistiques
+      description: |
+        Champs absents : conservés. Si une valeur change, la version augmente et la reconstruction
+        complète des statistiques est lancée (`rebuildRequested: true`). Les sessions et les
+        événements ne sont jamais modifiés. Un champ inconnu est refusé.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateStatsSettingsRequest' }
+            example: { completionPercent: 95 }
+      responses:
+        '200':
+          description: Réglages enregistrés (ou inchangés).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStatsSettingsResponse' }
+              example:
+                settings: { minPlaySeconds: 30, completionPercent: 95, completionRemainingMinutes: 10, resumeWindowHours: 4, resumeMinPercent: 5, resumeMaxDays: 30, watchDate: end, timezone: Europe/Paris, version: 2 }
+                state: { watchCount: 215, outdatedCount: 215, pendingSessionCount: 0, rebuildRunning: false, rebuildQueued: true }
+                rebuildRequested: true
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /settings/exclusions:
+    get:
+      tags: [Paramètres, Statistiques]
+      operationId: getExclusions
+      summary: Lire les exclusions des statistiques
+      description: |
+        Tous les utilisateurs et toutes les bibliothèques connus, par nom : utilisateur exclu des
+        statistiques (`excluded`), bibliothèque suivie (`tracked`). `supported: false` signale une
+        bibliothèque jamais parcourue par la synchronisation (audio, livres, listes de lecture…).
+      responses:
+        '200':
+          description: Utilisateurs et bibliothèques.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExclusionsResponse' }
+              example:
+                users: [{ id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, isAdministrator: true, archived: false, excluded: false }]
+                libraries: [{ id: a1b2c3d4e5f60718293a4b5c6d7e8f90, name: Films, collectionType: movies, archived: false, tracked: true, supported: true }]
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Paramètres, Statistiques]
+      operationId: updateExclusions
+      summary: Modifier les exclusions des statistiques
+      description: |
+        Listes **complètes** : un utilisateur absent de `excludedUserIds` est réintégré, une
+        bibliothèque absente de `untrackedLibraryIds` est de nouveau suivie. Si quelque chose change,
+        la version des paramètres statistiques augmente et la reconstruction complète est lancée
+        (`rebuildRequested: true`). L'historique (sessions, événements) n'est jamais modifié. Un
+        identifiant inconnu est refusé (400, `details.unknownUserIds` et `details.unknownLibraryIds`).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateExclusionsRequest' }
+            example: { excludedUserIds: [b1a2c3d4e5f60718293a4b5c6d7e8f90], untrackedLibraryIds: [] }
+      responses:
+        '200':
+          description: Exclusions enregistrées (ou inchangées).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateExclusionsResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /events:
+    get:
+      tags: [Événements]
+      operationId: listEvents
+      summary: Événements bruts
+      description: Du plus récent au plus ancien, pagination par curseur (`before`).
+      parameters:
+        - $ref: '#/components/parameters/Limit200'
+        - $ref: '#/components/parameters/Before'
+        - name: sessionId
+          in: query
+          description: Session de lecture (identifiant numérique de l'historique).
+          schema: { type: integer, minimum: 1 }
+        - name: jellyfinSessionId
+          in: query
+          description: Identifiant de session côté Jellyfin.
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/ItemIdFilter'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/PlaybackEventType' }
+      responses:
+        '200':
+          description: Page d'événements.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybackEventListResponse' }
+              example:
+                items:
+                  - { id: 4321, type: pause, source: websocket, occurredAt: '2026-11-23T20:15:03.000Z', receivedAt: '2026-11-23T20:15:03.120Z', sessionId: 812, jellyfinSessionId: 5f0e1d2c3b4a59687766554433221100, userId: b1a2c3d4e5f60718293a4b5c6d7e8f90, itemId: c1d2e3f4a5b60718293a4b5c6d7e8f90, deviceId: appareil-exemple, positionTicks: 18000000000, isPaused: true, playMethod: DirectPlay, payload: null }
+                nextCursor: 4321
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /live/status:
+    get:
+      tags: [Direct]
+      operationId: liveStatus
+      summary: État du suivi en temps réel
+      responses:
+        '200':
+          description: Mode (WebSocket, polling, inactif), lectures en cours, compteurs d'événements.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveStatusResponse' }
+              example:
+                realtime: { mode: websocket, connected: true, activePlaybacks: 1, lastSnapshotAt: '2026-11-23T20:15:03.000Z', lastError: null, websocketFailures: 0, detail: null }
+                events: { received: 120, inserted: 118, duplicates: 2, rejected: 0, pending: 0, dropped: 0, failedWrites: 0, lastInsertedAt: '2026-11-23T20:15:03.120Z', lastError: null }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /live/sessions:
+    get:
+      tags: [Direct]
+      operationId: liveSessions
+      summary: Lectures en cours
+      description: |
+        Dernier état reçu de Jellyfin (WebSocket toutes les 1,5 s, ou polling), complété par la session
+        enregistrée : début et temps réellement joué, pauses exclues. Prévu pour être interrogé toutes les
+        3 s (réponse `Cache-Control: no-store`, sans requête en base). L'adresse IP du lecteur n'est pas
+        renvoyée. `transcoding` n'est présent que lorsque Jellyfin convertit le flux.
+      responses:
+        '200':
+          description: État du suivi et lectures en cours.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveSessionsResponse' }
+              example:
+                realtime: { mode: websocket, connected: true, lastSnapshotAt: '2026-11-24T20:10:00.000Z', detail: null }
+                sessions:
+                  - jellyfinSessionId: f3c0b2a1d4e5f60718293a4b5c6d7e8f
+                    sessionId: 4312
+                    state: playing
+                    user: { id: 29cf89a8fa7e4b2593d49a93b8d14e22, name: Alice, primaryImageTag: null }
+                    item: { id: 711eb6f8f68083b168f7be321fbc1718, name: Le froid, type: Episode, indexNumber: 1, parentIndexNumber: 1, productionYear: 2022, runtimeTicks: 36000000000, primaryImageTag: 8f2a1c, primaryBlurhash: null }
+                    series: { id: d1a2b3c4d5e6f708192a3b4c5d6e7f80, name: Severance, primaryImageTag: 3c9d0e, primaryBlurhash: null }
+                    device: { id: appareil-salon, name: Salon, client: Jellyfin Android TV, appVersion: 0.19.7 }
+                    positionTicks: 9000000000
+                    startedAt: '2026-11-24T19:55:00.000Z'
+                    playDurationMs: 900000
+                    playMethod: Transcode
+                    streams: { video: 1080p HEVC SDR, audio: Français - AC3 - 5.1, subtitle: null }
+                    transcoding: { videoCodec: h264, audioCodec: aac, container: ts, bitrate: 3619539, width: 1920, height: 1080, audioChannels: 2, isVideoDirect: false, isAudioDirect: false, hardwareAcceleration: none, reasons: [VideoCodecNotSupported] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /history:
+    get:
+      tags: [Historique]
+      operationId: listHistory
+      summary: Historique des sessions de lecture
+      description: |
+        Toutes les sessions, même très courtes : les seuils statistiques ne s'appliquent pas ici,
+        sauf avec `includeShort=false`. Les sessions masquées n'apparaissent qu'avec `hidden`. Par
+        défaut, de la plus récente à la plus ancienne (début de
+        la session). Pagination par page (`limit`, `offset`) avec le nombre total (`total`).
+        Tous les filtres se combinent.
+      # Paramètres repris par /history/watches (ancre YAML).
+      parameters: &historyListParameters
+        - $ref: '#/components/parameters/Limit200'
+        - name: offset
+          in: query
+          description: Nombre de sessions à sauter (page suivante = `offset + limit`).
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: sort
+          in: query
+          description: |
+            `startedAt` (début), `playDuration` (temps joué), `user` (nom de l'utilisateur), `item`
+            (titre ; nom de la série puis saison et épisode pour un épisode). À valeur égale : du plus
+            récent au plus ancien.
+          schema: { type: string, enum: [startedAt, playDuration, user, item], default: startedAt }
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - name: q
+          in: query
+          description: |
+            Recherche (1 à 100 caractères) dans le titre du média, le nom de la série et le nom de
+            l'utilisateur, sans tenir compte de la casse ni des accents. `%` et `_` sont cherchés tels quels.
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: media
+          in: query
+          description: |
+            Recherche (1 à 100 caractères) dans le titre du média et le nom de la série seulement (pas
+            dans le nom de l'utilisateur), mêmes règles que `q`. Combinable avec `q`.
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: userId
+          in: query
+          description: Un ou plusieurs utilisateurs, paramètre répété (`?userId=a&userId=b`) ; doublons ignorés.
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: '#/components/schemas/JellyfinId' }
+        - name: itemId
+          in: query
+          description: Média, ou série ou saison qui le contient (toutes les lectures de ses épisodes).
+          schema: { $ref: '#/components/schemas/JellyfinId' }
+        - name: libraryId
+          in: query
+          description: Bibliothèque de la session, ou à défaut celle du média (même règle que les statistiques).
+          schema: { $ref: '#/components/schemas/JellyfinId' }
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - name: state
+          in: query
+          schema: { $ref: '#/components/schemas/PlaybackSessionState' }
+        - name: client
+          in: query
+          description: Application (valeur exacte, voir `/history/filters`).
+          schema: { type: string, minLength: 1, maxLength: 255 }
+        - name: playMethod
+          in: query
+          description: Méthode de lecture (`DirectPlay`, `DirectStream`, `Transcode`).
+          schema: { type: string, minLength: 1, maxLength: 32 }
+        - name: from
+          in: query
+          description: Sessions commencées à partir de ce jour (date locale du fuseau des statistiques). Doit précéder `to`.
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: to
+          in: query
+          description: Sessions commencées jusqu'à ce jour inclus (date locale du fuseau des statistiques).
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: since
+          in: query
+          description: Sessions commencées depuis cet instant (ISO 8601 avec fuseau). Avec `from`, la borne la plus tardive s'applique.
+          schema: { type: string, format: date-time }
+        - name: includeShort
+          in: query
+          description: |
+            `false` : sans les lectures courtes, c'est-à-dire les sessions dont le visionnage n'est pas
+            compté dans les statistiques (sous la durée minimale). Les sessions non rattachées à un
+            visionnage (`counted: null`) restent affichées.
+          schema: { type: string, enum: ['true', 'false'], default: 'true' }
+        - name: hidden
+          in: query
+          description: |
+            Sessions masquées par l'administrateur : `exclude` (par défaut, absentes), `include`
+            (avec les autres) ou `only` (seulement elles).
+          schema: { type: string, enum: [exclude, include, only], default: exclude }
+      responses:
+        '200':
+          description: Page de sessions et nombre total.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryListResponse' }
+              examples:
+                page: { $ref: '#/components/examples/HistoryPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /history/watches:
+    get:
+      tags: [Historique]
+      operationId: listHistoryWatches
+      summary: Historique regroupé par visionnage
+      description: |
+        Mêmes paramètres que `GET /history`, mais une ligne par **visionnage** : les reprises d'un
+        même média par le même utilisateur sont regroupées selon la règle des statistiques (écart
+        inférieur à la fenêtre de reprise, visionnage pas encore terminé). Une session rattachée à
+        aucun visionnage (en cours, masquée, utilisateur exclu, bibliothèque non suivie) forme un
+        visionnage à elle seule.
+
+        Les filtres portent sur chaque session : un visionnage ne contient que ses sessions
+        retenues. Le tri porte sur le visionnage : début de sa première session (`startedAt`), durée
+        cumulée (`playDuration`), utilisateur ou média. `offset`, `limit` et `total` comptent des
+        visionnages.
+      parameters: *historyListParameters
+      responses:
+        '200':
+          description: Page de visionnages et nombre total.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryWatchListResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /history/filters:
+    get:
+      tags: [Historique]
+      operationId: historyFilters
+      summary: Valeurs des filtres de l'historique
+      description: Utilisateurs (ayant au moins une session), applications et méthodes de lecture présents dans l'historique, triés.
+      responses:
+        '200':
+          description: Valeurs disponibles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryFiltersResponse' }
+              example:
+                users: [{ id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, primaryImageTag: null }]
+                clients: [Android TV, Jellyfin Web]
+                playMethods: [DirectPlay, Transcode]
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /history/{id}:
+    get:
+      tags: [Historique]
+      operationId: historyDetail
+      summary: Détail d'une session
+      description: La session et ses événements bruts (1 000 au plus), dans l'ordre chronologique.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Session et événements.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryDetailResponse' }
+              examples:
+                detail: { $ref: '#/components/examples/HistoryDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Historique]
+      operationId: updateHistorySession
+      summary: Masquer une session ou la rendre visible
+      description: |
+        Rien n'est supprimé (pour supprimer, voir `DELETE`). Une session masquée sort des
+        statistiques (les visionnages de son utilisateur pour ce média sont recalculés aussitôt) et
+        de l'historique par défaut. Masquer une session déjà masquée conserve sa date de masquage.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateHistorySessionRequest' }
+            example: { hidden: true }
+      responses:
+        '200':
+          description: Session à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateHistorySessionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Historique]
+      operationId: deleteHistorySession
+      summary: Supprimer définitivement une session
+      description: |
+        Efface la session, ses événements bruts et ses liens vers les visionnages, puis recalcule les
+        visionnages de son utilisateur pour ce média. Irréversible (sauf restauration d'une
+        sauvegarde). Une lecture importée de Jellystat puis supprimée est recréée si le même export
+        est importé de nouveau. Refusé pour une session en cours ou en pause.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '204':
+          description: Session supprimée.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONFLICT` : lecture en cours ou en pause.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /history/hide:
+    post:
+      tags: [Historique]
+      operationId: hideHistorySessions
+      summary: Masquer plusieurs sessions ou les rendre visibles
+      description: |
+        Même règle que `PATCH /history/{id}`, pour 1 à 500 sessions. Les identifiants inconnus sont
+        ignorés (non comptés dans `updated`) ; les doublons ne comptent qu'une fois.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HideHistorySessionsRequest' }
+            example: { ids: [11, 12], hidden: true }
+      responses:
+        '200':
+          description: Sessions traitées.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HideHistorySessionsResponse' }
+              example: { updated: 2 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /history/delete:
+    post:
+      tags: [Historique]
+      operationId: deleteHistorySessions
+      summary: Supprimer définitivement plusieurs sessions
+      description: |
+        Même règle que `DELETE /history/{id}`, pour 1 à 500 sessions, en une transaction. Les
+        sessions en cours ou en pause et les identifiants inconnus sont laissés et comptés dans
+        `skipped`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteHistorySessionsRequest' }
+            example: { ids: [11, 12, 13] }
+      responses:
+        '200':
+          description: Bilan de la suppression.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeleteHistorySessionsResponse' }
+              example: { deleted: 2, skipped: 1 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /sync/status:
+    get:
+      tags: [Synchronisation]
+      operationId: syncStatus
+      summary: État des tâches planifiées
+      responses:
+        '200':
+          description: Une entrée par tâche, dans l'ordre catalogue complet, nouveautés, rattrapage, reconstruction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncStatusResponse' }
+              example:
+                jobs:
+                  - { name: catalog_recent, label: 'Catalogue : nouveautés et modifications', enabled: true, schedule: interval, intervalMinutes: 60, intervalBounds: { min: 5, max: 1440 }, dailyHour: null, lastRunAt: '2026-11-23T09:00:00.000Z', nextRunAt: '2026-11-23T10:00:00.000Z', lastStatus: success, running: false, queued: false }
+                  - { name: stats_rebuild, label: Reconstruction des statistiques, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 4, lastRunAt: '2026-11-23T03:00:00.000Z', nextRunAt: '2026-11-24T03:00:00.000Z', lastStatus: success, running: false, queued: false }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /sync/runs:
+    get:
+      tags: [Synchronisation]
+      operationId: syncRuns
+      summary: Historique des exécutions
+      parameters:
+        - name: job
+          in: query
+          schema: { $ref: '#/components/schemas/SyncJobName' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Exécutions, de la plus récente à la plus ancienne.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunListResponse' }
+              example:
+                items:
+                  - { id: 57, jobName: stats_rebuild, trigger: manual, startedAt: '2026-11-23T17:30:00.000Z', finishedAt: '2026-11-23T17:30:00.400Z', status: success, stats: { settingsVersion: 2, sessions: 216, watches: 215, counted: 214, completed: 53, durationMs: 336 }, error: null }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /sync/jobs/{name}:
+    patch:
+      tags: [Synchronisation, Paramètres]
+      operationId: updateSyncJob
+      summary: Régler une tâche
+      description: |
+        Champs facultatifs, les autres sont conservés :
+        - `enabled` : `false` suspend la tâche (elle ne s'exécute plus d'elle-même mais peut être
+          lancée à la main ; une exécution en cours n'est pas interrompue) ;
+        - `intervalMinutes` : tâche à intervalle seulement, dans les bornes `intervalBounds` ; la
+          prochaine exécution devient « dernière exécution + intervalle » (au plus tôt maintenant) ;
+        - `dailyHour` : tâche quotidienne seulement (`stats_rebuild`), heure locale 0 à 23 dans le
+          fuseau des statistiques ; la prochaine exécution devient la prochaine occurrence de cette heure.
+        Un champ inadapté au type de tâche, hors bornes ou inconnu est refusé (400).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: name
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/SyncJobName' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSyncJobRequest' }
+            examples:
+              interval: { summary: Toutes les 30 minutes, value: { intervalMinutes: 30 } }
+              suspend: { summary: Suspendre, value: { enabled: false } }
+              hour: { summary: Reconstruction à 5 h, value: { dailyHour: 5 } }
+      responses:
+        '200':
+          description: Tâche à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateSyncJobResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /sync/jobs/{name}/run:
+    post:
+      tags: [Synchronisation]
+      operationId: runSyncJob
+      summary: Lancer une tâche
+      description: Exécutée en arrière-plan (une tâche à la fois). Suivre le résultat avec `/sync/runs`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: name
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/SyncJobName' }
+      responses:
+        '202':
+          description: Tâche acceptée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunRequestResponse' }
+              example: { accepted: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`CONFLICT` : la tâche est déjà en cours ou en attente.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: CONFLICT, message: Cette tâche est déjà en cours ou en attente. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /backups:
+    get:
+      tags: [Sauvegardes]
+      operationId: listBackups
+      summary: Sauvegardes, réglages et tâche planifiée
+      description: |
+        Réglages, état de la tâche `backup` (heure, prochaine exécution) et sauvegardes **présentes**
+        dans le dossier `BACKUP_DIR`, de la plus récente à la plus ancienne, **une par sauvegarde** :
+        ses fichiers `sql` et `jsonl` (l'un peut manquer, `null`). La liste est lue dans le dossier :
+        une restauration n'y change rien. `lastFailure` : dernier échec, s'il n'y a pas de sauvegarde
+        plus récente ; `restore` : dernière restauration lancée depuis le démarrage du backend (avec
+        son message d'erreur) ; `databaseName` : nom à recopier pour confirmer une restauration.
+      responses:
+        '200':
+          description: Réglages, tâche et sauvegardes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupListResponse' }
+              example:
+                settings: { frequency: daily, retention: 5 }
+                job: { name: backup, label: Sauvegarde de la base, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 3, lastRunAt: '2026-11-24T02:00:05.000Z', nextRunAt: '2026-11-25T02:00:00.000Z', lastStatus: success, running: false, queued: false }
+                items:
+                  - id: jellyfin-stat-jellyfin_stat-20261124-020000
+                    createdAt: '2026-11-24T02:00:00.000Z'
+                    beforeRestore: false
+                    imported: false
+                    beforeMigration: false
+                    sql: { fileName: jellyfin-stat-jellyfin_stat-20261124-020000.sql.gz, sizeBytes: 5242880 }
+                    jsonl: { fileName: jellyfin-stat-jellyfin_stat-20261124-020000.jsonl.gz, sizeBytes: 4194304 }
+                lastFailure: null
+                restore: null
+                databaseName: jellyfin_stat
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Sauvegardes]
+      operationId: runBackup
+      summary: Lancer une sauvegarde
+      description: Exécutée en arrière-plan par le planificateur (une tâche à la fois). Suivre le résultat avec `GET /backups`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '202':
+          description: Sauvegarde acceptée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunRequestResponse' }
+              example: { accepted: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`CONFLICT` : une sauvegarde est déjà en cours ou en attente.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: CONFLICT, message: Une sauvegarde est déjà en cours ou en attente. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /backups/{id}/download:
+    get:
+      tags: [Sauvegardes]
+      operationId: downloadBackup
+      summary: Télécharger un fichier d'une sauvegarde
+      description: Fichier compressé (SQL ou JSONL), en pièce jointe. 404 si la sauvegarde ou ce fichier n'existe plus.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Nom commun des fichiers de la sauvegarde, sans extension.
+          schema: { type: string, pattern: '^jellyfin-stat-[a-z0-9_]+-\d{8}-\d{6}(-avant-restauration|-importee|-avant-migration)?$' }
+          example: jellyfin-stat-jellyfin_stat-20261124-020000
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [sql, jsonl] }
+      responses:
+        '200':
+          description: Fichier `.sql.gz` ou `.jsonl.gz`.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              description: 'attachment; filename="jellyfin-stat-<base>-AAAAMMJJ-HHMMSS.sql.gz"'
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /backups/{id}/restore:
+    post:
+      tags: [Sauvegardes]
+      operationId: restoreBackup
+      summary: Restaurer une sauvegarde
+      description: |
+        Remplace **tout le contenu de la base** par celui du fichier SQL de la sauvegarde, sans arrêter
+        le backend. Vérifications avant tout changement : nom de la base recopié (`confirm`), fichier
+        SQL présent, fichier produit par l'application et par une version qui n'est pas plus récente,
+        aucune sauvegarde ni import en cours. Puis, en arrière-plan (réponse 202) :
+        1. maintenance : toute l'API répond 503 `MAINTENANCE`, sauf `/health` et `/maintenance` ;
+        2. sauvegarde de sécurité de l'état actuel (`…-avant-restauration`, sans rotation) ;
+        3. chargement du fichier, migrations manquantes ;
+        4. **toutes les sessions sont fermées** (il faut se reconnecter, avec le mot de passe de la
+           sauvegarde) ; statistiques reconstruites.
+        En cas d'échec après l'étape 2, la sauvegarde de sécurité est rechargée (`rolledBack`).
+        Suivre l'avancement avec `GET /maintenance`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          description: Nom commun des fichiers de la sauvegarde, sans extension.
+          schema: { type: string, pattern: '^jellyfin-stat-[a-z0-9_]+-\d{8}-\d{6}(-avant-restauration|-importee|-avant-migration)?$' }
+          example: jellyfin-stat-jellyfin_stat-20261124-020000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestoreBackupRequest' }
+            example: { confirm: jellyfin_stat }
+      responses:
+        '202':
+          description: Restauration lancée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunRequestResponse' }
+              example: { accepted: true }
+        '400':
+          description: '`VALIDATION_ERROR` (identifiant ou corps invalide) ou `RESTORE_CONFIRMATION_INVALID` (le nom recopié n''est pas celui de la base).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: RESTORE_CONFIRMATION_INVALID, message: 'Le nom recopié ne correspond pas au nom de la base : rien n’a été modifié.' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONFLICT` : restauration, sauvegarde ou import en cours. `RESTORE_INCOMPATIBLE` : fichier qui n''est pas une sauvegarde de l''application, ou faite par une version plus récente.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { error: { code: RESTORE_INCOMPATIBLE, message: 'Ce fichier ne contient pas de sauvegarde de Jellyfin Stat.' } }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /backups/{id}:
+    delete:
+      tags: [Sauvegardes]
+      operationId: deleteBackup
+      summary: Supprimer une sauvegarde
+      description: Efface ses deux fichiers (SQL et JSONL) du serveur. Définitif.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          description: Nom commun des fichiers de la sauvegarde, sans extension.
+          schema: { type: string, pattern: '^jellyfin-stat-[a-z0-9_]+-\d{8}-\d{6}(-avant-restauration|-importee|-avant-migration)?$' }
+          example: jellyfin-stat-jellyfin_stat-20261124-020000
+      responses:
+        '204':
+          description: Sauvegarde supprimée.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONFLICT` : une sauvegarde est en cours d’écriture.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /settings/backups:
+    get:
+      tags: [Paramètres, Sauvegardes]
+      operationId: getBackupSettings
+      summary: Lire les réglages des sauvegardes
+      responses:
+        '200':
+          description: Fréquence et nombre de sauvegardes gardées.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupSettingsResponse' }
+              example: { settings: { frequency: daily, retention: 5 } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Paramètres, Sauvegardes]
+      operationId: updateBackupSettings
+      summary: Modifier les réglages des sauvegardes
+      description: |
+        Champs facultatifs. Changer la fréquence recalcule la prochaine sauvegarde. L'heure se règle
+        avec `PATCH /sync/jobs/backup` (`dailyHour`). Un champ inconnu ou hors bornes est refusé.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateBackupSettingsRequest' }
+            example: { frequency: weekly, retention: 8 }
+      responses:
+        '200':
+          description: Réglages enregistrés (ou inchangés).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupSettingsResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /imports:
+    get:
+      tags: [Imports]
+      operationId: listImports
+      summary: Imports Jellystat
+      description: |
+        Les 50 derniers imports, du plus récent au plus ancien, avec leur rapport (`null` pendant
+        l'import). `canApply` : simulation réussie dont le fichier est encore sur le serveur.
+        `current` : import lancé depuis l'interface et en cours (lignes lues).
+      responses:
+        '200':
+          description: Liste des imports.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportListResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Imports]
+      operationId: uploadImport
+      summary: Envoyer un export Jellystat (simulation automatique)
+      description: |
+        Corps brut : l'export JSONL de Jellystat, compressé (`Content-Type: application/gzip`, ce que
+        fait l'interface) ou non (`application/x-ndjson`). Nom d'origine dans l'en-tête `X-File-Name`
+        (encodé avec encodeURIComponent). Le fichier est enregistré sur le serveur, puis une
+        **simulation** démarre en arrière-plan (suivre `GET /imports`). Limites : 200 Mo envoyés,
+        2 Go décompressés. Un seul import à la fois (409).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: X-File-Name
+          in: header
+          schema: { type: string }
+          description: Nom du fichier d'origine (affiché dans les rapports).
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: { type: string, format: binary }
+          application/x-ndjson:
+            schema: { type: string }
+      responses:
+        '202':
+          description: Fichier reçu, simulation lancée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportUploadResponse' }
+        '400':
+          description: '`VALIDATION_ERROR` : type de contenu non accepté, gzip illisible, envoi interrompu ou fichier vide.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`CONFLICT` : un import est déjà en cours.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413':
+          description: '`PAYLOAD_TOO_LARGE` : fichier trop volumineux.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /imports/{id}:
+    get:
+      tags: [Imports]
+      operationId: importDetail
+      summary: Détail d'un import
+      description: Rapport et 1 000 premières anomalies.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Import et anomalies.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDetailResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Imports]
+      operationId: deleteImport
+      summary: Retirer un import de la liste
+      description: |
+        Supprime le rapport et les anomalies d'un import (ou d'une simulation). Les données importées
+        restent. Le fichier envoyé est supprimé quand plus aucun import ne s'y rapporte (une
+        simulation retirée ne peut alors plus être importée : renvoyer le fichier).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '204':
+          description: Import retiré.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONFLICT` : un import est en cours.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /imports/{id}/apply:
+    post:
+      tags: [Imports]
+      operationId: applyImport
+      summary: Importer une simulation
+      description: |
+        Lance l'import réel, en arrière-plan, à partir d'une simulation réussie dont le fichier est
+        encore sur le serveur (`canApply`). Le fichier est supprimé une fois l'import réussi. Rien
+        n'est jamais dupliqué (fichier déjà importé, lectures déjà suivies en direct).
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '202':
+          description: Import lancé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunRequestResponse' }
+        '400':
+          description: '`VALIDATION_ERROR` : pas une simulation réussie, ou fichier absent (renvoyer le fichier).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '409':
+          description: '`CONFLICT` : un import est déjà en cours.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/overview:
+    get:
+      tags: [Statistiques]
+      operationId: statsOverview
+      summary: Vue d'ensemble
+      description: |
+        Temps total, visionnages, visionnages terminés, utilisateurs actifs, médias distincts, répartition
+        par type et par bibliothèque. « Bibliothèque inconnue » (`libraryId` nul) regroupe les visionnages de
+        médias supprimés de Jellyfin, connus seulement par l'import Jellystat ; elle est toujours en dernier.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+      responses:
+        '200':
+          description: Totaux.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatsOverviewResponse' }
+              example:
+                period: { from: '2026-11-01', to: '2026-11-23', since: null, timezone: Europe/Paris }
+                totals: { watchCount: 5, totalPlayMs: 20160000, completedCount: 3, userCount: 2, itemCount: 5, firstWatchedAt: '2026-11-10T10:00:00.000Z', lastWatchedAt: '2026-11-23T00:40:00.000Z' }
+                byMediaType: [{ mediaType: Episode, watchCount: 2, totalPlayMs: 4500000 }, { mediaType: Movie, watchCount: 3, totalPlayMs: 15660000 }]
+                byLibrary:
+                  - { libraryId: a1b2c3d4e5f60718293a4b5c6d7e8f90, name: Films, watchCount: 2, totalPlayMs: 12060000 }
+                  - { libraryId: b2c3d4e5f60718293a4b5c6d7e8f90a1, name: Séries, watchCount: 2, totalPlayMs: 4500000 }
+                  - { libraryId: null, name: Bibliothèque inconnue, watchCount: 1, totalPlayMs: 3600000 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/top-media:
+    get:
+      tags: [Statistiques]
+      operationId: statsTopMedia
+      summary: Médias les plus regardés
+      description: |
+        `type` : `Movie` (films), `Series` (épisodes regroupés par série : une série compte ses
+        épisodes vus), `Episode` (chaque épisode). Sans `type` : films et séries mélangés.
+        Attention : ce paramètre accepte `Series`, contrairement au filtre `mediaType` des autres
+        requêtes.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/TopMediaType' }
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Limit10'
+      responses:
+        '200':
+          description: Classement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopMediaResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items:
+                  - media: { id: d1e2f3a4b5c60718293a4b5c6d7e8f90, name: Série exemple, type: Series, seriesId: null, indexNumber: null, parentIndexNumber: null, productionYear: 2024, primaryImageTag: null, primaryBlurhash: null, isPlaceholder: false, archived: false }
+                    watchCount: 12
+                    totalPlayMs: 32400000
+                    completedCount: 10
+                    userCount: 2
+                    lastWatchedAt: '2026-11-23T00:40:00.000Z'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/top-users:
+    get:
+      tags: [Statistiques]
+      operationId: statsTopUsers
+      summary: Utilisateurs les plus actifs
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Limit10'
+      responses:
+        '200':
+          description: Classement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopUsersResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items:
+                  - user: { id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, primaryImageTag: null, archived: false }
+                    watchCount: 3
+                    totalPlayMs: 15660000
+                    completedCount: 2
+                    itemCount: 3
+                    lastWatchedAt: '2026-11-22T00:20:00.000Z'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/top-clients:
+    get:
+      tags: [Statistiques]
+      operationId: statsTopClients
+      summary: Applications utilisées
+      description: Sessions des visionnages retenus par application (`key` = null si inconnue).
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - $ref: '#/components/parameters/Limit20'
+      responses:
+        '200':
+          description: Répartition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionBreakdownResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items: [{ key: Jellyfin Web, sessionCount: 4, totalPlayMs: 14760000, userCount: 2 }, { key: null, sessionCount: 1, totalPlayMs: 3600000, userCount: 1 }]
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/play-methods:
+    get:
+      tags: [Statistiques]
+      operationId: statsPlayMethods
+      summary: Méthodes de lecture
+      description: Sessions des visionnages retenus par méthode (DirectPlay, DirectStream, Transcode ; null si inconnue).
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - $ref: '#/components/parameters/Limit20'
+      responses:
+        '200':
+          description: Répartition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionBreakdownResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items: [{ key: DirectPlay, sessionCount: 4, totalPlayMs: 14760000, userCount: 2 }, { key: Transcode, sessionCount: 1, totalPlayMs: 1800000, userCount: 1 }]
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/timeseries:
+    get:
+      tags: [Statistiques]
+      operationId: statsTimeseries
+      summary: Évolution dans le temps
+      description: |
+        Une valeur par période, toutes les périodes de l'intervalle étant présentes (0 si vide).
+        Clés de période : `AAAA-MM-JJTHH` (heure locale), `AAAA-MM-JJ` (jour), `AAAA-Wss` (semaine
+        ISO, lundi à dimanche), `AAAA-MM` (mois), `AAAA` (année). Par défaut : 24 heures (heure),
+        30 jours, 12 semaines, 12 mois ou 5 ans jusqu'à maintenant. Par heure, la période va de `since`
+        (ou de `from` à minuit) à maintenant (ou à la fin de `to`) ; par date, `since` seul fixe la
+        première date. Au-delà de 1 000 périodes : 400 `VALIDATION_ERROR`.
+        Les courbes sont triées de la plus fournie à la moins fournie.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - name: granularity
+          in: query
+          schema: { $ref: '#/components/schemas/StatsGranularity' }
+        - name: groupBy
+          in: query
+          description: '`none` (une courbe « Total »), `library`, `mediaType` ou `user`.'
+          schema: { $ref: '#/components/schemas/StatsGroupBy' }
+      responses:
+        '200':
+          description: Série temporelle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimeseriesResponse' }
+              example:
+                period: { from: '2026-11-09', to: '2026-11-23', since: null, timezone: Europe/Paris }
+                granularity: week
+                groupBy: none
+                periods: ['2026-W46', '2026-W47', '2026-W48']
+                series: [{ key: all, label: Total, values: [{ watchCount: 1, totalPlayMs: 3600000 }, { watchCount: 2, totalPlayMs: 12060000 }, { watchCount: 2, totalPlayMs: 4500000 }] }]
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/heatmap:
+    get:
+      tags: [Statistiques]
+      operationId: statsHeatmap
+      summary: Carte de chaleur jour × heure
+      description: Toujours 168 cases (7 jours × 24 heures), heure locale de début des visionnages.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+      responses:
+        '200':
+          description: Cases de la carte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HeatmapResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                cells: [{ dow: 1, hour: 0, watchCount: 1, totalPlayMs: 2700000 }, { dow: 1, hour: 1, watchCount: 0, totalPlayMs: 0 }]
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/compare:
+    get:
+      tags: [Statistiques]
+      operationId: statsCompare
+      summary: Comparer deux périodes
+      description: |
+        `from` et `to` obligatoires. Sans `previousFrom`/`previousTo` (à fournir ensemble) : période
+        de même durée juste avant `from`. `change` : évolution en %, arrondie au dixième, `null` si
+        la période précédente est vide.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: to
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: previousFrom
+          in: query
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: previousTo
+          in: query
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+      responses:
+        '200':
+          description: Totaux des deux périodes et évolution.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompareResponse' }
+              example:
+                current: { period: { from: '2026-11-21', to: '2026-11-23', since: null, timezone: Europe/Paris }, totals: { watchCount: 4, totalPlayMs: 16560000, completedCount: 3, userCount: 2, itemCount: 4, firstWatchedAt: '2026-11-21T19:00:00.000Z', lastWatchedAt: '2026-11-23T00:40:00.000Z' } }
+                previous: { period: { from: '2026-11-01', to: '2026-11-20', since: null, timezone: Europe/Paris }, totals: { watchCount: 1, totalPlayMs: 3600000, completedCount: 0, userCount: 1, itemCount: 1, firstWatchedAt: '2026-11-10T10:00:00.000Z', lastWatchedAt: '2026-11-10T11:00:00.000Z' } }
+                change: { watchCount: 300, totalPlayMs: 360, userCount: 100, completedCount: null }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /stats/genres:
+    get:
+      tags: [Statistiques]
+      operationId: statsGenres
+      summary: Genres les plus regardés
+      description: |
+        Un épisode prend les genres de sa série. Un visionnage compte dans chacun de ses genres : la
+        somme des genres dépasse donc le total.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/UserIdFilter'
+        - $ref: '#/components/parameters/StatsItemIdFilter'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+        - $ref: '#/components/parameters/Limit20'
+      responses:
+        '200':
+          description: Genres.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenresResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items: [{ genre: Science-Fiction, watchCount: 2, totalPlayMs: 4500000 }, { genre: Drame, watchCount: 1, totalPlayMs: 6660000 }]
+                withoutGenre: { watchCount: 1, totalPlayMs: 3600000 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /libraries:
+    get:
+      tags: [Médias]
+      operationId: listLibraries
+      summary: Liste des bibliothèques
+      description: |
+        Toutes les bibliothèques connues (synchronisées depuis Jellyfin), triées par nom, archivées et non
+        suivies comprises, avec leurs chiffres sur la période (toutes périodes confondues sans filtre) et
+        leur contenu non archivé (médias par type, taille des fichiers). La somme des bibliothèques, plus la
+        « Bibliothèque inconnue » de /stats/overview, est égale au total.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+      responses:
+        '200':
+          description: Bibliothèques.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryListResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                items:
+                  - { id: a1b2c3d4e5f60718293a4b5c6d7e8f90, name: Films, collectionType: movies, primaryImageTag: null, isTracked: true, archived: false, watchCount: 566, totalPlayMs: 3600000000, userCount: 6, lastWatchedAt: '2026-11-23T21:00:00.000Z', itemCounts: { Movie: 435 }, sizeBytes: 1697000000000 }
+                  - { id: c3d4e5f60718293a4b5c6d7e8f90a1b2, name: Livres, collectionType: books, primaryImageTag: null, isTracked: true, archived: false, watchCount: 0, totalPlayMs: 0, userCount: 0, lastWatchedAt: null, itemCounts: {}, sizeBytes: 0 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items:
+    get:
+      tags: [Médias]
+      operationId: catalog
+      summary: Catalogue des films ou des séries
+      description: >-
+        Films (`type=Movie`) ou séries (`type=Series`, chiffres de leurs épisodes) avec leurs chiffres sur la
+        période. Les médias supprimés de Jellyfin (archivés ou connus seulement par l'historique) sont exclus
+        sauf avec `includeDeleted=true`. Tri par défaut : `title` ; ordre par défaut croissant pour le titre,
+        décroissant sinon ; valeurs inconnues (année, date) toujours en dernier ; ex aequo départagés comme
+        /stats/top-media, puis par titre.
+      parameters:
+        - { name: type, in: query, required: true, schema: { type: string, enum: [Movie, Series] } }
+        - { name: q, in: query, description: Recherche dans le titre (sans tenir compte de la casse ni des accents), schema: { type: string, maxLength: 100 } }
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - { name: includeDeleted, in: query, schema: { type: string, enum: ['true', 'false'], default: 'false' } }
+        - { name: sort, in: query, schema: { type: string, enum: [title, plays, duration, added, year, lastWatched], default: title } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+      responses:
+        '200':
+          description: Une page du catalogue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                total: 551
+                items:
+                  - media: { id: c1a2b3c4d5e60718293a4b5c6d7e8f90, name: Film exemple, type: Movie, seriesId: null, indexNumber: null, parentIndexNumber: null, productionYear: 2023, primaryImageTag: abc, primaryBlurhash: null, isPlaceholder: false, archived: false }
+                    dateCreated: '2026-11-06T10:00:00.000Z'
+                    watchCount: 3
+                    totalPlayMs: 18000000
+                    userCount: 2
+                    lastWatchedAt: '2026-11-21T20:51:00.000Z'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items/{id}:
+    get:
+      tags: [Médias]
+      operationId: itemDetail
+      summary: Fiche d'un média
+      description: >-
+        Film, série, saison ou épisode : informations du catalogue, bibliothèque, série, premier fond d'écran,
+        fichier (film, épisode) ou contenu (série, saison). Seul le nom du fichier est donné, jamais son chemin.
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+      responses:
+        '200':
+          description: Fiche.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemDetailResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items/{id}/episodes:
+    get:
+      tags: [Médias]
+      operationId: seriesEpisodes
+      summary: Saisons, épisodes et progression d'une série
+      description: Chiffres de toutes les périodes ; épisodes supprimés compris (signalés). 404 si l'identifiant n'est pas une série connue.
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+      responses:
+        '200':
+          description: Saisons et progression.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesEpisodesResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items/{id}/merge:
+    post:
+      tags: [Médias]
+      operationId: mergeItem
+      summary: Rattacher une série, un film ou un épisode supprimé ou importé à la fiche qui le remplace
+      description: |
+        Jellyfin donne de nouveaux identifiants à un média dont les fichiers ont été supprimés puis
+        remis (pack d'une saison complète, déplacement de bibliothèque…) ; l'import Jellystat peut
+        aussi laisser des fiches minimales sous un ancien identifiant. Les lectures de l'ancienne
+        fiche (`id`, archivée ou minimale) passent sur `targetId` (fiche présente dans Jellyfin, même
+        type) :
+        - film ou épisode : toutes ses lectures ;
+        - série : épisode par épisode, retrouvé par son numéro de saison et d'épisode (un seul
+          épisode présent par numéro), sinon par son titre (ou « Épisode N » : le plus récent
+          diffusé avant la lecture) ; un épisode sans équivalent garde ses lectures
+          (`unmatchedSessions`).
+        Chaque fiche dont les lectures ont été déplacées reçoit `replacedBy` (`GET /items/{id}`) ; les
+        statistiques sont recalculées avant la réponse ; les événements bruts ne changent pas.
+        La même fusion est faite **automatiquement** après chaque synchronisation du catalogue quand
+        une seule fiche correspond (identifiant IMDb, TMDB ou TVDB commun, sinon même nom, même année
+        et même bibliothèque ; fiche minimale : même titre, et pour un épisode une seule série du nom
+        de sa série).
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MergeItemRequest' }
+            example: { targetId: 4f2a9c0e1b7d4e6f8a3b5c7d9e1f2a3b }
+      responses:
+        '200':
+          description: Lectures déplacées.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MergeItemResponse' }
+              example: { movedSessions: 4, unmatchedSessions: 0 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfMissing' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            `CONFLICT` : `id` n'est pas une série, un film ou un épisode supprimé de Jellyfin ou venu de
+            l'import Jellystat, ou `targetId` n'est pas une autre fiche présente du même type (ou est
+            inconnu).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items/recently-added:
+    get:
+      tags: [Médias]
+      operationId: recentlyAdded
+      summary: Ajouts récents
+      description: |
+        Films et épisodes récemment ajoutés à Jellyfin (date d'ajout du catalogue synchronisé), du plus
+        récent au plus ancien, hors médias archivés, fiches minimales et bibliothèques non suivies.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+        - name: type
+          in: query
+          description: '`Movie` ou `Episode` ; absent = les deux.'
+          schema: { type: string, enum: [Movie, Episode] }
+        - $ref: '#/components/parameters/LibraryIdFilter'
+      responses:
+        '200':
+          description: Médias récemment ajoutés.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecentlyAddedResponse' }
+              example:
+                items:
+                  - id: e1f2a3b4c5d60718293a4b5c6d7e8f90
+                    name: Pilote
+                    type: Episode
+                    indexNumber: 1
+                    parentIndexNumber: 1
+                    productionYear: null
+                    dateCreated: '2026-11-23T11:30:00.000Z'
+                    libraryId: a1b2c3d4e5f60718293a4b5c6d7e8f90
+                    primaryImageTag: null
+                    primaryBlurhash: null
+                    series: { id: d1e2f3a4b5c60718293a4b5c6d7e8f90, name: Série exemple, primaryImageTag: abc123, primaryBlurhash: null }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /images/items/{id}/{type}:
+    get:
+      tags: [Médias]
+      operationId: itemImage
+      summary: Image d'un média (relais Jellyfin)
+      description: |
+        Relaie l'image depuis Jellyfin (`/Items/{id}/Images/{type}`) sans la stocker. Cache du
+        navigateur : un an quand `tag` (version de l'image) est fourni, une heure sinon. Formats
+        relayés : JPEG, PNG, WebP, GIF, AVIF, BMP (le SVG est refusé). Toujours 404 en mode
+        démonstration (pas d'images).
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+        - name: type
+          in: path
+          required: true
+          schema: { type: string, enum: [Primary, Backdrop, Thumb, Logo] }
+        - $ref: '#/components/parameters/ImageTag'
+        - name: width
+          in: query
+          description: Largeur souhaitée (16 à 4000), arrondie à 80, 160, 240, 320, 480, 640, 960, 1280 ou 1920.
+          schema: { type: integer, minimum: 16, maximum: 4000 }
+      responses:
+        '200': { $ref: '#/components/responses/Image' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/JellyfinUnavailable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /images/users/{id}:
+    get:
+      tags: [Médias]
+      operationId: userImage
+      summary: Photo de profil d'un utilisateur (relais Jellyfin)
+      description: Relaie `/UserImage?userId=` de Jellyfin ; même cache que les images de médias.
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+        - $ref: '#/components/parameters/ImageTag'
+      responses:
+        '200': { $ref: '#/components/responses/Image' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/JellyfinUnavailable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /users:
+    get:
+      tags: [Statistiques]
+      operationId: userList
+      summary: Liste des utilisateurs avec leurs statistiques
+      description: >-
+        **Tous** les utilisateurs connus (archivés et exclus des statistiques compris), avec leurs chiffres
+        sur la période : zéro s'ils n'ont rien regardé. Ordre : temps de visionnage décroissant, puis nom.
+        Le rang (`rank`) se calcule parmi les utilisateurs ayant au moins un visionnage compté ; les ex aequo
+        partagent le rang (1, 1, 3). La somme des chiffres est égale aux totaux de `/stats/overview` avec les
+        mêmes filtres. Un paramètre `userId` éventuel est ignoré.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/LibraryIdFilter'
+        - $ref: '#/components/parameters/MediaTypeFilter'
+      responses:
+        '200':
+          description: Utilisateurs et chiffres de la période.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserListResponse' }
+              example:
+                period: { from: null, to: null, since: null, timezone: Europe/Paris }
+                activeUserCount: 1
+                items:
+                  - user: { id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, primaryImageTag: null, archived: false, isAdministrator: true, excludedFromStats: false }
+                    watchCount: 3
+                    totalPlayMs: 15660000
+                    completedCount: 2
+                    itemCount: 3
+                    lastWatchedAt: '2026-11-22T00:20:00.000Z'
+                    rank: { duration: 1, plays: 1 }
+                  - user: { id: b2a2c3d4e5f60718293a4b5c6d7e8f90, name: Bruno, primaryImageTag: null, archived: false, isAdministrator: false, excludedFromStats: true }
+                    watchCount: 0
+                    totalPlayMs: 0
+                    completedCount: 0
+                    itemCount: 0
+                    lastWatchedAt: null
+                    rank: { duration: null, plays: null }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /users/{id}/stats:
+    get:
+      tags: [Statistiques]
+      operationId: userStats
+      summary: Statistiques d'un utilisateur
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+      responses:
+        '200':
+          description: Totaux et fenêtres (aujourd'hui, 7 jours, 30 jours, depuis toujours).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserStatsResponse' }
+              example:
+                user: { id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, primaryImageTag: null, archived: false, isAdministrator: false, excludedFromStats: false }
+                timezone: Europe/Paris
+                totals: { watchCount: 3, totalPlayMs: 15660000, completedCount: 2, userCount: 1, itemCount: 3, firstWatchedAt: '2026-11-10T10:00:00.000Z', lastWatchedAt: '2026-11-22T00:20:00.000Z' }
+                windows: [{ key: today, watchCount: 0, totalPlayMs: 0 }, { key: last7Days, watchCount: 2, totalPlayMs: 12060000 }, { key: last30Days, watchCount: 3, totalPlayMs: 15660000 }, { key: all, watchCount: 3, totalPlayMs: 15660000 }]
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /items/{id}/stats:
+    get:
+      tags: [Statistiques]
+      operationId: itemStats
+      summary: Statistiques d'un média
+      description: Film ou épisode ; saison ou série (statistiques de leurs épisodes).
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+      responses:
+        '200':
+          description: Totaux et fenêtres.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemStatsResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /libraries/{id}/stats:
+    get:
+      tags: [Statistiques]
+      operationId: libraryStats
+      summary: Statistiques d'une bibliothèque
+      parameters:
+        - $ref: '#/components/parameters/JellyfinIdPath'
+      responses:
+        '200':
+          description: Totaux, fenêtres et nombre de médias non archivés par type.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryStatsResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: jfs_session
+      description: Cookie de session déposé par `POST /auth/login` (HttpOnly, SameSite=Strict).
+
+  parameters:
+    CsrfHeader:
+      name: X-Requested-With
+      in: header
+      required: true
+      description: Protection CSRF, obligatoire pour POST, PUT, PATCH et DELETE.
+      schema: { type: string, const: jellyfin-stat }
+    Limit200:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Limit10:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+    Limit20:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Before:
+      name: before
+      in: query
+      description: Curseur de pagination (`nextCursor` de la page précédente).
+      schema: { type: integer, minimum: 1 }
+    UserIdFilter:
+      name: userId
+      in: query
+      schema: { $ref: '#/components/schemas/JellyfinId' }
+    ItemIdFilter:
+      name: itemId
+      in: query
+      schema: { $ref: '#/components/schemas/JellyfinId' }
+    StatsItemIdFilter:
+      name: itemId
+      in: query
+      description: Un film, un épisode, une saison (ses épisodes) ou une série (ses épisodes). Identifiant inconnu = aucun visionnage.
+      schema: { $ref: '#/components/schemas/JellyfinId' }
+    LibraryIdFilter:
+      name: libraryId
+      in: query
+      schema: { $ref: '#/components/schemas/JellyfinId' }
+    MediaTypeFilter:
+      name: mediaType
+      in: query
+      description: '`Movie` (films) ou `Episode` (épisodes de séries).'
+      schema: { $ref: '#/components/schemas/StatsMediaType' }
+    From:
+      name: from
+      in: query
+      description: Début de période (date locale incluse). Doit précéder `to`.
+      schema: { $ref: '#/components/schemas/LocalDate' }
+    To:
+      name: to
+      in: query
+      description: Fin de période (date locale incluse).
+      schema: { $ref: '#/components/schemas/LocalDate' }
+    Since:
+      name: since
+      in: query
+      description: |
+        Instant ISO 8601 (avec fuseau, ex. `2026-11-22T20:00:00Z`) : seuls les visionnages commencés
+        depuis cet instant comptent. Sert aux 24 heures glissantes ; combinable avec `from` et `to`.
+      schema: { type: string, format: date-time }
+    Sort:
+      name: sort
+      in: query
+      description: '`plays` (nombre de visionnages) ou `duration` (temps passé).'
+      schema: { type: string, enum: [plays, duration], default: plays }
+    ImageTag:
+      name: tag
+      in: query
+      description: Version de l'image (« tag » Jellyfin, lettres et chiffres) ; elle change quand l'image change.
+      schema: { type: string, pattern: '^[A-Za-z0-9]{1,64}$' }
+    JellyfinIdPath:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/JellyfinId' }
+
+  responses:
+    Image:
+      description: "L'image (`Cache-Control: private, max-age=31536000, immutable` avec `tag`, `private, max-age=3600` sinon)."
+      headers:
+        Cache-Control:
+          schema: { type: string }
+      content:
+        image/*:
+          schema: { type: string, format: binary }
+    JellyfinUnavailable:
+      description: '`JELLYFIN_UNAVAILABLE` (Jellyfin en panne ou réponse inattendue) ou `JELLYFIN_NOT_CONFIGURED`.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: JELLYFIN_UNAVAILABLE, message: 'Image indisponible : Jellyfin ne répond pas correctement.' } }
+    ValidationError:
+      description: '`VALIDATION_ERROR` (paramètre ou corps invalide, `details` liste les champs) ou `INVALID_JSON`.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: VALIDATION_ERROR, message: Données invalides., details: [{ path: from, message: « from » doit précéder « to » }] } }
+    Unauthenticated:
+      description: '`UNAUTHENTICATED` : aucune session valide.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: UNAUTHENTICATED, message: Authentification requise. } }
+    CsrfMissing:
+      description: '`CSRF_HEADER_MISSING` : en-tête `X-Requested-With: jellyfin-stat` absent.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: CSRF_HEADER_MISSING, message: En-tête de sécurité manquant. } }
+    NotFound:
+      description: '`NOT_FOUND` : élément inconnu.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: NOT_FOUND, message: Utilisateur introuvable. } }
+    InternalError:
+      description: '`INTERNAL_ERROR` : erreur inattendue (aucun détail technique renvoyé).'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: INTERNAL_ERROR, message: Erreur interne du serveur. } }
+
+  examples:
+    PlaybackSession:
+      summary: Session de lecture terminée
+      value: &sessionExample
+        id: 812
+        source: websocket
+        state: ended
+        endReason: stopped
+        user: { id: b1a2c3d4e5f60718293a4b5c6d7e8f90, name: Alice, primaryImageTag: null }
+        item: { id: c1d2e3f4a5b60718293a4b5c6d7e8f90, name: Film exemple, type: Movie, indexNumber: null, parentIndexNumber: null, deleted: false }
+        series: null
+        seasonId: null
+        libraryId: a1b2c3d4e5f60718293a4b5c6d7e8f90
+        device: { id: appareil-exemple, name: Navigateur }
+        client: Jellyfin Web
+        playMethod: DirectPlay
+        transcoding: null
+        startedAt: '2026-11-21T19:00:00.000Z'
+        endedAt: '2026-11-21T20:51:00.000Z'
+        lastEventAt: '2026-11-21T20:51:00.000Z'
+        playDurationMs: 6660000
+        pauseDurationMs: 0
+        startPositionTicks: 0
+        endPositionTicks: 66240000000
+        maxPositionTicks: 66240000000
+        runtimeTicks: 72000000000
+        isEstimated: false
+        hasGap: false
+        counted: true
+        hiddenAt: null
+    HistoryPage:
+      summary: Page d'historique
+      value:
+        items: [*sessionExample]
+        total: 1
+    HistoryDetail:
+      summary: Session et ses événements
+      value:
+        session: *sessionExample
+        events:
+          - { id: 4301, type: start, source: websocket, occurredAt: '2026-11-21T19:00:00.000Z', receivedAt: '2026-11-21T19:00:00.150Z', sessionId: 812, jellyfinSessionId: 5f0e1d2c3b4a59687766554433221100, userId: b1a2c3d4e5f60718293a4b5c6d7e8f90, itemId: c1d2e3f4a5b60718293a4b5c6d7e8f90, deviceId: appareil-exemple, positionTicks: 0, isPaused: false, playMethod: DirectPlay, payload: { exemple: données d'origine } }
+          - { id: 4399, type: stop, source: websocket, occurredAt: '2026-11-21T20:51:00.000Z', receivedAt: '2026-11-21T20:51:00.140Z', sessionId: 812, jellyfinSessionId: 5f0e1d2c3b4a59687766554433221100, userId: b1a2c3d4e5f60718293a4b5c6d7e8f90, itemId: c1d2e3f4a5b60718293a4b5c6d7e8f90, deviceId: appareil-exemple, positionTicks: 66240000000, isPaused: false, playMethod: DirectPlay, payload: { exemple: données d'origine } }
+
+  schemas:
+    JellyfinId:
+      type: string
+      pattern: '^[0-9a-f]{32}$'
+      description: Identifiant Jellyfin (32 caractères hexadécimaux minuscules).
+      examples: [b1a2c3d4e5f60718293a4b5c6d7e8f90]
+    LocalDate:
+      type: string
+      format: date
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      description: Date locale (fuseau des statistiques), AAAA-MM-JJ, qui doit exister au calendrier.
+      examples: ['2026-11-23']
+    IsoDateTime:
+      type: string
+      format: date-time
+      description: Instant ISO 8601 UTC.
+
+    ApiErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - INVALID_JSON
+        - PAYLOAD_TOO_LARGE
+        - CSRF_HEADER_MISSING
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - INVALID_CURRENT_PASSWORD
+        - RECOVERY_PHRASE_INVALID
+        - TOO_MANY_ATTEMPTS
+        - SETUP_REQUIRED
+        - SETUP_ALREADY_DONE
+        - SETUP_CODE_INVALID
+        - JELLYFIN_NOT_CONFIGURED
+        - JELLYFIN_UNAVAILABLE
+        - JELLYFIN_API_KEY_MISSING
+        - JELLYFIN_API_KEY_UNREADABLE
+        - NOT_FOUND
+        - CONFLICT
+        - RESTORE_CONFIRMATION_INVALID
+        - RESTORE_INCOMPATIBLE
+        - MAINTENANCE
+        - UPDATES_UNAVAILABLE
+        - INTERNAL_ERROR
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ApiErrorCode' }
+            message: { type: string }
+            details:
+              description: 'Pour `VALIDATION_ERROR` : liste `{ path, message }` des champs refusés.'
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    SystemInfoResponse:
+      type: object
+      required: [version, environment, dataSource, nodeVersion, uptimeSeconds, startedAt, database, counts]
+      properties:
+        version: { type: string }
+        environment: { type: string, enum: [development, demo, test, production] }
+        dataSource: { type: string, enum: [jellyfin, demo] }
+        nodeVersion: { type: string }
+        uptimeSeconds: { type: integer }
+        startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        database:
+          type: object
+          required: [reachable, version, sizeBytes]
+          properties:
+            reachable: { type: boolean }
+            version: { type: [string, 'null'], description: 'Version du serveur ; null si la base est injoignable.' }
+            sizeBytes: { type: [integer, 'null'], description: Place occupée par les tables (données et index). }
+        counts:
+          description: Volume des données ; null si la base est injoignable.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [users, libraries, mediaItems, sessions, hiddenSessions, events, watches]
+              properties:
+                users: { type: integer }
+                libraries: { type: integer }
+                mediaItems: { type: integer, description: 'Films, séries, saisons et épisodes (supprimés de Jellyfin compris).' }
+                sessions: { type: integer }
+                hiddenSessions: { type: integer }
+                events: { type: integer }
+                watches: { type: integer }
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 128 }
+        password: { type: string, minLength: 1, maxLength: 1024 }
+    AuthUser:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, const: account, description: Compte unique de l'application. }
+        name: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 1024 }
+        newPassword: { type: string, minLength: 12, maxLength: 1024 }
+    SetupStatusResponse:
+      type: object
+      required: [accountCreated, jellyfinConfigured, jellyfinRequired, historyImportPending]
+      properties:
+        accountCreated: { type: boolean }
+        jellyfinConfigured: { type: boolean, description: Adresse et clé API enregistrées. }
+        jellyfinRequired: { type: boolean, description: 'false en mode démonstration : l''étape Jellyfin peut être passée.' }
+        historyImportPending: { type: boolean, description: 'Dernière étape encore proposée : reprendre (ou non) l''historique d''une autre installation.' }
+    CreateAccountRequest:
+      type: object
+      required: [setupCode, username, password]
+      properties:
+        setupCode: { type: string, minLength: 1, maxLength: 64 }
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Lettres, chiffres, espaces et `. _ @ -`, en commençant par une lettre ou un chiffre.
+        password: { type: string, minLength: 12, maxLength: 1024 }
+    AuthSessionResponse:
+      type: object
+      required: [user, expiresAt]
+      properties:
+        user: { $ref: '#/components/schemas/AuthUser' }
+        expiresAt: { $ref: '#/components/schemas/IsoDateTime' }
+
+    CreateAccountResponse:
+      allOf:
+        - $ref: '#/components/schemas/AuthSessionResponse'
+        - type: object
+          required: [recoveryPhrase]
+          properties:
+            recoveryPhrase:
+              type: array
+              description: Phrase de secours (12 mots, dans l'ordre), montrée une seule fois.
+              minItems: 12
+              maxItems: 12
+              items: { type: string }
+
+    UpdatesUnavailableReason:
+      type: string
+      description: >-
+        Pourquoi l'installation depuis l'interface n'est pas possible ici. `docker` : image Docker, mise à jour par
+        `docker compose pull && docker compose up -d` ; la vérification des versions reste faite, sans jeton.
+      enum: [not_production, demo, docker, install_not_found, signing_key_missing]
+    UpdateRelease:
+      type: object
+      required: [tag, version, notes, publishedAt, url, installable]
+      properties:
+        tag: { type: string, description: 'Étiquette du tag (`v0.8.1`).' }
+        version: { type: string, description: 'Version sans le « v » (`0.8.1`).' }
+        notes: { type: string, description: Notes de la version (section du changelog, Markdown). }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        url: { type: string, description: Page de la Release sur GitHub. }
+        installable: { type: boolean, description: 'Archive, empreinte et signature jointes à la Release.' }
+    UpdateInstall:
+      type: object
+      required: [state, version, startedAt, finishedAt, message, logTail]
+      properties:
+        state: { type: string, enum: [downloading, verifying, installing, succeeded, failed] }
+        version: { type: string }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        message: { type: [string, 'null'], description: Explication en cas d'échec. }
+        logTail: { type: array, items: { type: string }, description: Dernières lignes du journal de l'installation (échec seulement). }
+    UpdateStatusResponse:
+      type: object
+      required: [available, unavailableReason, currentVersion, repository, repositoryDetected, hasToken, lastCheckAt, lastError, latest, updateAvailable, install]
+      properties:
+        available: { type: boolean, description: L'installation depuis l'interface est-elle possible ici ? }
+        unavailableReason:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UpdatesUnavailableReason'
+        currentVersion: { type: string }
+        repository: { type: [string, 'null'] }
+        repositoryDetected: { type: boolean, description: "Dépôt inscrit par GitHub dans l'archive de la version installée (sinon, saisi)." }
+        hasToken: { type: boolean }
+        lastCheckAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'] }
+        latest:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UpdateRelease'
+        updateAvailable: { type: boolean }
+        install:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UpdateInstall'
+    UpdateSettingsRequest:
+      type: object
+      properties:
+        repository: { type: string, pattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$', description: "Utile seulement si la version installée ne connaît pas son dépôt (repositoryDetected faux)." }
+        token: { type: string, minLength: 1, maxLength: 500, description: Nouveau jeton ; absent, le jeton enregistré est gardé. }
+    UpdateInstallRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1 }
+
+    RecoveryPhraseStatus:
+      type: object
+      required: [configured, createdAt]
+      properties:
+        configured: { type: boolean, description: Une phrase a été générée. }
+        createdAt: { type: [string, 'null'], format: date-time, description: Date de la phrase en cours (nulle sans phrase). }
+
+    RegenerateRecoveryPhraseRequest:
+      type: object
+      required: [currentPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 1024 }
+
+    RecoveryPhraseResponse:
+      type: object
+      required: [words, createdAt]
+      properties:
+        words:
+          type: array
+          minItems: 12
+          maxItems: 12
+          items: { type: string }
+        createdAt: { $ref: '#/components/schemas/IsoDateTime' }
+
+    VerifyRecoveryPhraseRequest:
+      type: object
+      required: [phrase]
+      properties:
+        phrase: { type: string, minLength: 1, maxLength: 500, description: 'Phrase de secours : 12 mots dans l''ordre.' }
+
+    ResetPasswordRequest:
+      type: object
+      required: [phrase, newPassword]
+      properties:
+        phrase: { type: string, minLength: 1, maxLength: 500, description: 'Phrase de secours : 12 mots dans l''ordre (majuscules, accents et séparateurs ignorés ; mots abrégeables à 4 lettres).' }
+        newPassword: { type: string, minLength: 12, maxLength: 1024 }
+
+    ResetPasswordResponse:
+      $ref: '#/components/schemas/AuthSessionResponse'
+
+    JellyfinSettingsResponse:
+      type: object
+      required: [url, hasApiKey, source, updatedAt]
+      properties:
+        url: { type: [string, 'null'] }
+        hasApiKey: { type: boolean }
+        source:
+          type: string
+          enum: [database, none]
+          description: 'Origine : base (saisie dans l''application) ou aucune.'
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Dernière modification (configuration en base uniquement).
+    UpdateJellyfinSettingsRequest:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri, description: 'URL http(s) du serveur, sous-chemin compris (ex. https://serveur/jellyfin). Barres obliques finales retirées.' }
+        apiKey: { type: string, minLength: 16, maxLength: 256, pattern: '^\S+$', description: Absente = clé enregistrée conservée. }
+    TestJellyfinConnectionRequest:
+      type: object
+      properties:
+        url: { type: string, format: uri }
+        apiKey: { type: string, minLength: 16, maxLength: 256, pattern: '^\S+$' }
+    JellyfinTestResponse:
+      oneOf:
+        - type: object
+          required: [ok, latencyMs, server, userCount, capabilities, warnings]
+          properties:
+            ok: { type: boolean, const: true }
+            latencyMs: { type: integer }
+            server:
+              type: object
+              required: [id, name, version]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                version: { type: string }
+            userCount: { type: integer }
+            capabilities:
+              type: object
+              required: [supported, sessionsWebSocket]
+              properties:
+                supported: { type: boolean, description: Version 10.10 ou plus récente. }
+                sessionsWebSocket: { type: boolean, description: WebSocket des sessions disponible (10.11 ou plus récente). }
+            warnings: { type: array, items: { type: string } }
+        - type: object
+          required: [ok, error]
+          properties:
+            ok: { type: boolean, const: false }
+            error:
+              type: object
+              required: [code, message]
+              properties:
+                code:
+                  type: string
+                  enum: [JELLYFIN_INVALID_API_KEY, JELLYFIN_UNAVAILABLE, JELLYFIN_UNEXPECTED_RESPONSE, JELLYFIN_NOT_CONFIGURED, JELLYFIN_API_KEY_MISSING, JELLYFIN_API_KEY_UNREADABLE]
+                message: { type: string }
+
+    StatsSettings:
+      type: object
+      required: [minPlaySeconds, completionPercent, completionRemainingMinutes, resumeWindowHours, resumeMinPercent, resumeMaxDays, watchDate, timezone, version]
+      properties:
+        minPlaySeconds: { type: integer, minimum: 0, maximum: 3600, description: 'Durée jouée minimale d''un visionnage retenu (secondes). Défaut : 30.' }
+        completionPercent: { type: number, minimum: 1, maximum: 100, description: 'Seuil « terminé » (%). Défaut : 90.' }
+        completionRemainingMinutes:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: |
+            Générique : un média est aussi « terminé » s'il en reste au plus cette durée (minutes), à
+            condition d'en avoir vu au moins 75 %. 0 = règle désactivée. Défaut : 10.
+        resumeWindowHours: { type: number, minimum: 0, maximum: 168, description: 'Écart maximal entre deux sessions regroupées (heures ; 0 = jamais). Défaut : 4.' }
+        resumeMinPercent:
+          type: number
+          minimum: 1
+          maximum: 50
+          description: |
+            Reprise par position : au-delà de la fenêtre, une session qui démarre à au moins ce
+            pourcentage du média reprend le visionnage non terminé précédent (sous ce seuil, le média
+            a été recommencé). Sessions importées de Jellystat ou rattrapées : seulement si leur
+            départ tombe à ±10 min de l'arrêt estimé du visionnage précédent ; départ noté à 0 ou
+            inconnu, mais autre épisode de la série lancé dans les 10 min après la fin : départ
+            déduit (durée du média − temps joué). Défaut : 5 (seuil sous lequel Jellyfin ne garde
+            pas la position).
+        resumeMaxDays: { type: integer, minimum: 0, maximum: 365, description: 'Délai maximal d''une reprise par position (jours ; 0 = jamais). Défaut : 30.' }
+        watchDate:
+          type: string
+          enum: [start, end]
+          description: |
+            Date d'un visionnage en plusieurs fois : `end`, fin de sa dernière lecture (défaut), ou
+            `start`, début de sa première. Elle date les statistiques (jour, heure, période, `since`) et
+            l'historique par visionnage (`watchedAt`, tri). Un changement relance le calcul.
+        timezone: { type: string, description: 'Fuseau IANA (ex. Europe/Paris) ; les décalages fixes comme +02:00 sont refusés. Défaut : Europe/Paris.' }
+        version: { type: integer, minimum: 1, description: Augmente à chaque modification. }
+    UpdateStatsSettingsRequest:
+      type: object
+      additionalProperties: false
+      description: Champs absents conservés ; champ inconnu refusé.
+      properties:
+        minPlaySeconds: { type: integer, minimum: 0, maximum: 3600 }
+        completionPercent: { type: number, minimum: 1, maximum: 100 }
+        completionRemainingMinutes: { type: integer, minimum: 0, maximum: 30 }
+        resumeWindowHours: { type: number, minimum: 0, maximum: 168 }
+        resumeMinPercent: { type: number, minimum: 1, maximum: 50 }
+        resumeMaxDays: { type: integer, minimum: 0, maximum: 365 }
+        watchDate: { type: string, enum: [start, end] }
+        timezone: { type: string }
+    StatsState:
+      type: object
+      required: [watchCount, outdatedCount, pendingSessionCount, rebuildRunning, rebuildQueued]
+      properties:
+        watchCount: { type: integer, description: Visionnages calculés (retenus ou non). }
+        outdatedCount: { type: integer, description: Visionnages calculés avec d'anciens réglages. }
+        pendingSessionCount: { type: integer, description: Sessions terminées pas encore prises en compte (actualisation chaque minute). }
+        rebuildRunning: { type: boolean }
+        rebuildQueued: { type: boolean }
+    StatsSettingsResponse:
+      type: object
+      required: [settings, state]
+      properties:
+        settings: { $ref: '#/components/schemas/StatsSettings' }
+        state: { $ref: '#/components/schemas/StatsState' }
+    UpdateStatsSettingsResponse:
+      allOf:
+        - $ref: '#/components/schemas/StatsSettingsResponse'
+        - type: object
+          required: [rebuildRequested]
+          properties:
+            rebuildRequested: { type: boolean, description: Vrai si un réglage a changé (reconstruction lancée). }
+
+    PlaybackEventType:
+      type: string
+      enum: [start, pause, resume, progress, stop, item_change, stream_change, gap, imported]
+    PlaybackEventSource:
+      type: string
+      enum: [websocket, polling, activity_log, jellystat_import, demo]
+    PlaybackEvent:
+      type: object
+      required: [id, type, source, occurredAt, receivedAt, sessionId, jellyfinSessionId, userId, itemId, deviceId, positionTicks, isPaused, playMethod, payload]
+      properties:
+        id: { type: integer }
+        type: { $ref: '#/components/schemas/PlaybackEventType' }
+        source: { $ref: '#/components/schemas/PlaybackEventSource' }
+        occurredAt: { $ref: '#/components/schemas/IsoDateTime' }
+        receivedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        sessionId: { type: [integer, 'null'] }
+        jellyfinSessionId: { type: [string, 'null'] }
+        userId: { type: [string, 'null'] }
+        itemId: { type: [string, 'null'] }
+        deviceId: { type: [string, 'null'] }
+        positionTicks: { type: [integer, 'null'] }
+        isPaused: { type: [boolean, 'null'] }
+        playMethod: { type: [string, 'null'] }
+        payload: { description: 'Données d''origine (session Jellyfin ou ligne Jellystat) ; null pour les progressions.' }
+    PlaybackEventListResponse:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PlaybackEvent' } }
+        nextCursor: { type: [integer, 'null'] }
+
+    Transcoding:
+      description: Détail d'un transcodage (Jellyfin `TranscodingInfo`), en direct ou enregistré pour une lecture de l'historique.
+      type: object
+      required: [videoCodec, audioCodec, container, bitrate, width, height, audioChannels, isVideoDirect, isAudioDirect, hardwareAcceleration, reasons]
+      properties:
+        videoCodec: { type: [string, 'null'] }
+        audioCodec: { type: [string, 'null'] }
+        container: { type: [string, 'null'] }
+        bitrate: { description: Débit produit (bits par seconde)., type: [integer, 'null'] }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+        audioChannels: { type: [integer, 'null'] }
+        isVideoDirect: { description: Vidéo transmise sans conversion., type: [boolean, 'null'] }
+        isAudioDirect: { description: Audio transmis sans conversion., type: [boolean, 'null'] }
+        hardwareAcceleration: { description: '`none`, `vaapi`, `qsv`, `nvenc`…', type: [string, 'null'] }
+        reasons:
+          description: Raisons Jellyfin (`ContainerNotSupported`, `AudioCodecNotSupported`…).
+          type: array
+          items: { type: string }
+    LiveSession:
+      type: object
+      required: [jellyfinSessionId, sessionId, state, user, item, series, device, positionTicks, startedAt, playDurationMs, playMethod, streams, transcoding]
+      properties:
+        jellyfinSessionId: { type: string }
+        sessionId: { description: Session enregistrée (historique), si elle est déjà créée., type: [integer, 'null'] }
+        state: { type: string, enum: [playing, paused] }
+        user:
+          type: object
+          required: [id, name, primaryImageTag]
+          properties:
+            id: { type: [string, 'null'] }
+            name: { type: [string, 'null'] }
+            primaryImageTag: { type: [string, 'null'] }
+        item:
+          type: object
+          required: [id, name, type, indexNumber, parentIndexNumber, productionYear, runtimeTicks, primaryImageTag, primaryBlurhash]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            type: { type: string }
+            indexNumber: { type: [integer, 'null'] }
+            parentIndexNumber: { type: [integer, 'null'] }
+            productionYear: { type: [integer, 'null'] }
+            runtimeTicks: { type: [integer, 'null'] }
+            primaryImageTag: { type: [string, 'null'] }
+            primaryBlurhash: { type: [string, 'null'] }
+        series:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name, primaryImageTag, primaryBlurhash]
+              properties:
+                id: { type: string }
+                name: { type: [string, 'null'] }
+                primaryImageTag: { type: [string, 'null'] }
+                primaryBlurhash: { type: [string, 'null'] }
+        device:
+          type: object
+          required: [id, name, client, appVersion]
+          properties:
+            id: { type: [string, 'null'] }
+            name: { type: [string, 'null'] }
+            client: { type: [string, 'null'] }
+            appVersion: { type: [string, 'null'] }
+        positionTicks: { type: [integer, 'null'] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        playDurationMs: { description: Temps réellement joué jusqu'à maintenant (pauses exclues)., type: [integer, 'null'] }
+        playMethod: { description: '`DirectPlay`, `DirectStream` ou `Transcode`.', type: [string, 'null'] }
+        streams:
+          description: Libellés Jellyfin des pistes lues.
+          type: object
+          required: [video, audio, subtitle]
+          properties:
+            video: { type: [string, 'null'] }
+            audio: { type: [string, 'null'] }
+            subtitle: { type: [string, 'null'] }
+        transcoding:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Transcoding'
+    LiveSessionsResponse:
+      type: object
+      required: [realtime, sessions]
+      properties:
+        realtime:
+          type: object
+          required: [mode, connected, lastSnapshotAt, detail]
+          properties:
+            mode: { type: string, enum: [idle, websocket, polling] }
+            connected: { type: boolean }
+            lastSnapshotAt: { type: [string, 'null'], format: date-time }
+            detail: { type: [string, 'null'] }
+        sessions: { type: array, items: { $ref: '#/components/schemas/LiveSession' } }
+    LiveStatusResponse:
+      type: object
+      required: [realtime, events]
+      properties:
+        realtime:
+          type: object
+          required: [mode, connected, activePlaybacks, lastSnapshotAt, lastError, websocketFailures, detail]
+          properties:
+            mode: { type: string, enum: [idle, websocket, polling], description: 'idle : inactif (non configuré, arrêté) ; websocket : abonnement Jellyfin ; polling : interrogation périodique.' }
+            connected: { type: boolean }
+            activePlaybacks: { type: integer }
+            lastSnapshotAt: { type: [string, 'null'], format: date-time }
+            lastError: { type: [string, 'null'] }
+            websocketFailures: { type: integer }
+            detail: { type: [string, 'null'] }
+        events:
+          type: object
+          required: [received, inserted, duplicates, rejected, pending, dropped, failedWrites, lastInsertedAt, lastError]
+          properties:
+            received: { type: integer }
+            inserted: { type: integer }
+            duplicates: { type: integer }
+            rejected: { type: integer }
+            pending: { type: integer, description: En attente d'écriture (base indisponible). }
+            dropped: { type: integer, description: Perdus (file d'attente pleine). }
+            failedWrites: { type: integer }
+            lastInsertedAt: { type: [string, 'null'], format: date-time }
+            lastError:
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [message, at]
+                  properties:
+                    message: { type: string }
+                    at: { $ref: '#/components/schemas/IsoDateTime' }
+
+    PlaybackSessionState:
+      type: string
+      enum: [active, paused, ended, interrupted]
+    PlaybackSession:
+      type: object
+      required: [id, source, state, endReason, user, item, series, seasonId, libraryId, device, client, playMethod, transcoding, startedAt, endedAt, lastEventAt, playDurationMs, pauseDurationMs, startPositionTicks, endPositionTicks, maxPositionTicks, runtimeTicks, isEstimated, hasGap, counted, hiddenAt]
+      properties:
+        id: { type: integer }
+        source: { $ref: '#/components/schemas/PlaybackEventSource' }
+        state: { $ref: '#/components/schemas/PlaybackSessionState' }
+        endReason: { type: [string, 'null'], enum: [stopped, item_changed, session_lost, backend_restart, imported, null] }
+        user:
+          type: object
+          required: [id, name, primaryImageTag]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            primaryImageTag: { type: [string, 'null'], description: Étiquette de la photo dans Jellyfin (`null` sans photo). }
+        item:
+          type: object
+          required: [id, name, type, indexNumber, parentIndexNumber, deleted]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            type: { type: string }
+            indexNumber: { type: [integer, 'null'] }
+            parentIndexNumber: { type: [integer, 'null'] }
+            deleted: { type: boolean, description: 'Média supprimé de Jellyfin (fiche archivée) ou connu seulement par l''historique (fiche minimale de l''import Jellystat).' }
+        series:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id: { type: string }
+                name: { type: string }
+        seasonId: { type: [string, 'null'] }
+        libraryId: { type: [string, 'null'] }
+        device:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id: { type: string }
+                name: { type: [string, 'null'] }
+        client: { type: [string, 'null'] }
+        playMethod: { type: [string, 'null'] }
+        transcoding:
+          description: >-
+            Détail du transcodage (dernière valeur reçue de Jellyfin), seulement pour une lecture `Transcode` ou
+            `DirectStream` ; null sinon, ou si Jellyfin ne l'a pas fourni (import sans détail, rattrapage).
+          oneOf:
+            - $ref: '#/components/schemas/Transcoding'
+            - type: 'null'
+        startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        endedAt: { type: [string, 'null'], format: date-time }
+        lastEventAt: { $ref: '#/components/schemas/IsoDateTime' }
+        playDurationMs: { type: integer }
+        pauseDurationMs: { type: integer }
+        startPositionTicks: { type: [integer, 'null'] }
+        endPositionTicks: { type: [integer, 'null'] }
+        maxPositionTicks: { type: [integer, 'null'] }
+        runtimeTicks: { type: [integer, 'null'] }
+        isEstimated: { type: boolean, description: 'Valeurs estimées (import Jellystat, rattrapage).' }
+        hasGap: { type: boolean, description: 'Période non observée (redémarrage du backend), non comptée.' }
+        counted:
+          type: [boolean, 'null']
+          description: |
+            Visionnage compté dans les statistiques. `false` : lecture courte (sous la durée minimale) ;
+            `null` : non rattachée (en cours, utilisateur exclu, bibliothèque non suivie, session
+            masquée ou calcul en attente).
+        hiddenAt: { type: [string, 'null'], format: date-time, description: 'Date du masquage ; null si la session est visible.' }
+    UpdateHistorySessionRequest:
+      type: object
+      additionalProperties: false
+      required: [hidden]
+      properties:
+        hidden: { type: boolean }
+    UpdateHistorySessionResponse:
+      type: object
+      required: [session]
+      properties:
+        session: { $ref: '#/components/schemas/PlaybackSession' }
+    SessionIds:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items: { type: integer, minimum: 1 }
+    HideHistorySessionsRequest:
+      type: object
+      additionalProperties: false
+      required: [ids, hidden]
+      properties:
+        ids: { $ref: '#/components/schemas/SessionIds' }
+        hidden: { type: boolean }
+    HideHistorySessionsResponse:
+      type: object
+      required: [updated]
+      properties:
+        updated: { type: integer, minimum: 0, description: Sessions trouvées et traitées. }
+    DeleteHistorySessionsRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids: { $ref: '#/components/schemas/SessionIds' }
+    DeleteHistorySessionsResponse:
+      type: object
+      required: [deleted, skipped]
+      properties:
+        deleted: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0, description: Sessions en cours (ou en pause) ou inconnues, laissées. }
+    HistoryListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PlaybackSession' } }
+        total: { type: integer, minimum: 0, description: Nombre de sessions correspondant aux filtres, toutes pages confondues. }
+    HistoryWatch:
+      type: object
+      required: [key, watchId, completed, completion, completionEstimated, watchedAt, startedAt, playDurationMs, sessions]
+      properties:
+        key: { type: string, description: '`w<id du visionnage>`, ou `s<id de la session>` pour une session seule.', examples: [w412] }
+        watchId: { type: [integer, 'null'], description: Visionnage des statistiques ; `null` pour une session rattachée à aucun visionnage. }
+        completed:
+          type: [boolean, 'null']
+          description: |
+            Visionnage terminé selon la règle des statistiques (au moins `completionPercent` %, ou au plus
+            `completionRemainingMinutes` restantes avec 75 % vus) ; `null` sans visionnage calculé.
+        completion:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Part vue selon les statistiques ; `null` sans visionnage calculé ou sans durée connue.
+        completionEstimated:
+          type: boolean
+          description: |
+            `completion` est estimée (temps joué ÷ durée) faute de position : import Jellystat, rattrapage.
+            Sinon c'est la position la plus avancée ÷ durée.
+        startedAt: { type: string, format: date-time, description: Début de la première session affichée. }
+        watchedAt:
+          type: string
+          format: date-time
+          description: |
+            Date du visionnage selon le réglage `watchDate` : début de la première session affichée, ou
+            fin de la dernière (session en cours : son dernier événement). Le tri `startedAt` suit cette date.
+        playDurationMs: { type: integer, minimum: 0, description: Somme des durées des sessions affichées. }
+        sessions:
+          type: array
+          minItems: 1
+          description: Sessions retenues par les filtres, de la plus ancienne à la plus récente.
+          items: { $ref: '#/components/schemas/PlaybackSession' }
+    HistoryWatchListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/HistoryWatch' } }
+        total: { type: integer, minimum: 0, description: Nombre de visionnages correspondant aux filtres, toutes pages confondues. }
+    HistoryFiltersResponse:
+      type: object
+      required: [users, clients, playMethods]
+      properties:
+        users:
+          type: array
+          items:
+            type: object
+            required: [id, name, primaryImageTag]
+            properties:
+              id: { $ref: '#/components/schemas/JellyfinId' }
+              name: { type: string }
+              primaryImageTag: { type: [string, 'null'] }
+        clients: { type: array, items: { type: string } }
+        playMethods: { type: array, items: { type: string } }
+    HistoryDetailResponse:
+      type: object
+      required: [session, events]
+      properties:
+        session: { $ref: '#/components/schemas/PlaybackSession' }
+        events: { type: array, items: { $ref: '#/components/schemas/PlaybackEvent' }, description: Ordre chronologique. }
+
+    SyncJobName:
+      type: string
+      enum: [catalog_full, catalog_recent, activity_reconcile, stats_rebuild, backup]
+      description: |
+        `catalog_full` : catalogue complet (24 h) ; `catalog_recent` : nouveautés (1 h) ;
+        `activity_reconcile` : rattrapage par le journal d'activité (15 min) ; `stats_rebuild` :
+        reconstruction des statistiques (chaque nuit à 4 h, heure locale, par défaut ; heure modifiable) ;
+        `backup` : sauvegarde (à 3 h par défaut ; chaque nuit, chaque lundi ou le 1er du mois).
+    SyncRunStatus:
+      type: string
+      enum: [running, success, failed, interrupted]
+    SyncJob:
+      type: object
+      required: [name, label, enabled, schedule, intervalMinutes, intervalBounds, dailyHour, lastRunAt, nextRunAt, lastStatus, running, queued]
+      properties:
+        name: { $ref: '#/components/schemas/SyncJobName' }
+        label: { type: string }
+        enabled: { type: boolean, description: 'false : suspendue (lancement manuel toujours possible).' }
+        schedule: { type: string, enum: [interval, daily], description: '`interval` : fin + intervalle ; `daily` : chaque jour à `dailyHour`.' }
+        intervalMinutes: { type: integer }
+        intervalBounds:
+          type: object
+          required: [min, max]
+          properties:
+            min: { type: integer }
+            max: { type: integer }
+        dailyHour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: 'Heure locale (fuseau des statistiques) d''une tâche quotidienne ; null sinon.' }
+        lastRunAt: { type: [string, 'null'], format: date-time }
+        nextRunAt: { type: [string, 'null'], format: date-time }
+        lastStatus: { type: [string, 'null'], enum: [success, failed, interrupted, null] }
+        running: { type: boolean }
+        queued: { type: boolean }
+    BackupSettings:
+      type: object
+      required: [frequency, retention]
+      properties:
+        frequency: { type: string, enum: [daily, weekly, monthly], description: '`daily` : chaque nuit ; `weekly` : chaque lundi ; `monthly` : le 1er du mois.' }
+        retention: { type: integer, minimum: 1, maximum: 60, description: 'Sauvegardes gardées (leurs deux fichiers).' }
+    UpdateBackupSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        frequency: { type: string, enum: [daily, weekly, monthly] }
+        retention: { type: integer, minimum: 1, maximum: 60 }
+    BackupSettingsResponse:
+      type: object
+      required: [settings]
+      properties:
+        settings: { $ref: '#/components/schemas/BackupSettings' }
+    BackupFile:
+      type: object
+      required: [fileName, sizeBytes]
+      properties:
+        fileName: { type: string }
+        sizeBytes: { type: integer }
+    Backup:
+      type: object
+      required: [id, createdAt, beforeRestore, imported, beforeMigration, sql, jsonl]
+      properties:
+        id: { type: string, description: 'Nom commun des fichiers, sans extension.' }
+        createdAt: { $ref: '#/components/schemas/IsoDateTime' }
+        beforeRestore: { type: boolean, description: Sauvegarde de sécurité prise juste avant une restauration. }
+        imported: { type: boolean, description: 'Envoyée depuis une autre installation (assistant de premier lancement) ; date de réception.' }
+        beforeMigration: { type: boolean, description: "Prise au démarrage de l'image Docker, avant d'appliquer des migrations (SQL seul) ; jamais supprimée par la rotation." }
+        sql:
+          description: 'Toute la base, restaurable ; null si le fichier manque.'
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BackupFile'
+        jsonl:
+          description: 'Données lisibles, non restaurables ; null si le fichier manque.'
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BackupFile'
+    BackupFailure:
+      type: object
+      required: [createdAt, error]
+      properties:
+        createdAt: { $ref: '#/components/schemas/IsoDateTime' }
+        error: { type: [string, 'null'] }
+    RestoreStatus:
+      type: object
+      required: [state, step, backupCreatedAt, startedAt, finishedAt, rolledBack]
+      properties:
+        state: { type: string, enum: [running, succeeded, failed] }
+        step:
+          type: [string, 'null']
+          enum: [safety_backup, restore, migrate, stats, rollback, null]
+          description: Étape en cours, ou atteinte lors de l'échec ; null une fois réussie.
+        backupCreatedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        rolledBack: { type: boolean, description: 'Échec : la sauvegarde de sécurité a été rechargée.' }
+    RestoreDetail:
+      allOf:
+        - $ref: '#/components/schemas/RestoreStatus'
+        - type: object
+          required: [error, safetyBackupId]
+          properties:
+            error: { type: [string, 'null'] }
+            safetyBackupId: { type: [string, 'null'], description: 'Sauvegarde de sécurité prise avant la restauration.' }
+    HistoryImportStatus:
+      type: object
+      required: [pending, restore]
+      properties:
+        pending: { type: boolean, description: L'étape est encore proposée par l'assistant. }
+        restore:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/RestoreDetail'
+    RestoreBackupRequest:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm: { type: string, maxLength: 128, description: 'Nom de la base, recopié (`databaseName` de GET /backups).' }
+    MaintenanceStatus:
+      type: object
+      required: [active, restore]
+      properties:
+        active: { type: boolean }
+        restore:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/RestoreStatus'
+    BackupListResponse:
+      type: object
+      required: [settings, job, items, lastFailure, restore, databaseName]
+      properties:
+        settings: { $ref: '#/components/schemas/BackupSettings' }
+        job:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/SyncJob'
+        items: { type: array, items: { $ref: '#/components/schemas/Backup' } }
+        lastFailure:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BackupFailure'
+        restore:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/RestoreDetail'
+        databaseName: { type: string }
+    UpdateSyncJobRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        intervalMinutes: { type: integer, minimum: 1 }
+        dailyHour: { type: integer, minimum: 0, maximum: 23 }
+    UpdateSyncJobResponse:
+      type: object
+      required: [job]
+      properties:
+        job: { $ref: '#/components/schemas/SyncJob' }
+    ExclusionUser:
+      type: object
+      required: [id, name, primaryImageTag, isAdministrator, archived, excluded]
+      properties:
+        id: { $ref: '#/components/schemas/JellyfinId' }
+        name: { type: string }
+        primaryImageTag: { type: [string, 'null'], description: "Étiquette de la photo de profil dans Jellyfin (null : pas de photo)." }
+        isAdministrator: { type: boolean }
+        archived: { type: boolean, description: Compte supprimé de Jellyfin. }
+        excluded: { type: boolean }
+    ExclusionLibrary:
+      type: object
+      description: Bibliothèque présente dans Jellyfin. Les bibliothèques supprimées de Jellyfin ne sont pas listées et gardent leur état de suivi.
+      required: [id, name, collectionType, tracked, supported]
+      properties:
+        id: { $ref: '#/components/schemas/JellyfinId' }
+        name: { type: string }
+        collectionType: { type: [string, 'null'] }
+        tracked: { type: boolean }
+        supported: { type: boolean, description: 'false : jamais parcourue (audio, livres, listes de lecture…, décision D7).' }
+    ExclusionsResponse:
+      type: object
+      required: [users, libraries]
+      properties:
+        users: { type: array, items: { $ref: '#/components/schemas/ExclusionUser' } }
+        libraries: { type: array, items: { $ref: '#/components/schemas/ExclusionLibrary' } }
+    UpdateExclusionsRequest:
+      type: object
+      additionalProperties: false
+      required: [excludedUserIds, untrackedLibraryIds]
+      properties:
+        excludedUserIds: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/JellyfinId' } }
+        untrackedLibraryIds: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/JellyfinId' } }
+    UpdateExclusionsResponse:
+      allOf:
+        - $ref: '#/components/schemas/ExclusionsResponse'
+        - type: object
+          required: [rebuildRequested]
+          properties:
+            rebuildRequested: { type: boolean, description: 'Vrai si quelque chose a changé : reconstruction des statistiques demandée.' }
+    SyncStatusResponse:
+      type: object
+      required: [jobs]
+      properties:
+        jobs: { type: array, items: { $ref: '#/components/schemas/SyncJob' } }
+    SyncRun:
+      type: object
+      required: [id, jobName, trigger, startedAt, finishedAt, status, stats, error]
+      properties:
+        id: { type: integer }
+        jobName: { $ref: '#/components/schemas/SyncJobName' }
+        trigger: { type: string, enum: [schedule, manual, startup] }
+        startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        status: { $ref: '#/components/schemas/SyncRunStatus' }
+        stats: { description: Compteurs propres à chaque tâche. }
+        error: { type: [string, 'null'] }
+    SyncRunListResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SyncRun' } }
+    SyncRunRequestResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean, const: true }
+
+    ImportRun:
+      type: object
+      required: [id, source, fileName, mode, status, startedAt, finishedAt, report, canApply]
+      properties:
+        id: { type: integer }
+        source: { type: string, const: jellystat_jsonl }
+        fileName: { type: string }
+        mode: { type: string, enum: [dry_run, apply], description: '`dry_run` = simulation, `apply` = import réel.' }
+        status: { type: string, enum: [running, success, failed] }
+        startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        report: { description: 'Rapport : lignes lues, compteurs par table, fiches minimales, anomalies par code ; null pendant l''import.' }
+        canApply: { type: boolean, description: 'Simulation réussie dont le fichier est encore sur le serveur : import réel possible.' }
+    ImportIssue:
+      type: object
+      required: [lineNo, table, severity, code, message]
+      properties:
+        lineNo: { type: [integer, 'null'] }
+        table: { type: [string, 'null'] }
+        severity: { type: string, enum: [info, warning, error] }
+        code: { type: string }
+        message: { type: string }
+    ImportListResponse:
+      type: object
+      required: [items, current]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ImportRun' } }
+        current:
+          description: Import lancé depuis l'interface et en cours ; null sinon.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [mode, fileName, linesRead, totalLines, startedAt]
+              properties:
+                mode: { type: string, enum: [dry_run, apply] }
+                fileName: { type: string }
+                linesRead: { type: integer }
+                totalLines: { type: [integer, 'null'], description: 'Lignes du fichier : avancement = linesRead / totalLines.' }
+                startedAt: { $ref: '#/components/schemas/IsoDateTime' }
+    ImportUploadResponse:
+      type: object
+      required: [accepted, sha256]
+      properties:
+        accepted: { type: boolean, const: true }
+        sha256: { type: string, description: Empreinte SHA-256 de l'export décompressé. }
+    ImportDetailResponse:
+      type: object
+      required: [run, issues]
+      properties:
+        run: { $ref: '#/components/schemas/ImportRun' }
+        issues: { type: array, items: { $ref: '#/components/schemas/ImportIssue' } }
+
+    StatsMediaType:
+      type: string
+      enum: [Movie, Episode]
+    TopMediaType:
+      type: string
+      enum: [Movie, Series, Episode]
+    StatsGranularity:
+      type: string
+      enum: [hour, day, week, month, year]
+      default: day
+    StatsGroupBy:
+      type: string
+      enum: [none, library, mediaType, user]
+      default: none
+    StatsPeriod:
+      type: object
+      required: [from, to, since, timezone]
+      properties:
+        from: { type: [string, 'null'], format: date, description: null = sans limite. }
+        to: { type: [string, 'null'], format: date }
+        since: { type: [string, 'null'], format: date-time, description: Instant de début (24 heures glissantes) ou null. }
+        timezone: { type: string }
+    StatsCount:
+      type: object
+      required: [watchCount, totalPlayMs]
+      properties:
+        watchCount: { type: integer }
+        totalPlayMs: { type: integer }
+    StatsTotals:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [completedCount, userCount, itemCount, firstWatchedAt, lastWatchedAt]
+          properties:
+            completedCount: { type: integer, description: Visionnages retenus ayant atteint le seuil « terminé ». }
+            userCount: { type: integer }
+            itemCount: { type: integer, description: Médias distincts (films et épisodes). }
+            firstWatchedAt: { type: [string, 'null'], format: date-time }
+            lastWatchedAt: { type: [string, 'null'], format: date-time }
+    StatsMediaRef:
+      type: object
+      required: [id, name, type, seriesId, indexNumber, parentIndexNumber, productionYear, primaryImageTag, primaryBlurhash, isPlaceholder, archived]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string, description: 'Movie, Series, Season, Episode ou Other.' }
+        seriesId: { type: [string, 'null'] }
+        indexNumber: { type: [integer, 'null'] }
+        parentIndexNumber: { type: [integer, 'null'] }
+        productionYear: { type: [integer, 'null'] }
+        primaryImageTag: { type: [string, 'null'] }
+        primaryBlurhash: { type: [string, 'null'], description: Aperçu flou de l'affiche (blurhash Jellyfin). }
+        isPlaceholder: { type: boolean, description: Connu seulement par l'historique (supprimé de Jellyfin ou importé sans fiche). }
+        archived: { type: boolean }
+    StatsUserRef:
+      type: object
+      required: [id, name, primaryImageTag, archived]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        primaryImageTag: { type: [string, 'null'] }
+        archived: { type: boolean }
+    StatsOverviewResponse:
+      type: object
+      required: [period, totals, byMediaType, byLibrary]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        totals: { $ref: '#/components/schemas/StatsTotals' }
+        byMediaType:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StatsCount'
+              - type: object
+                required: [mediaType]
+                properties:
+                  mediaType: { type: string }
+        byLibrary:
+          description: Du plus grand temps de visionnage au plus petit ; « Bibliothèque inconnue » toujours en dernier.
+          type: array
+          items: { $ref: '#/components/schemas/LibraryShare' }
+    LibraryShare:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [libraryId, name]
+          properties:
+            libraryId:
+              description: '`null` : bibliothèque inconnue (média supprimé de Jellyfin, connu par l''import Jellystat).'
+              oneOf: [{ $ref: '#/components/schemas/JellyfinId' }, { type: 'null' }]
+            name: { type: string }
+    TopMediaEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [media, completedCount, userCount, lastWatchedAt]
+          properties:
+            media: { $ref: '#/components/schemas/StatsMediaRef' }
+            completedCount: { type: integer }
+            userCount: { type: integer }
+            lastWatchedAt: { type: [string, 'null'], format: date-time }
+    TopMediaResponse:
+      type: object
+      required: [period, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        items: { type: array, items: { $ref: '#/components/schemas/TopMediaEntry' } }
+    TopUserEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [user, completedCount, itemCount, lastWatchedAt]
+          properties:
+            user: { $ref: '#/components/schemas/StatsUserRef' }
+            completedCount: { type: integer }
+            itemCount: { type: integer }
+            lastWatchedAt: { type: [string, 'null'], format: date-time }
+    TopUsersResponse:
+      type: object
+      required: [period, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        items: { type: array, items: { $ref: '#/components/schemas/TopUserEntry' } }
+    SessionBreakdownEntry:
+      type: object
+      required: [key, sessionCount, totalPlayMs, userCount]
+      properties:
+        key: { type: [string, 'null'], description: Application ou méthode de lecture ; null si inconnue. }
+        sessionCount: { type: integer }
+        totalPlayMs: { type: integer }
+        userCount: { type: integer }
+    SessionBreakdownResponse:
+      type: object
+      required: [period, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        items: { type: array, items: { $ref: '#/components/schemas/SessionBreakdownEntry' } }
+    TimeseriesSeries:
+      type: object
+      required: [key, label, values]
+      properties:
+        key: { type: [string, 'null'], description: 'Bibliothèque, type ou utilisateur ; `all` sans regroupement ; null = inconnu.' }
+        label: { type: string }
+        values: { type: array, items: { $ref: '#/components/schemas/StatsCount' }, description: 'Une valeur par période, dans l''ordre de `periods`.' }
+    TimeseriesResponse:
+      type: object
+      required: [period, granularity, groupBy, periods, series]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        granularity: { $ref: '#/components/schemas/StatsGranularity' }
+        groupBy: { $ref: '#/components/schemas/StatsGroupBy' }
+        periods: { type: array, items: { type: string } }
+        series: { type: array, items: { $ref: '#/components/schemas/TimeseriesSeries' } }
+    HeatmapCell:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [dow, hour]
+          properties:
+            dow: { type: integer, minimum: 1, maximum: 7, description: 1 = lundi … 7 = dimanche. }
+            hour: { type: integer, minimum: 0, maximum: 23 }
+    HeatmapResponse:
+      type: object
+      required: [period, cells]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        cells:
+          type: array
+          items: { $ref: '#/components/schemas/HeatmapCell' }
+          description: Toujours 168 cases (lundi 0 h, lundi 1 h … dimanche 23 h) ; l'exemple n'en montre que deux.
+    ComparedPeriod:
+      type: object
+      required: [period, totals]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        totals: { $ref: '#/components/schemas/StatsTotals' }
+    CompareResponse:
+      type: object
+      required: [current, previous, change]
+      properties:
+        current: { $ref: '#/components/schemas/ComparedPeriod' }
+        previous: { $ref: '#/components/schemas/ComparedPeriod' }
+        change:
+          type: object
+          required: [watchCount, totalPlayMs, userCount, completedCount]
+          description: Évolution en %, null si la période précédente est vide.
+          properties:
+            watchCount: { type: [number, 'null'] }
+            totalPlayMs: { type: [number, 'null'] }
+            userCount: { type: [number, 'null'] }
+            completedCount: { type: [number, 'null'] }
+    GenreEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [genre]
+          properties:
+            genre: { type: string }
+    GenresResponse:
+      type: object
+      required: [period, items, withoutGenre]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        items: { type: array, items: { $ref: '#/components/schemas/GenreEntry' } }
+        withoutGenre: { $ref: '#/components/schemas/StatsCount' }
+    StatsWindow:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [key]
+          properties:
+            key: { type: string, enum: [today, last7Days, last30Days, all] }
+    EntityStats:
+      type: object
+      required: [timezone, totals, windows]
+      properties:
+        timezone: { type: string }
+        totals: { $ref: '#/components/schemas/StatsTotals' }
+        windows:
+          type: array
+          items: { $ref: '#/components/schemas/StatsWindow' }
+          description: Aujourd'hui, 7 derniers jours, 30 derniers jours (jour en cours compris), depuis toujours.
+    RecentlyAddedItem:
+      type: object
+      required: [id, name, type, indexNumber, parentIndexNumber, productionYear, dateCreated, libraryId, primaryImageTag, primaryBlurhash, series]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [Movie, Episode] }
+        indexNumber: { type: [integer, 'null'], description: Numéro de l'épisode. }
+        parentIndexNumber: { type: [integer, 'null'], description: Numéro de la saison. }
+        productionYear: { type: [integer, 'null'] }
+        dateCreated: { $ref: '#/components/schemas/IsoDateTime' }
+        libraryId: { type: [string, 'null'] }
+        primaryImageTag: { type: [string, 'null'] }
+        primaryBlurhash: { type: [string, 'null'] }
+        series:
+          description: Série de l'épisode (son affiche convient mieux qu'une vignette d'épisode) ; null pour un film.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name, primaryImageTag, primaryBlurhash]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                primaryImageTag: { type: [string, 'null'] }
+                primaryBlurhash: { type: [string, 'null'] }
+    Library:
+      type: object
+      required: [id, name, collectionType, primaryImageTag, isTracked, archived, watchCount, totalPlayMs, userCount, lastWatchedAt, lastWatchedTitle, itemCounts, sizeBytes, contentRuntimeMs]
+      properties:
+        id: { $ref: '#/components/schemas/JellyfinId' }
+        name: { type: string }
+        collectionType:
+          description: Type Jellyfin (`movies`, `tvshows`, `homevideos`, `books`, `playlists`…).
+          type: [string, 'null']
+        primaryImageTag: { type: [string, 'null'] }
+        isTracked: { type: boolean }
+        archived: { type: boolean }
+        watchCount:
+          description: Visionnages comptés sur la période.
+          type: integer
+        totalPlayMs: { type: integer }
+        userCount: { type: integer }
+        lastWatchedAt: { type: [string, 'null'], format: date-time }
+        lastWatchedTitle: { type: [string, 'null'], description: "Titre du dernier visionnage de la période : le film, ou la série d'un épisode." }
+        itemCounts:
+          type: object
+          additionalProperties: { type: integer }
+          description: Médias non archivés par type (Movie, Series, Season, Episode…).
+        sizeBytes: { type: integer, description: Taille des fichiers non archivés (octets). }
+        contentRuntimeMs: { type: integer, description: Durée du contenu, somme des durées des films et des épisodes non archivés (ms). }
+    CatalogEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [media, dateCreated, userCount, lastWatchedAt]
+          properties:
+            media: { $ref: '#/components/schemas/StatsMediaRef' }
+            dateCreated: { type: [string, 'null'], format: date-time, description: "Date d'ajout ; pour une série, celle de son dernier épisode présent si elle est plus récente (tri added)." }
+            userCount: { type: integer }
+            lastWatchedAt: { type: [string, 'null'], format: date-time }
+    CatalogResponse:
+      type: object
+      required: [period, total, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        total: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/CatalogEntry' } }
+    MediaStream:
+      type: object
+      required: [type, title, language, codec, isDefault, isExternal, videoRange, channels]
+      properties:
+        type: { type: string, description: 'Video, Audio, Subtitle…' }
+        title: { type: string, description: Libellé Jellyfin de la piste. }
+        language: { type: [string, 'null'] }
+        codec: { type: [string, 'null'] }
+        isDefault: { type: boolean }
+        isExternal: { type: boolean }
+        videoRange: { type: [string, 'null'], description: "Plage dynamique d'une piste vidéo (VideoRangeType de Jellyfin : SDR, HDR10, HDR10Plus, DOVI, DOVIWithHDR10…) ; null pour les autres pistes ou si inconnue." }
+        channels: { type: [integer, 'null'], description: "Nombre de canaux d'une piste audio (2 : stéréo, 6 : 5.1…) ; null pour les autres pistes ou si inconnu." }
+    MediaFile:
+      type: object
+      required: [fileName, sizeBytes, bitrate, container, width, height, streams]
+      properties:
+        fileName: { type: [string, 'null'], description: Nom du fichier seul (jamais le chemin). }
+        sizeBytes: { type: [integer, 'null'] }
+        bitrate: { type: [integer, 'null'] }
+        container: { type: [string, 'null'] }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+        streams: { type: array, items: { $ref: '#/components/schemas/MediaStream' } }
+    ItemDetailResponse:
+      type: object
+      required: [media, runtimeTicks, premiereDate, endDate, dateCreated, communityRating, officialRating, status, genres, backdropImageTag, library, series, file, content, replacedBy]
+      properties:
+        media: { $ref: '#/components/schemas/StatsMediaRef' }
+        runtimeTicks: { type: [integer, 'null'] }
+        premiereDate: { type: [string, 'null'], format: date-time }
+        endDate: { type: [string, 'null'], format: date-time }
+        dateCreated: { type: [string, 'null'], format: date-time }
+        communityRating: { type: [number, 'null'] }
+        officialRating: { type: [string, 'null'] }
+        status: { type: [string, 'null'], description: 'Série : Continuing ou Ended.' }
+        genres: { type: array, items: { type: string } }
+        backdropImageTag: { type: [string, 'null'] }
+        library:
+          oneOf: [{ type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }, { type: 'null' }]
+        series:
+          oneOf: [{ type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }, { type: 'null' }]
+        file:
+          oneOf: [{ $ref: '#/components/schemas/MediaFile' }, { type: 'null' }]
+        content:
+          oneOf:
+            - type: object
+              required: [seasonCount, episodeCount, sizeBytes]
+              properties: { seasonCount: { type: integer }, episodeCount: { type: integer }, sizeBytes: { type: integer } }
+            - type: 'null'
+        replacedBy:
+          description: 'Fiche supprimée de Jellyfin puis recréée : celle qui la remplace, où ses lectures ont été déplacées (`seriesId` : série de l''épisode qui remplace).'
+          oneOf:
+            - type: object
+              required: [id, name, type, seriesId]
+              properties: { id: { type: string }, name: { type: string }, type: { type: string }, seriesId: { type: [string, 'null'] } }
+            - type: 'null'
+    MergeItemRequest:
+      type: object
+      required: [targetId]
+      properties:
+        targetId: { type: string, pattern: '^[0-9a-f]{32}$', description: 'Fiche présente dans Jellyfin, du même type.' }
+    MergeItemResponse:
+      type: object
+      required: [movedSessions, unmatchedSessions]
+      properties:
+        movedSessions: { type: integer, description: 'Lectures déplacées vers la nouvelle fiche.' }
+        unmatchedSessions: { type: integer, description: 'Lectures restées sur l''ancienne fiche (épisodes sans équivalent).' }
+    EpisodeEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [id, name, indexNumber, parentIndexNumber, runtimeTicks, premiereDate, isPlaceholder, archived, userCount, lastWatchedAt]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            indexNumber: { type: [integer, 'null'] }
+            parentIndexNumber: { type: [integer, 'null'] }
+            runtimeTicks: { type: [integer, 'null'] }
+            premiereDate: { type: [string, 'null'], format: date-time }
+            isPlaceholder: { type: boolean }
+            archived: { type: boolean }
+            userCount: { type: integer }
+            lastWatchedAt: { type: [string, 'null'], format: date-time }
+    SeriesEpisodesResponse:
+      type: object
+      required: [episodeCount, seasons, progress]
+      properties:
+        episodeCount: { type: integer, description: Épisodes présents dans Jellyfin. }
+        seasons:
+          type: array
+          items:
+            type: object
+            required: [id, name, indexNumber, episodes]
+            properties:
+              id: { type: [string, 'null'] }
+              name: { type: string }
+              indexNumber: { type: [integer, 'null'] }
+              episodes: { type: array, items: { $ref: '#/components/schemas/EpisodeEntry' } }
+        progress:
+          type: array
+          items:
+            type: object
+            required: [user, watchedEpisodes, completedEpisodes, totalPlayMs, lastEpisode, lastWatchedAt]
+            properties:
+              user: { $ref: '#/components/schemas/StatsUserRef' }
+              watchedEpisodes: { type: integer }
+              completedEpisodes: { type: integer }
+              totalPlayMs: { type: integer }
+              lastEpisode:
+                oneOf:
+                  - type: object
+                    required: [id, name, indexNumber, parentIndexNumber]
+                    properties: { id: { type: string }, name: { type: string }, indexNumber: { type: [integer, 'null'] }, parentIndexNumber: { type: [integer, 'null'] } }
+                  - type: 'null'
+              lastWatchedAt: { type: [string, 'null'], format: date-time }
+    LibraryListResponse:
+      type: object
+      required: [period, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        items: { type: array, items: { $ref: '#/components/schemas/Library' } }
+    RecentlyAddedResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecentlyAddedItem' } }
+    StatsUserDetail:
+      allOf:
+        - $ref: '#/components/schemas/StatsUserRef'
+        - type: object
+          required: [isAdministrator, excludedFromStats]
+          properties:
+            isAdministrator: { type: boolean }
+            excludedFromStats: { type: boolean }
+    UserStatsResponse:
+      allOf:
+        - $ref: '#/components/schemas/EntityStats'
+        - type: object
+          required: [user]
+          properties:
+            user: { $ref: '#/components/schemas/StatsUserDetail' }
+    UserRank:
+      type: object
+      description: Rang sur la période (1 = premier ; ex aequo au même rang) ; null sans visionnage compté.
+      required: [duration, plays]
+      properties:
+        duration: { type: [integer, 'null'], minimum: 1, description: Par temps de visionnage. }
+        plays: { type: [integer, 'null'], minimum: 1, description: Par nombre de visionnages. }
+    UserListEntry:
+      allOf:
+        - $ref: '#/components/schemas/StatsCount'
+        - type: object
+          required: [user, completedCount, itemCount, lastWatchedAt, rank]
+          properties:
+            user: { $ref: '#/components/schemas/StatsUserDetail' }
+            completedCount: { type: integer }
+            itemCount: { type: integer, description: Médias distincts (films et épisodes). }
+            lastWatchedAt: { type: [string, 'null'], format: date-time, description: Fin du dernier visionnage compté sur la période. }
+            rank: { $ref: '#/components/schemas/UserRank' }
+    UserListResponse:
+      type: object
+      required: [period, activeUserCount, items]
+      properties:
+        period: { $ref: '#/components/schemas/StatsPeriod' }
+        activeUserCount: { type: integer, description: Utilisateurs ayant au moins un visionnage compté (= totals.userCount de /stats/overview). }
+        items: { type: array, items: { $ref: '#/components/schemas/UserListEntry' } }
+    ItemStatsResponse:
+      allOf:
+        - $ref: '#/components/schemas/EntityStats'
+        - type: object
+          required: [media]
+          properties:
+            media: { $ref: '#/components/schemas/StatsMediaRef' }
+    LibraryStatsResponse:
+      allOf:
+        - $ref: '#/components/schemas/EntityStats'
+        - type: object
+          required: [library, itemCounts, sizeBytes]
+          properties:
+            library:
+              type: object
+              required: [id, name, collectionType, isTracked, archived]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                collectionType: { type: [string, 'null'] }
+                isTracked: { type: boolean }
+                archived: { type: boolean }
+            itemCounts:
+              type: object
+              additionalProperties: { type: integer }
+              description: Médias non archivés par type (Movie, Series, Season, Episode…).
+            sizeBytes: { type: integer, description: Taille des fichiers non archivés (octets). }
+

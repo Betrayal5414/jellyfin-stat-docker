@@ -1,0 +1,27 @@
+meta {
+  name: Import d'une simulation inconnue refusé
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/imports/999999999/apply
+  body: none
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+docs {
+  `POST /imports/{id}/apply` lance l'import réel d'une simulation réussie dont le fichier est encore
+  sur le serveur (`canApply` dans « Liste des imports »). Ici, une simulation inconnue : refus (400).
+  Cette collection ne lance jamais d'import réel.
+}
+
+tests {
+  test("l'import est refusé", function() {
+    expect(res.status).to.equal(400);
+  });
+}

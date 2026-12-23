@@ -1,0 +1,46 @@
+@if (loading()) {
+  <div class="mt-3 skeletons" aria-busy="true">
+    @for (slot of [1, 2, 3, 4, 5, 6]; track slot) {
+      <p-skeleton height="9rem" />
+    }
+  </div>
+} @else if (rows().length === 0) {
+  <p class="py-4 text-center text-muted-color">{{ emptyMessage() }}</p>
+} @else {
+  <p-carousel
+    class="mt-3"
+    [value]="rows()"
+    [numVisible]="6"
+    [numScroll]="6"
+    [responsiveOptions]="responsiveOptions"
+    [showIndicators]="rows().length > 6"
+    [prevButtonProps]="prevButtonProps"
+    [nextButtonProps]="nextButtonProps"
+    [attr.aria-label]="carouselLabel()"
+  >
+    <ng-template #item let-item>
+      <div class="tile" (mouseenter)="hovered.set(item.id)" (mouseleave)="hovered.set(null)">
+        <app-poster
+          [src]="imageUrl(item)"
+          [blurhash]="item.series?.primaryBlurhash ?? item.primaryBlurhash"
+          [highlighted]="hovered() === item.id"
+        />
+        <p class="tile__title" [title]="caption(item)">
+          @if (route(item); as link) {
+            <a class="tile__link" [routerLink]="link">{{ item.series?.name ?? item.name }}</a>
+          } @else {
+            {{ item.series?.name ?? item.name }}
+          }
+        </p>
+        <p class="tile__meta">
+          @if (item.series && item.parentIndexNumber !== null && item.indexNumber !== null) {
+            S{{ item.parentIndexNumber }} · É{{ item.indexNumber }} ·
+          } @else if (item.productionYear) {
+            {{ item.productionYear }} ·
+          }
+          {{ item.dateCreated | relativeTime }}
+        </p>
+      </div>
+    </ng-template>
+  </p-carousel>
+}

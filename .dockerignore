@@ -1,0 +1,25 @@
+# Contexte de construction de l'image : seulement les sources utiles.
+.git
+.github
+.angular
+.superpowers
+.vscode
+.release
+node_modules
+backend/node_modules
+dist
+backend/dist
+backend/coverage
+backend/logs
+backend/backups
+backend/imports
+coverage
+doc
+deploy
+bruno
+**/.env
+**/.env.*
+!**/.env.example
+*.jsonl
+release-*.tar.gz
+publication

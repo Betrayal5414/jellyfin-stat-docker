@@ -1,0 +1,52 @@
+<div class="controls">
+  <div class="control">
+    <span class="control__label" id="evolution-barres">Barres</span>
+    <p-selectbutton appSelectionPill
+      class="max-sm:w-full"
+      styleClass="max-sm:flex-auto max-sm:text-sm"
+      [pt]="phoneButtons"
+      [options]="barOptions()"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [ngModel]="barsShown()"
+      (ngModelChange)="bars.set($event)"
+      ariaLabelledBy="evolution-barres"
+    />
+  </div>
+  <div class="control">
+    <span class="control__label" id="evolution-mesure">Mesure</span>
+    <p-selectbutton appSelectionPill
+      class="max-sm:w-full"
+      styleClass="max-sm:flex-auto max-sm:text-sm"
+      [pt]="phoneButtons"
+      [options]="metricOptions"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [ngModel]="metric()"
+      (ngModelChange)="metric.set($event)"
+      ariaLabelledBy="evolution-mesure"
+    />
+  </div>
+</div>
+
+<div class="grid grid-cols-1 gap-6">
+  @for (chart of charts; track chart.id) {
+    <p-card
+      role="region"
+      [attr.aria-labelledby]="'evolution-' + chart.id"
+      [header]="chart.title"
+      [pt]="{ title: { id: 'evolution-' + chart.id, role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-trend-chart
+        class="mt-10"
+        [data]="chart.data.value()"
+        [metric]="metric()"
+        [loading]="chart.data.isLoading() || !chart.data.hasValue()"
+        [tableId]="'tableau-evolution-' + chart.id"
+        [title]="chart.title"
+      />
+    </p-card>
+  }
+</div>

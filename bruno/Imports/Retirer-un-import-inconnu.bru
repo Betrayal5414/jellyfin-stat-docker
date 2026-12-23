@@ -1,0 +1,27 @@
+meta {
+  name: Retirer un import inconnu
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/imports/999999999
+  body: none
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+docs {
+  `DELETE /imports/{id}` retire un import de la liste (204) ; les lectures importées restent. Pour ne
+  rien retirer en lançant la collection, cette requête vise un identifiant inconnu : 404.
+}
+
+tests {
+  test("un import inconnu répond 404", function() {
+    expect(res.status).to.equal(404);
+    expect(res.body.error.code).to.equal("NOT_FOUND");
+  });
+}

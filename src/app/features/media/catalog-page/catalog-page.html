@@ -1,0 +1,106 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-semibold">{{ heading() }}</h1>
+  <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
+    <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey()" [collectionType]="isSeries() ? 'tvshows' : 'movies'" />
+    <app-period-picker [(range)]="period" [storageKey]="periodKey()" />
+  </div>
+</div>
+
+<p-card
+  class="mb-6"
+  role="region"
+  aria-labelledby="titre-top"
+  header="Les plus regardés"
+  subheader="Sur la période choisie"
+  [pt]="{ title: { id: 'titre-top', role: 'heading', 'aria-level': 2 } }"
+>
+  @if (top.isLoading()) {
+    <!-- Squelettes à la place des affiches, entre les deux flèches. -->
+    <div class="top-skeletons" aria-busy="true" [style.grid-template-columns]="'repeat(' + topPerPage() + ', minmax(0, 1fr))'">
+      @for (slot of topSkeletons(); track slot) {
+        <p-skeleton height="14rem" />
+      }
+    </div>
+  } @else if (topItems().length === 0) {
+    <p class="py-4 text-center text-muted-color">Aucun visionnage sur cette période.</p>
+  } @else {
+    <!-- Autant d'affiches par page que la largeur en permet (deux au moins sur un téléphone).
+         flex-grow 0 : avec moins d'affiches que la place n'en permet, chacune garde la largeur d'une
+         colonne au lieu de s'étirer (p-carousel pose « flex: 1 0 … » sur chaque élément). -->
+    <p-carousel
+      [value]="topItems()"
+      [numVisible]="topPerPage()"
+      [numScroll]="topPerPage()"
+      [showIndicators]="topIndicators()"
+      [pt]="{ item: { style: { 'flex-grow': '0' } } }"
+      [prevButtonProps]="prevButtonProps"
+      [nextButtonProps]="nextButtonProps"
+      aria-label="Carrousel des plus regardés"
+    >
+      <ng-template #item let-entry>
+        <div class="slide">
+          <span class="sr-only">{{ entry.rank }}. </span>
+          <app-media-card [media]="entry.media" [meta]="meta(entry)" />
+        </div>
+      </ng-template>
+    </p-carousel>
+  }
+</p-card>
+
+<p-card
+  role="region"
+  aria-labelledby="titre-catalogue"
+  header="Catalogue"
+  [pt]="{ title: { id: 'titre-catalogue', role: 'heading', 'aria-level': 2 } }"
+>
+  <div class="toolbar">
+    <p-iconfield class="toolbar__search">
+      <p-inputicon class="ti ti-search" aria-hidden="true" />
+      <input
+        pInputText
+        [fluid]="true"
+        type="search"
+        [ngModel]="searchText()"
+        (ngModelChange)="searchText.set($event)"
+        placeholder="Rechercher un titre"
+        [attr.aria-label]="isSeries() ? 'Rechercher une série' : 'Rechercher un film'"
+        maxlength="100"
+      />
+    </p-iconfield>
+    <p-select [options]="sortOptions" optionLabel="label" optionValue="value" [ngModel]="sort()" (ngModelChange)="sort.set($event)" ariaLabel="Trier par" />
+    <div class="toolbar__deleted">
+      <p-toggleswitch inputId="medias-supprimes" [ngModel]="includeDeleted()" (ngModelChange)="includeDeleted.set($event)" />
+      <label for="medias-supprimes">Afficher les médias supprimés</label>
+    </div>
+  </div>
+
+  <!-- Annonce le nombre de résultats aux lecteurs d'écran quand il change. -->
+  <p class="mb-3 text-muted-color" aria-live="polite">{{ summary() }}</p>
+
+  <!-- Zone mesurée : sa largeur fixe le nombre de colonnes et la taille des pages. -->
+  <div #area>
+    @if (catalog.isLoading() && items().length === 0) {
+      <div class="grid" aria-busy="true" [style.grid-template-columns]="gridColumns()">
+        @for (slot of skeletons(); track slot) {
+          <p-skeleton height="16rem" />
+        }
+      </div>
+    } @else if (items().length > 0) {
+      <ul class="grid" [attr.aria-busy]="catalog.isLoading()" [style.grid-template-columns]="gridColumns()">
+        @for (entry of items(); track entry.media.id) {
+          <li><app-media-card [media]="entry.media" [meta]="meta(entry)" /></li>
+        }
+      </ul>
+      @if (total() > pageSize()) {
+        <p-paginator
+          [first]="first()"
+          [rows]="pageSize()"
+          [totalRecords]="total()"
+          [showCurrentPageReport]="true"
+          currentPageReportTemplate="{first} à {last} sur {totalRecords}"
+          (onPageChange)="changePage($event)"
+        />
+      }
+    }
+  </div>
+</p-card>

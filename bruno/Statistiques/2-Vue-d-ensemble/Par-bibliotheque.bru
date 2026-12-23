@@ -1,0 +1,30 @@
+meta {
+  name: Par bibliothèque (30 derniers jours)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/stats/overview?from={{last30From}}&to={{today}}
+  body: none
+  auth: none
+}
+
+docs {
+  La vue d'ensemble répartit aussi les visionnages par bibliothèque (`byLibrary`) : du plus grand
+  temps de visionnage au plus petit. « Bibliothèque inconnue » (`libraryId` nul) regroupe les
+  visionnages de médias supprimés de Jellyfin, connus seulement par l'import Jellystat ; elle est
+  toujours en dernier.
+}
+
+tests {
+  test("la répartition par bibliothèque est cohérente avec les totaux", function() {
+    expect(res.status).to.equal(200);
+    const parts = res.body.byLibrary;
+    expect(parts).to.be.an("array");
+    const sum = parts.reduce(function(s, p) { return s + p.watchCount; }, 0);
+    expect(sum).to.equal(res.body.totals.watchCount);
+    const unknown = parts.findIndex(function(p) { return p.libraryId === null; });
+    if (unknown >= 0) expect(unknown).to.equal(parts.length - 1);
+  });
+}

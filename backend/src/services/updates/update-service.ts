@@ -1,0 +1,454 @@
+import type {
+  UpdateInstallDto,
+  UpdateInstallState,
+  UpdateReleaseDto,
+  UpdateStatusResponse,
+  UpdatesUnavailableReason,
+} from '@contracts';
+import { createPublicKey, verify } from 'node:crypto';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+import type { AppEnv, DataSource, DeployMode } from '../../config/env.js';
+import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
+import type { Logger } from '../../lib/logger.js';
+import type { SettingsStore } from '../settings/jellyfin-connection.js';
+import type { GithubRelease, GithubReleasesClient } from './github-releases.js';
+import { END_MARKER, INSTALL_ENTRY, type InstallLauncher } from './install-launcher.js';
+import { isNewer, stripV } from './versions.js';
+
+/** Dépôt et jeton (chiffré), saisis dans Paramètres → À propos. */
+export const UPDATES_SETTINGS_KEY = 'updates.github';
+/** Dernière vérification et dernière installation. */
+export const UPDATES_STATE_KEY = 'updates.state';
+
+export const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** Taille maximale de l'archive (la même que pour le déploiement par SSH). */
+const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024;
+const MAX_SMALL_FILE_BYTES = 4 * 1024;
+/** Une installation sans fin écrite au bout de ce délai est considérée comme échouée. */
+const INSTALL_TIMEOUT_MS = 30 * 60_000;
+const LOG_TAIL_LINES = 20;
+
+const settingsSchema = z.object({ repository: z.string(), tokenEncrypted: z.string().optional(), updatedAt: z.string().optional() }).loose();
+
+const releaseSchema = z.object({
+  tag: z.string(),
+  body: z.string(),
+  publishedAt: z.string().nullable(),
+  htmlUrl: z.string(),
+  assets: z.array(z.object({ id: z.number(), name: z.string(), size: z.number() })),
+});
+
+const installSchema = z.object({
+  state: z.enum(['downloading', 'verifying', 'installing', 'succeeded', 'failed']),
+  tag: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string().nullable(),
+  message: z.string().nullable(),
+  logTail: z.array(z.string()),
+  log: z.string().nullable(),
+});
+
+const stateSchema = z
+  .object({
+    lastCheckAt: z.string().nullable().optional(),
+    lastError: z.string().nullable().optional(),
+    latest: releaseSchema.nullable().optional(),
+    install: installSchema.nullable().optional(),
+  })
+  .loose();
+
+type StoredState = z.infer<typeof stateSchema>;
+type StoredInstall = z.infer<typeof installSchema>;
+
+export type UpdateErrorCode = 'unavailable' | 'not_configured' | 'busy' | 'no_update' | 'not_installable';
+
+export class UpdateError extends Error {
+  constructor(
+    readonly code: UpdateErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'UpdateError';
+  }
+}
+
+export interface UpdateServiceDeps {
+  settings: SettingsStore;
+  secretKey: Buffer;
+  client: GithubReleasesClient;
+  appEnv: AppEnv;
+  dataSource: DataSource;
+  /**
+   * `docker` : image publique, mise à jour en téléchargeant la nouvelle image. Les versions se lisent dans
+   * le dépôt public inscrit dans l'image, sans jeton ; rien ne s'installe depuis l'interface. `server` par défaut.
+   */
+  deployMode?: DeployMode;
+  /** Dossier d'installation (`null` hors d'une installation). */
+  appHome: string | null;
+  /** Version en service (`0.8`). */
+  currentVersion: string;
+  /** Dépôt inscrit dans l'archive de la version installée ; prioritaire sur le dépôt saisi. */
+  detectedRepository: string | null;
+  /** Clé publique de signature (PEM) ; vide : installation impossible. */
+  publicKeyPem: string;
+  launcher: InstallLauncher;
+  logger: Logger;
+  now?: () => Date;
+  /** Intervalle des vérifications automatiques (6 h par défaut). */
+  checkIntervalMs?: number;
+  /** Délai de la première vérification après le démarrage (1 min par défaut). */
+  firstCheckDelayMs?: number;
+  /** Intervalle de relecture du journal pendant une installation (5 s par défaut). */
+  watchIntervalMs?: number;
+}
+
+/** Noms des fichiers joints à une Release par GitHub Actions (deploy.yml). */
+export function releaseAssetNames(tag: string) {
+  const archive = `release-${tag}.tar.gz`;
+  return { archive, checksum: `${archive}.sha256`, signature: `${archive}.sha256.sig` };
+}
+
+/** Message lisible pour un code de sortie de `ssh-entry.sh` ou `install-release.sh`. */
+export function exitMessage(code: number): string {
+  switch (code) {
+    case 0:
+      return 'Installation terminée.';
+    case 3:
+      return 'Une autre installation était déjà en cours.';
+    case 4:
+      return 'Cette version est déjà présente dans le dossier des versions (installation précédente interrompue ?).';
+    case 5:
+      return "L'archive ne correspond pas à la version attendue.";
+    case 10:
+      return 'Node introuvable sur le serveur (nvm).';
+    case 11:
+      return 'Configuration partagée (shared/.env) introuvable.';
+    case 12:
+      return 'La version de Node demandée par cette version n’est pas installée (voir le journal).';
+    case 20:
+      return 'La nouvelle version ne répondait pas : retour automatique à la version précédente.';
+    default:
+      return `L'installation a échoué (code ${code}) : voir le journal ci-dessous.`;
+  }
+}
+
+/**
+ * Mises à jour proposées par l'application (phase 27, décision D15) : lecture des Releases GitHub du
+ * dépôt, vérification de la signature et de l'empreinte de l'archive, puis installation par le script
+ * habituel (`bin/ssh-entry.sh`) lancé dans une unité systemd à part, qui survit au redémarrage du service.
+ */
+export class UpdateService {
+  private readonly now: () => Date;
+  private checkTimer: NodeJS.Timeout | null = null;
+  private firstTimer: NodeJS.Timeout | null = null;
+  private watchTimer: NodeJS.Timeout | null = null;
+  private running: Promise<void> | null = null;
+
+  constructor(private readonly deps: UpdateServiceDeps) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  private unavailableReason(): UpdatesUnavailableReason | null {
+    if (this.deps.dataSource === 'demo') return 'demo';
+    if (this.isDocker) return 'docker';
+    if (this.deps.appEnv !== 'production') return 'not_production';
+    if (!this.deps.appHome) return 'install_not_found';
+    if (!this.deps.publicKeyPem.trim()) return 'signing_key_missing';
+    return null;
+  }
+
+  private get isDocker(): boolean {
+    return this.deps.deployMode === 'docker';
+  }
+
+  private async readSettings() {
+    const parsed = settingsSchema.safeParse(await this.deps.settings.get(UPDATES_SETTINGS_KEY));
+    return parsed.success ? parsed.data : null;
+  }
+
+  private async readState(): Promise<StoredState> {
+    const parsed = stateSchema.safeParse(await this.deps.settings.get(UPDATES_STATE_KEY));
+    return parsed.success ? parsed.data : {};
+  }
+
+  private async writeState(change: Partial<StoredState>): Promise<void> {
+    await this.deps.settings.set(UPDATES_STATE_KEY, { ...(await this.readState()), ...change });
+  }
+
+  private async setInstall(install: StoredInstall): Promise<void> {
+    await this.writeState({ install });
+  }
+
+  async saveSettings(input: { repository?: string; token?: string }): Promise<void> {
+    if (this.isDocker) throw new UpdateError('unavailable', 'Installation Docker : aucun réglage à saisir, le dépôt public est inscrit dans l’image.');
+    const current = await this.readSettings();
+    // Dépôt connu de la version installée : celui saisi n'est qu'un repli (versions sans cette information).
+    const repository = input.repository ?? current?.repository ?? this.deps.detectedRepository ?? '';
+    if (!this.deps.detectedRepository && !REPOSITORY_PATTERN.test(repository)) {
+      throw new UpdateError('not_configured', 'Dépôt attendu sous la forme propriétaire/dépôt.');
+    }
+    const tokenEncrypted = input.token ? encryptSecret(input.token, this.deps.secretKey) : current?.tokenEncrypted;
+    await this.deps.settings.set(UPDATES_SETTINGS_KEY, {
+      repository,
+      ...(tokenEncrypted ? { tokenEncrypted } : {}),
+      updatedAt: this.now().toISOString(),
+    });
+    // Nouveau dépôt ou nouveau jeton : la dernière vérification ne vaut plus.
+    await this.writeState({ latest: null, lastError: null, lastCheckAt: null });
+  }
+
+  private repositoryOf(settings: { repository: string } | null): string | null {
+    return this.deps.detectedRepository ?? (settings?.repository && REPOSITORY_PATTERN.test(settings.repository) ? settings.repository : null);
+  }
+
+  private async credentials(): Promise<{ repository: string; token: string }> {
+    const settings = await this.readSettings();
+    const repository = this.repositoryOf(settings);
+    if (!repository || !settings?.tokenEncrypted) {
+      throw new UpdateError('not_configured', 'Dépôt GitHub ou jeton non renseigné (Paramètres → À propos).');
+    }
+    try {
+      return { repository, token: decryptSecret(settings.tokenEncrypted, this.deps.secretKey) };
+    } catch {
+      throw new UpdateError('not_configured', 'Le jeton enregistré ne peut pas être déchiffré (APP_SECRET_KEY modifiée ?) : saisissez-le à nouveau.');
+    }
+  }
+
+  /** Installation Docker : dépôt public inscrit dans l'image, lu sans jeton. */
+  private publicRepository(): { repository: string; token: null } {
+    if (!this.deps.detectedRepository) throw new UpdateError('not_configured', 'Dépôt des versions inconnu : cette image n’a pas été construite par la publication officielle.');
+    return { repository: this.deps.detectedRepository, token: null };
+  }
+
+  /** Interroge GitHub et garde la dernière Release. Les erreurs sont enregistrées, pas levées (sauf configuration absente). */
+  async check(): Promise<void> {
+    const { repository, token } = this.isDocker ? this.publicRepository() : await this.credentials();
+    const checkedAt = this.now().toISOString();
+    try {
+      const latest = await this.deps.client.latest(repository, token);
+      await this.writeState({ latest, lastCheckAt: checkedAt, lastError: null });
+      if (latest && isNewer(latest.tag, this.deps.currentVersion)) {
+        this.deps.logger.info({ version: stripV(latest.tag) }, 'nouvelle version disponible');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.deps.logger.warn({ err: error }, 'vérification des mises à jour impossible');
+      await this.writeState({ lastCheckAt: checkedAt, lastError: message });
+    }
+  }
+
+  private toRelease(latest: GithubRelease): UpdateReleaseDto {
+    const names = releaseAssetNames(latest.tag);
+    const has = (name: string) => latest.assets.some((asset) => asset.name === name);
+    return {
+      tag: latest.tag,
+      version: stripV(latest.tag),
+      notes: latest.body,
+      publishedAt: latest.publishedAt,
+      url: latest.htmlUrl,
+      installable: has(names.archive) && has(names.checksum) && has(names.signature),
+    };
+  }
+
+  private toInstall(install: StoredInstall): UpdateInstallDto {
+    return {
+      state: install.state,
+      version: stripV(install.tag),
+      startedAt: install.startedAt,
+      finishedAt: install.finishedAt,
+      message: install.message,
+      logTail: install.logTail,
+    };
+  }
+
+  async status(): Promise<UpdateStatusResponse> {
+    await this.reconcile();
+    const [settings, state] = await Promise.all([this.readSettings(), this.readState()]);
+    const latest = state.latest ? this.toRelease(state.latest) : null;
+    const reason = this.unavailableReason();
+    return {
+      available: reason === null,
+      unavailableReason: reason,
+      currentVersion: this.deps.currentVersion,
+      repository: this.repositoryOf(settings),
+      repositoryDetected: this.deps.detectedRepository !== null,
+      hasToken: Boolean(settings?.tokenEncrypted),
+      lastCheckAt: state.lastCheckAt ?? null,
+      lastError: state.lastError ?? null,
+      latest,
+      updateAvailable: latest !== null && isNewer(latest.tag, this.deps.currentVersion),
+      install: state.install ? this.toInstall(state.install) : null,
+    };
+  }
+
+  private isBusy(install: StoredInstall | null | undefined): boolean {
+    return install !== null && install !== undefined && ['downloading', 'verifying', 'installing'].includes(install.state);
+  }
+
+  /**
+   * Lance l'installation de la dernière version (le mot de passe est vérifié avant, par le contrôleur).
+   * Téléchargement et contrôles se font en arrière-plan ; l'état se lit par `status()`.
+   */
+  async startInstall(): Promise<void> {
+    const reason = this.unavailableReason();
+    if (reason) throw new UpdateError('unavailable', 'Les mises à jour depuis l’interface ne sont pas possibles sur cette installation.');
+    const state = await this.readState();
+    if (this.isBusy(state.install) || this.running) throw new UpdateError('busy', 'Une mise à jour est déjà en cours.');
+    const latest = state.latest;
+    if (!latest || !isNewer(latest.tag, this.deps.currentVersion)) throw new UpdateError('no_update', 'Aucune version plus récente à installer.');
+    if (!this.toRelease(latest).installable) throw new UpdateError('not_installable', "Cette version n'a pas d'archive signée jointe : elle ne peut pas être installée depuis l'interface.");
+    const credentials = await this.credentials();
+    await this.setInstall({ state: 'downloading', tag: latest.tag, startedAt: this.now().toISOString(), finishedAt: null, message: null, logTail: [], log: null });
+    this.running = this.runInstall(latest, credentials).finally(() => {
+      this.running = null;
+    });
+  }
+
+  private async fail(install: StoredInstall, message: string, logTail: string[] = []): Promise<void> {
+    this.deps.logger.warn({ version: install.tag, message }, 'mise à jour échouée');
+    await this.setInstall({ ...install, state: 'failed', finishedAt: this.now().toISOString(), message, logTail });
+  }
+
+  private async runInstall(latest: GithubRelease, { repository, token }: { repository: string; token: string }): Promise<void> {
+    const appHome = this.deps.appHome!;
+    const names = releaseAssetNames(latest.tag);
+    const asset = (name: string) => latest.assets.find((entry) => entry.name === name)!;
+    const dir = join(appHome, 'releases', '.downloads');
+    let install: StoredInstall = { state: 'downloading', tag: latest.tag, startedAt: this.now().toISOString(), finishedAt: null, message: null, logTail: [], log: null };
+    try {
+      await rm(dir, { recursive: true, force: true });
+      await mkdir(dir, { recursive: true });
+
+      // 1. Empreinte et signature : la signature porte sur le fichier d'empreinte.
+      const checksum = await this.deps.client.fetchAsset(repository, token, asset(names.checksum).id, MAX_SMALL_FILE_BYTES);
+      const signature = await this.deps.client.fetchAsset(repository, token, asset(names.signature).id, MAX_SMALL_FILE_BYTES);
+      install = { ...install, state: 'verifying' };
+      await this.setInstall(install);
+      if (!verify(null, checksum, createPublicKey(this.deps.publicKeyPem), signature)) {
+        await this.fail(install, "Signature invalide : l'archive n'a pas été publiée avec la clé de signature attendue. Rien n'a été installé.");
+        return;
+      }
+      const expected = /^([a-f0-9]{64})\s+\*?(\S+)\s*$/m.exec(checksum.toString('utf8'));
+      if (!expected || expected[2] !== names.archive) {
+        await this.fail(install, "Fichier d'empreinte illisible. Rien n'a été installé.");
+        return;
+      }
+
+      // 2. Archive, puis comparaison de son empreinte avec celle qui est signée.
+      install = { ...install, state: 'downloading' };
+      await this.setInstall(install);
+      const archivePath = join(dir, names.archive);
+      const downloaded = await this.deps.client.downloadAsset(repository, token, asset(names.archive).id, archivePath, MAX_ARCHIVE_BYTES);
+      install = { ...install, state: 'verifying' };
+      await this.setInstall(install);
+      if (downloaded.sha256 !== expected[1]) {
+        await this.fail(install, "L'archive téléchargée ne correspond pas à son empreinte signée (fichier abîmé ?). Rien n'a été installé.");
+        return;
+      }
+
+      // 3. Installation par le script habituel, dans une unité systemd à part.
+      const log = join(dir, `installation-${latest.tag}.log`);
+      install = { ...install, state: 'installing', log };
+      await this.setInstall(install);
+      this.deps.logger.info({ version: latest.tag }, 'mise à jour : installation lancée');
+      await this.deps.launcher({ entry: join(appHome, INSTALL_ENTRY), tag: latest.tag, archive: archivePath, log });
+      this.watch();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.fail(install, `${message} Rien n'a été installé.`);
+    }
+  }
+
+  /**
+   * Relit le journal d'une installation en cours : réussie si la version en service est la version
+   * visée, échouée si le script s'est terminé en erreur (ou trop longtemps sans fin).
+   */
+  async reconcile(): Promise<void> {
+    const state = await this.readState();
+    const install = state.install;
+    if (!install || install.state !== 'installing') return;
+    if (stripV(install.tag) === stripV(this.deps.currentVersion)) {
+      await this.setInstall({ ...install, state: 'succeeded', finishedAt: this.now().toISOString(), message: exitMessage(0), logTail: [] });
+      this.deps.logger.info({ version: install.tag }, 'mise à jour installée');
+      await this.cleanDownloads();
+      return;
+    }
+    const text = install.log ? await readFile(install.log, 'utf8').catch(() => '') : '';
+    const lines = text.split('\n').filter((line) => line.trim().length > 0);
+    const end = lines.map((line) => new RegExp(`^${END_MARKER} (\\d+)$`).exec(line.trim())).find(Boolean);
+    const tail = lines.filter((line) => !line.startsWith(END_MARKER)).slice(-LOG_TAIL_LINES);
+    if (end) {
+      const code = Number(end[1]);
+      // Code 0 sans changement de version : le redémarrage est imminent, on attend la nouvelle version.
+      if (code !== 0) await this.fail(install, exitMessage(code), tail);
+      return;
+    }
+    if (this.now().getTime() - new Date(install.startedAt).getTime() > INSTALL_TIMEOUT_MS) {
+      await this.fail(install, "L'installation n'a pas abouti dans le délai prévu : voir le journal ci-dessous.", tail);
+    }
+  }
+
+  private async cleanDownloads(): Promise<void> {
+    if (!this.deps.appHome) return;
+    const dir = join(this.deps.appHome, 'releases', '.downloads');
+    // Le journal est gardé, l'archive est retirée (la version installée est dans releases/).
+    const files = await readdir(dir).catch(() => []);
+    await Promise.all(files.filter((file) => file.endsWith('.tar.gz')).map((file) => rm(join(dir, file), { force: true })));
+  }
+
+  private watch(): void {
+    if (this.watchTimer) return;
+    this.watchTimer = setInterval(() => {
+      void this.reconcile()
+        .then(async () => {
+          const install = (await this.readState()).install;
+          if (!install || install.state !== 'installing') this.stopWatch();
+        })
+        .catch((error: unknown) => this.deps.logger.warn({ err: error }, 'suivi de la mise à jour impossible'));
+    }, this.deps.watchIntervalMs ?? 5_000);
+    this.watchTimer.unref();
+  }
+
+  private stopWatch(): void {
+    if (this.watchTimer) clearInterval(this.watchTimer);
+    this.watchTimer = null;
+  }
+
+  /** Au démarrage : relit une installation en cours, puis vérifie régulièrement (production seulement). */
+  async start(): Promise<void> {
+    await this.reconcile();
+    const install = (await this.readState()).install;
+    if (install?.state === 'installing') this.watch();
+    if (this.deps.appEnv !== 'production' || this.deps.dataSource === 'demo') return;
+    const run = () =>
+      void this.check().catch((error: unknown) => {
+        if (!(error instanceof UpdateError)) this.deps.logger.warn({ err: error }, 'vérification des mises à jour impossible');
+      });
+    this.firstTimer = setTimeout(run, this.deps.firstCheckDelayMs ?? 60_000);
+    this.firstTimer.unref();
+    this.checkTimer = setInterval(run, this.deps.checkIntervalMs ?? 6 * 60 * 60_000);
+    this.checkTimer.unref();
+  }
+
+  async stop(): Promise<void> {
+    if (this.firstTimer) clearTimeout(this.firstTimer);
+    if (this.checkTimer) clearInterval(this.checkTimer);
+    this.firstTimer = null;
+    this.checkTimer = null;
+    this.stopWatch();
+    await this.running;
+  }
+
+  /** Pour les tests : attend la fin du téléchargement et des contrôles en cours. */
+  async settled(): Promise<void> {
+    await this.running;
+  }
+
+  /** État d'installation courant (tests et journaux). */
+  async installState(): Promise<UpdateInstallState | null> {
+    return (await this.readState()).install?.state ?? null;
+  }
+}

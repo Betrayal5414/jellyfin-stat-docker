@@ -1,0 +1,38 @@
+@if (loading()) {
+  <div class="flex flex-col gap-2" aria-busy="true">
+    @for (line of [1, 2, 3]; track line) {
+      <p-skeleton height="4.5rem" />
+    }
+  </div>
+} @else {
+  <p-dataview [value]="rows()" [emptyMessage]="emptyMessage()">
+    <ng-template #list let-entries>
+      @if (entries.length > 0) {
+        <ol class="ranking">
+          @for (entry of entries; track entry.media.id; let rank = $index) {
+            <li class="ranking__item">
+              <span class="ranking__rank" aria-hidden="true">{{ rank + 1 }}</span>
+              <app-poster class="ranking__poster" [src]="imageUrl(entry)" [blurhash]="entry.media.primaryBlurhash" />
+              <div class="ranking__text">
+                <p class="ranking__title">
+                  <span class="sr-only">{{ rank + 1 }}. </span>
+                  @if (route(entry); as link) {
+                    <a class="ranking__link" [routerLink]="link">{{ entry.media.name }}</a>
+                  } @else {
+                    {{ entry.media.name }}
+                  }
+                  @if (entry.media.productionYear) {
+                    <span class="muted"> ({{ entry.media.productionYear }})</span>
+                  }
+                </p>
+                <p class="ranking__meta">
+                  {{ entry.watchCount }} {{ entry.watchCount > 1 ? 'visionnages' : 'visionnage' }} · {{ entry.totalPlayMs | duration }}
+                </p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </ng-template>
+  </p-dataview>
+}

@@ -1,0 +1,31 @@
+meta {
+  name: État du suivi en temps réel
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/live/status
+  body: none
+  auth: none
+}
+
+docs {
+  État du suivi des lectures :
+  - `realtime.mode` : `websocket` (abonnement Jellyfin), `polling` (interrogation périodique,
+    repli automatique ou mode démonstration) ou `idle` (inactif : Jellyfin non configuré…) ;
+  - `realtime.activePlaybacks` : lectures en cours ; `realtime.detail` : explication de l'état ;
+  - `events` : compteurs des événements bruts (reçus, ajoutés, doublons, en attente…).
+}
+
+tests {
+  test("l'état du suivi est accessible", function() {
+    expect(res.status).to.equal(200);
+    expect(["idle", "websocket", "polling"]).to.include(res.body.realtime.mode);
+  });
+
+  test("les compteurs d'événements sont présents", function() {
+    expect(res.body.events.received).to.be.a("number");
+    expect(res.body.events.pending).to.be.a("number");
+  });
+}

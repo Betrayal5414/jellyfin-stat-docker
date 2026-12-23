@@ -1,0 +1,10 @@
+:host {
+  display: block;
+}
+
+/* Cartes d'au moins 20rem, trois au plus par rangée (largeur minimale : un tiers moins les deux écarts). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 20rem), calc((100% - 3rem) / 3)), 1fr));
+  gap: 1.5rem;
+}

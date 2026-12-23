@@ -1,0 +1,37 @@
+meta {
+  name: Mot de passe trop court refusé
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/auth/password
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "currentPassword": "{{password}}",
+    "newPassword": "court"
+  }
+}
+
+docs {
+  Changement de mot de passe (`PUT /auth/password`) avec un nouveau mot de passe trop court :
+  refusé avant toute vérification (400), rien n'est modifié.
+  Pour changer réellement le mot de passe : `{ "currentPassword": "…", "newPassword": "…" }`
+  (12 caractères au moins), réponse 204. Les autres sessions ouvertes sont alors fermées, et le
+  secret `password` de l'environnement est à mettre à jour.
+}
+
+tests {
+  test("un mot de passe de moins de 12 caractères est refusé", function() {
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+  });
+}

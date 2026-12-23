@@ -1,0 +1,72 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-semibold">Bibliothèques</h1>
+  <app-period-picker [(range)]="period" [storageKey]="periodKey" />
+</div>
+
+<!-- Nombre de bibliothèques et taille totale, annoncés aux lecteurs d'écran (texte invisible à l'écran). -->
+<p class="sr-only" aria-live="polite">{{ summary() }}</p>
+
+@if (libraries.isLoading() && cards().length === 0) {
+  <div class="flex flex-col gap-6" aria-busy="true">
+    @for (slot of [1, 2, 3]; track slot) {
+      <p-skeleton height="7.5rem" />
+    }
+  </div>
+} @else if (cards().length === 0) {
+  <app-empty-state icon="ti ti-books" title="Aucune bibliothèque" message="Les bibliothèques apparaissent après la première synchronisation avec Jellyfin." />
+} @else {
+  <ul class="flex flex-col gap-6">
+    @for (card of cards(); track card.id) {
+      <li class="library">
+        <p-card class="flex-1" [subheader]="card.content" [dt]="cardTokens" [pt]="cardPt">
+          <ng-template #title>
+            <a class="library__link" [routerLink]="['/bibliotheques', card.id]">{{ card.name }}</a>
+          </ng-template>
+
+          <!--
+            Le contenu est transparent pour la mise en page (`contents`) : image, chiffres et dernière
+            lecture prennent place dans la grille du corps de la carte, avec le nom et le contenu.
+          -->
+          <div class="library__image">
+            @if (card.image) {
+              <app-poster [src]="card.image" ratio="12 / 5" />
+            } @else {
+              <div class="library__fallback" aria-hidden="true"><i [class]="card.type.icon"></i></div>
+            }
+          </div>
+
+          <!-- Chiffres de la période : temps regardé et sa part, barre, puis pastilles. -->
+          <div class="flex flex-col gap-2 library__stats">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span class="text-xl font-bold tabular-nums">{{ card.time }}</span>
+              <span class="text-sm text-muted-color">{{ card.share }} % du temps regardé</span>
+            </div>
+            <p-progressbar [value]="card.share" [showValue]="false" [dt]="barTokens" aria-hidden="true" />
+            <ul class="flex flex-wrap gap-1.5" aria-label="Chiffres de la bibliothèque">
+              @for (fact of card.facts; track fact.label) {
+                <li class="px-2.5 py-0.5 text-sm font-semibold rounded-md bg-emphasis tabular-nums" [title]="fact.label">
+                  <span class="sr-only">{{ fact.label }} : </span>{{ fact.value }}
+                </li>
+              }
+            </ul>
+          </div>
+
+          <!-- Dernière lecture : libellé et temps écoulé, puis le titre (entier dans sa bulle d'aide). -->
+          <div class="library__last">
+            <p class="text-sm text-muted-color">
+              Dernière lecture<span class="sr-only"> :</span>
+              @if (card.last; as last) {
+                · {{ last.when }}
+              }
+            </p>
+            @if (card.last; as last) {
+              <p class="mt-0.5 font-medium line-clamp-2" [title]="last.title">{{ last.title }}</p>
+            } @else {
+              <p class="mt-0.5 text-muted-color">Aucune lecture sur la période</p>
+            }
+          </div>
+        </p-card>
+      </li>
+    }
+  </ul>
+}

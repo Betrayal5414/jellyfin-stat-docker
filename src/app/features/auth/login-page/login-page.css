@@ -1,0 +1,47 @@
+.login {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 2.5rem 1rem;
+}
+
+.login__toolbar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+.login__main {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.login__intro {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.login__title {
+  margin: 0.75rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.login__subtitle {
+  margin: 0.5rem 0 0;
+  color: var(--p-text-muted-color);
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.login__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

@@ -1,0 +1,102 @@
+:host {
+  display: block;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.reference,
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.metric__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--p-text-muted-color);
+}
+
+.hint {
+  margin: 0 0 1rem;
+  color: var(--p-text-muted-color);
+}
+
+/* Sous-titre du graphique : les deux périodes, avec le trait de leur courbe (plein, tirets) et un point. */
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.periods__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.periods__mark {
+  position: relative;
+  width: 1.25rem;
+  border-top: 2.5px solid var(--mark);
+}
+
+.periods__mark--dashed {
+  border-top-style: dashed;
+}
+
+.periods__mark::after {
+  content: '';
+  position: absolute;
+  top: calc(-0.25rem - 1.25px);
+  left: calc(50% - 0.25rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mark);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+}
+
+.tile__label {
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.tile__value {
+  margin: 0.25rem 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.tile__change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+/* Le sens est porté par l'icône et le signe ; la couleur n'est qu'un renfort. */
+.tile__change--up i {
+  color: var(--p-primary-color);
+}
+
+/* Téléphone : libellé au-dessus, boutons sur toute la largeur. */
+@media (width < 40rem) {
+  .metric {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}

@@ -1,0 +1,32 @@
+@if (loading()) {
+  <p-skeleton height="18rem" />
+} @else {
+  @if (phone()) {
+    <app-phone-chart class="mt-5" [panels]="panels()" [labels]="labels()" [longLabels]="touchLabels()" rangeLabel="Toute la période" [summary]="summary()" />
+  } @else {
+    <div class="chart">
+      <p-chart class="mt-5" type="bar" [data]="chartData()" [options]="chartOptions()" height="18rem" [ariaLabel]="summary()" />
+    </div>
+  }
+  <!-- Bloc masqué autour du tableau : un tableau garde la largeur de son contenu et ferait défiler la page. -->
+  <div class="sr-only">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Rang</th>
+          <th scope="col">Période choisie</th>
+          <th scope="col">Période de référence</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.rank) {
+          <tr>
+            <th scope="row">{{ row.rank }}</th>
+            <td>{{ row.current }}</td>
+            <td>{{ row.previous }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

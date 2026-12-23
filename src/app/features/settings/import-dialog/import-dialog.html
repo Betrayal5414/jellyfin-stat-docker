@@ -1,0 +1,66 @@
+<p-dialog
+  header="Import Jellystat"
+  [visible]="visible()"
+  (visibleChange)="$event || close()"
+  [modal]="true"
+  [closable]="!busy()"
+  closeAriaLabel="Fermer"
+  [closeOnEscape]="!busy()"
+  [draggable]="false"
+  [style]="{ width: '56rem' }"
+  [breakpoints]="{ '960px': '95vw' }"
+>
+  <p class="file">{{ fileLabel() }}</p>
+
+  <app-progress-steps class="stepper" [labels]="stepLabels" [active]="stageIndex()" [failed]="failed()" label="Étapes de l’import" />
+
+  @if (inProgress()) {
+    <!-- Barre décorative (aria-level invalide posé par Optimus) : l'avancement est écrit en clair. -->
+    <div class="progress">
+      @if (percent() !== null) {
+        <p-progressbar [value]="percent()!" [showValue]="false" aria-hidden="true" />
+      } @else {
+        <p-progressbar mode="indeterminate" aria-hidden="true" />
+      }
+      <p class="progress__text" aria-live="polite">{{ progressText() }}</p>
+    </div>
+  }
+
+  @if (stage() === 'ready') {
+    @if (run()?.report; as report) {
+      <p-message severity="info" icon="ti ti-info-circle" class="summary">
+        Simulation terminée : {{ summary() }}. Rien n’a encore été enregistré.
+      </p-message>
+      <app-import-report [report]="report" />
+    }
+  }
+
+  @if (stage() === 'importing' && !failed()) {
+    <p-message severity="success" icon="ti ti-circle-check" class="summary">Simulation vérifiée : {{ summary() }}.</p-message>
+    <p class="hint">Vous pouvez fermer cette fenêtre : l’import continue et reste visible dans la liste.</p>
+  }
+
+  @if (stage() === 'done') {
+    @if (applied()?.report; as report) {
+      <p-message severity="success" icon="ti ti-circle-check" class="summary">Import terminé : {{ appliedSummary() }}.</p-message>
+      <app-import-report [report]="report" />
+    }
+  }
+
+  @if (error(); as message) {
+    <p-message severity="error" icon="ti ti-alert-triangle" class="error">{{ message }}</p-message>
+  }
+
+  <ng-template #footer>
+    @if (failed() || stage() === 'done') {
+      <p-button label="Fermer" severity="secondary" (onClick)="close()" />
+    } @else if (stage() === 'ready') {
+      <p-button label="Annuler" severity="secondary" [text]="true" [disabled]="applying()" (onClick)="close()" />
+      <p-button label="Importer" icon="ti ti-database-import" [loading]="applying()" (onClick)="apply()" />
+    } @else if (stage() === 'simulating') {
+      <p-button label="Fermer" severity="secondary" [text]="true" (onClick)="close()" />
+    } @else if (stage() === 'importing') {
+      <p-button label="Fermer" severity="secondary" (onClick)="close()" />
+    }
+  </ng-template>
+</p-dialog>

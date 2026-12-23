@@ -1,0 +1,29 @@
+meta {
+  name: Par bibliothèque, par semaine
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/stats/timeseries?granularity=week&groupBy=library
+  body: none
+  auth: none
+}
+
+docs {
+  Une courbe par bibliothèque, semaine par semaine.
+}
+
+script:post-response {
+  const found = ((res.body && res.body.series) || []).find(function(s) { return s.key; });
+  if (found) bru.setVar("statsLibraryId", found.key);
+}
+
+tests {
+  test("une valeur par période, pour chaque courbe", function() {
+    expect(res.status).to.equal(200);
+    const count = res.body.periods.length;
+    expect(count).to.be.within(12, 13);
+    res.body.series.forEach(function(s) { expect(s.values).to.have.length(count); });
+  });
+}

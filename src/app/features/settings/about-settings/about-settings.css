@@ -1,0 +1,63 @@
+/* Largeur de l'onglet (sans la barre latérale) : c'est elle qui décide de la mise en page. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+/* Application à gauche (2/5), base de données à droite (3/5) quand l'onglet est assez large pour les trois groupes ; cartes de même hauteur. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+/* Listes alignées : libellé à gauche, valeur à droite, un trait fin entre les lignes. */
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.facts > div:first-child {
+  border-top: none;
+}
+
+.facts dt {
+  min-width: 0;
+  color: var(--p-text-muted-color);
+}
+
+.facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Base de données : trois groupes de compteurs, côte à côte dès que la place le permet. */
+.groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 1.75rem;
+  margin-top: 0.5rem;
+}
+
+/* Un compteur ne se coupe jamais : c'est le libellé qui passe à la ligne. */
+.groups dd {
+  flex: none;
+  white-space: nowrap;
+}
+
+@container (min-width: 40rem) {
+  .groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 72rem) {
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}

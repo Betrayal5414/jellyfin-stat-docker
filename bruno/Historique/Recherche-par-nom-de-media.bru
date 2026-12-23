@@ -1,0 +1,35 @@
+meta {
+  name: Recherche par nom de média
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/history/watches?media=e&limit=20
+  body: none
+  auth: none
+}
+
+params:query {
+  media: e
+  limit: 20
+}
+
+docs {
+  Visionnages dont le titre du média ou le nom de la série contient « e » (casse et accents
+  ignorés). Contrairement à `q`, le nom de l'utilisateur n'est pas cherché : c'est le champ de
+  l'entonnoir « Média » de la page Historique.
+}
+
+tests {
+  test("le titre du média ou le nom de la série contient le texte cherché", function() {
+    expect(res.status).to.equal(200);
+    const fold = function(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+    res.body.items.forEach(function(watch) {
+      watch.sessions.forEach(function(session) {
+        const names = fold(session.item.name) + " " + fold(session.series ? session.series.name : "");
+        expect(names).to.contain("e");
+      });
+    });
+  });
+}

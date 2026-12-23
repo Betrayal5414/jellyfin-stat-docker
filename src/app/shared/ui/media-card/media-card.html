@@ -1,0 +1,21 @@
+<article class="card">
+  <app-poster [src]="imageUrl()" [blurhash]="media().primaryBlurhash" [highlighted]="hovered()" />
+  @if (deleted()) {
+    <p-tag class="card__tag" value="Supprimé" severity="secondary" title="Supprimé de Jellyfin : connu seulement par l’historique" />
+  }
+  <h3 class="card__title">
+    @if (route(); as link) {
+      <a class="card__link" [routerLink]="link">{{ media().name }}</a>
+    } @else {
+      {{ media().name }}
+    }
+  </h3>
+  <p class="card__meta">
+    @if (media().productionYear) {
+      <span>{{ media().productionYear }}</span>
+    }
+    @if (meta()) {
+      <span>{{ meta() }}</span>
+    }
+  </p>
+</article>

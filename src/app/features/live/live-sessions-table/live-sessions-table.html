@@ -1,0 +1,98 @@
+<p-card>
+  <p-table [value]="rows()" dataKey="session.jellyfinSessionId" [rowTrackBy]="trackRow" [dt]="tableTokens" [tableStyle]="{ 'min-width': '52rem' }">
+    <ng-template #header>
+      <tr>
+        <th scope="col">Média</th>
+        <th scope="col">Utilisateur</th>
+        <th scope="col" class="progress-column">Progression</th>
+        <th scope="col">Méthode</th>
+        <th scope="col"><span class="sr-only">Détail</span></th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-row let-expanded="expanded">
+      <tr>
+        <td>
+          <div class="media">
+            <app-poster class="media__poster" [src]="row.posterSrc" [blurhash]="row.posterBlurhash" />
+            <div class="min-w-0">
+              @if (row.mediaRoute) {
+                <a class="media__link font-medium" [routerLink]="row.mediaRoute">{{ row.title }}</a>
+              } @else {
+                <span class="font-medium">{{ row.title }}</span>
+              }
+              @if (row.subtitle) {
+                <span class="block text-sm text-muted-color">{{ row.subtitle }}</span>
+              }
+            </div>
+          </div>
+        </td>
+        <td>
+          <div class="flex items-center gap-2">
+            @if (row.session.user.id; as userId) {
+              <app-user-avatar [userId]="userId" [name]="row.session.user.name ?? '?'" [imageTag]="row.session.user.primaryImageTag" />
+              <div class="min-w-0">
+                <a class="media__link" [routerLink]="['/utilisateurs', userId]">{{ row.session.user.name ?? '—' }}</a>
+                @if (row.device) {
+                  <span class="block text-sm text-muted-color">{{ row.device }}</span>
+                }
+              </div>
+            } @else {
+              <div class="min-w-0">
+                {{ row.session.user.name ?? '—' }}
+                @if (row.device) {
+                  <span class="block text-sm text-muted-color">{{ row.device }}</span>
+                }
+              </div>
+            }
+          </div>
+        </td>
+        <td>
+          <div class="flex items-center gap-2">
+            @if (row.isPaused) {
+              <i class="ti ti-player-pause text-muted-color" aria-hidden="true"></i>
+            } @else {
+              <app-playing-bars />
+            }
+            <span class="sr-only">{{ row.isPaused ? 'En pause' : 'Lecture' }},</span>
+            <div class="flex-1 min-w-0">
+              <p-progressbar [value]="row.percent ?? 0" [showValue]="false" [dt]="row.isPaused ? pausedBarTokens : barTokens" aria-hidden="true" />
+            </div>
+            @if (row.percent !== null) {
+              <span class="whitespace-nowrap tabular-nums">{{ row.percent }} %</span>
+            }
+          </div>
+          <span class="block mt-0.5 text-sm tabular-nums text-muted-color">{{ row.position }}</span>
+        </td>
+        <td>
+          <p-tag [value]="row.method" [severity]="row.isTranscoding ? 'warn' : 'info'" />
+          @if (row.session.streams.video; as video) {
+            <span class="block mt-0.5 text-sm text-muted-color">{{ video }}</span>
+          }
+        </td>
+        <td class="text-right">
+          <button
+            type="button"
+            pButton
+            [pRowToggler]="row"
+            [text]="true"
+            [rounded]="true"
+            severity="secondary"
+            [attr.aria-expanded]="expanded"
+            [attr.aria-label]="toggleLabel(row, expanded)"
+          >
+            <i [class]="expanded ? 'ti ti-chevron-up' : 'ti ti-chevron-down'" pButtonIcon aria-hidden="true"></i>
+          </button>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #expandedrow let-row>
+      <tr>
+        <td colspan="5">
+          <app-live-session-details [session]="row.session" />
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</p-card>

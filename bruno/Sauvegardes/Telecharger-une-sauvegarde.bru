@@ -1,0 +1,32 @@
+meta {
+  name: Télécharger une sauvegarde
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/backups/{{backupId}}/download?format=sql
+  body: none
+  auth: none
+}
+
+params:query {
+  format: sql
+}
+
+docs {
+  Un des deux fichiers de la sauvegarde : `format=sql` ou `format=jsonl` (obligatoire). Fichier
+  compressé (`application/gzip`, en pièce jointe). 404 si la sauvegarde ou ce fichier n'existe plus.
+}
+
+tests {
+  test("le fichier est téléchargé (ou 404 sans sauvegarde disponible)", function() {
+    if (bru.getVar("backupId") === "jellyfin-stat-inconnue-20000101-000000") {
+      expect(res.status).to.equal(404);
+    } else {
+      expect(res.status).to.equal(200);
+      expect(res.headers["content-type"]).to.equal("application/gzip");
+      expect(res.headers["content-disposition"]).to.match(/^attachment; filename="jellyfin-stat-.*\.sql\.gz"$/);
+    }
+  });
+}

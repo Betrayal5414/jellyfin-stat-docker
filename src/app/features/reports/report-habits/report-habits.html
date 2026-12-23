@@ -1,0 +1,31 @@
+<p-card
+  class="mb-6"
+  role="region"
+  aria-labelledby="titre-chaleur"
+  header="Jour et heure"
+  subheader="Heure locale des visionnages, cumulée sur la période"
+  [pt]="{ title: { id: 'titre-chaleur', role: 'heading', 'aria-level': 2 } }"
+>
+  <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" />
+</p-card>
+
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <p-card
+    role="region"
+    aria-labelledby="titre-jours"
+    header="Jours de la semaine"
+    [subheader]="caption()"
+    [pt]="{ title: { id: 'titre-jours', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="weekdays()" [loading]="heatmap.isLoading()" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-moments"
+    header="Moments de la journée"
+    [subheader]="caption()"
+    [pt]="{ title: { id: 'titre-moments', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="moments()" [loading]="heatmap.isLoading()" />
+  </p-card>
+</div>

@@ -1,0 +1,9 @@
+<p-avatar
+  [image]="image()"
+  [label]="image() ? undefined : initial()"
+  shape="circle"
+  [size]="avatarSize()"
+  [dt]="size() === 'small' ? smallTokens : undefined"
+  class="user-avatar"
+  (onImageError)="failed.set(true)"
+/>

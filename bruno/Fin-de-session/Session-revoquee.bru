@@ -1,0 +1,17 @@
+meta {
+  name: Session révoquée après déconnexion
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/auth/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("l'ancienne session ne donne plus accès", function() {
+    expect(res.status).to.equal(401);
+  });
+}

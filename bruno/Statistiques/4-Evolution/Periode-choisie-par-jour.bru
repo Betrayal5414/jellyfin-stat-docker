@@ -1,0 +1,24 @@
+meta {
+  name: Période choisie, par jour
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/stats/timeseries?granularity=day&from={{monthStart}}&to={{today}}
+  body: none
+  auth: none
+}
+
+docs {
+  Exemple de période libre : du 1er du mois à aujourd'hui, jour par jour.
+}
+
+tests {
+  test("une valeur par période, pour chaque courbe", function() {
+    expect(res.status).to.equal(200);
+    const count = res.body.periods.length;
+    expect(count).to.be.within(1, 31);
+    res.body.series.forEach(function(s) { expect(s.values).to.have.length(count); });
+  });
+}

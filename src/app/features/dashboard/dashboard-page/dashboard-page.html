@@ -1,0 +1,115 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-semibold">Tableau de bord</h1>
+  <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
+    <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey" />
+    <app-period-picker [(range)]="period" [storageKey]="periodKey" />
+  </div>
+</div>
+
+<app-key-figures class="mb-6" [totals]="totals()" [loading]="overview.isLoading()" />
+
+<p-card
+  class="relative mb-6"
+  role="region"
+  aria-labelledby="titre-activite"
+  header="Activité"
+  subheader="Films et séries"
+  [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
+>
+  <app-activity-chart class="mt-5" [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
+</p-card>
+
+<div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 lg:grid-cols-3">
+  <p-card
+    role="region"
+    aria-labelledby="titre-top-films"
+    header="Films les plus regardés"
+    [pt]="{ title: { id: 'titre-top-films', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-ranked-media class="mt-5" [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
+  </p-card>
+
+  <p-card
+    role="region"
+    aria-labelledby="titre-top-series"
+    header="Séries les plus regardées"
+    [pt]="{ title: { id: 'titre-top-series', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-ranked-media class="mt-5" [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
+  </p-card>
+
+  @if (!stacked()) {
+    <ng-container [ngTemplateOutlet]="breakdown" />
+  }
+</div>
+
+<div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 lg:grid-cols-3">
+  <p-card
+    class="lg:col-span-2"
+    role="region"
+    aria-labelledby="titre-dernieres-lectures"
+    header="Dernières lectures"
+    [pt]="{ title: { id: 'titre-dernieres-lectures', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-recent-activity class="mt-3" [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" />
+  </p-card>
+  @if (stacked()) {
+    <ng-container [ngTemplateOutlet]="breakdown" />
+  }
+  <p-card
+    role="region"
+    aria-labelledby="titre-applications"
+    header="Applications"
+    [subheader]="sessionCaption() + ', par application'"
+    [pt]="{ title: { id: 'titre-applications', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-share-list [entries]="clients()" [loading]="topClients.isLoading()" />
+  </p-card>
+</div>
+
+<div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 xl:grid-cols-2">
+  <p-card
+    role="region"
+    aria-labelledby="titre-ajouts-films"
+    header="Films ajoutés récemment"
+    [pt]="{ title: { id: 'titre-ajouts-films', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-recently-added class="mt-5" [items]="recentMovies.value()?.items ?? []" [loading]="recentMovies.isLoading()" emptyMessage="Aucun film ajouté récemment." carouselLabel="Carrousel des films ajoutés" />
+  </p-card>
+  <p-card
+    role="region"
+    aria-labelledby="titre-ajouts-episodes"
+    header="Épisodes ajoutés récemment"
+    [pt]="{ title: { id: 'titre-ajouts-episodes', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-recently-added class="mt-5" [items]="recentEpisodes.value()?.items ?? []" [loading]="recentEpisodes.isLoading()" emptyMessage="Aucun épisode ajouté récemment." carouselLabel="Carrousel des épisodes ajoutés" />
+  </p-card>
+</div>
+
+<!-- Répartition : à côté des classements ; cartes empilées (téléphone, tablette), après les dernières lectures. -->
+<ng-template #breakdown>
+  <p-card
+    role="region"
+    aria-labelledby="titre-repartition"
+    header="Répartition"
+    [pt]="{ title: { id: 'titre-repartition', role: 'heading', 'aria-level': 2 } }"
+  >
+    <div class="mb-2 flex items-baseline justify-between gap-3">
+      <h3 class="text-sm font-semibold text-muted-color">Films et séries</h3>
+      <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
+    </div>
+    <app-share-list [entries]="mediaTypes()" [loading]="overview.isLoading()" />
+    @if (library() === null) {
+      <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
+        <h3 class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
+        <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
+      </div>
+      <app-share-list [entries]="libraries()" [loading]="overview.isLoading()" />
+    }
+    <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
+      <h3 class="text-sm font-semibold text-muted-color">Méthodes de lecture</h3>
+      <span class="text-xs text-muted-color">{{ sessionCaption() }}</span>
+    </div>
+    <app-share-list [entries]="methods()" [loading]="playMethods.isLoading()" />
+  </p-card>
+</ng-template>

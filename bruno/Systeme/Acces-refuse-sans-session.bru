@@ -1,0 +1,18 @@
+meta {
+  name: Accès refusé sans session
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/system/info
+  body: none
+  auth: none
+}
+
+tests {
+  test("une route protégée répond 401 sans session", function() {
+    expect(res.status).to.equal(401);
+    expect(res.body.error.code).to.equal("UNAUTHENTICATED");
+  });
+}

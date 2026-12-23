@@ -1,0 +1,26 @@
+meta {
+  name: Activité d'un utilisateur, par jour
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/stats/timeseries?granularity=day&groupBy=mediaType&userId={{statsUserId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Films et épisodes de cet utilisateur, jour par jour, sur 30 jours.
+}
+
+script:pre-request {
+  if (!bru.getVar("statsUserId")) bru.setVar("statsUserId", "ffffffffffffffffffffffffffffffff");
+}
+
+tests {
+  test("la courbe filtrée est renvoyée", function() {
+    if (res.status === 400) return; // identifiant absent : base encore vide
+    expect(res.status).to.equal(200);
+  });
+}

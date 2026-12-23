@@ -1,0 +1,49 @@
+<header class="hero" [class.hero--plain]="!backdropUrl()">
+  @if (backdropUrl(); as backdrop) {
+    <img class="hero__backdrop" [src]="backdrop" alt="" (error)="backdropFailed.set(true)" />
+  }
+  <div class="hero__content">
+    <app-poster class="hero__poster" [src]="posterUrl()" [blurhash]="media().primaryBlurhash" />
+    <div class="hero__text">
+      <h1 class="hero__title">{{ media().name }}</h1>
+      <!-- Informations séparées par des points, puis la classification en badge et la note en jauge à dix crans. -->
+      @if (facts().length > 0 || age() || rating()) {
+        <p class="hero__facts">
+          @for (fact of facts(); track $index) {
+            @if (!$first) {
+              <span class="hero__dot"><span aria-hidden="true">•</span><span class="sr-only">, </span></span>
+            }
+            <span>{{ fact }}</span>
+          }
+          @if (age(); as age) {
+            @if (facts().length > 0) {
+              <span class="hero__dot"><span aria-hidden="true">•</span><span class="sr-only">, </span></span>
+            }
+            <span class="hero__age" [attr.data-tone]="age.tone" [title]="age.title">
+              {{ age.label }}<span class="sr-only"> ({{ age.title }})</span>
+            </span>
+          }
+          @if (rating(); as rating) {
+            @if (facts().length > 0 || age()) {
+              <span class="hero__dot"><span aria-hidden="true">•</span><span class="sr-only">, </span></span>
+            }
+            <span class="hero__gauge" role="img" [attr.aria-label]="'Note du public : ' + rating.label + ' sur 10'" [title]="'Note du public : ' + rating.label + ' / 10'">
+              @for (cell of rating.cells; track $index) {
+                <i [style.--fill]="cell * 100 + '%'"></i>
+              }
+            </span>
+            <strong aria-hidden="true">{{ rating.label }}</strong>
+          }
+        </p>
+      }
+      <div class="hero__tags">
+        @if (deleted()) {
+          <p-tag value="Supprimé de Jellyfin" severity="secondary" title="Connu seulement par l’historique : ses lectures restent comptées" />
+        }
+        @for (genre of detail().genres; track genre) {
+          <p-tag [value]="genre" severity="contrast" />
+        }
+      </div>
+    </div>
+  </div>
+</header>

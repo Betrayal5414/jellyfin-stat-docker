@@ -1,0 +1,4 @@
+/* Titre qui reçoit le focus à l'arrivée sur l'étape : pas de contour (il n'est pas cliquable). */
+.title:focus {
+  outline: none;
+}

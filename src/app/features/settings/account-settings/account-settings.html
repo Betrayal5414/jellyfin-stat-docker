@@ -1,0 +1,95 @@
+<div class="columns">
+	<!-- Colonne de gauche : le compte, puis sa phrase de secours. -->
+	<div class="flex flex-col gap-6 min-w-0">
+		<p-card
+				role="region"
+				aria-labelledby="titre-compte-application"
+				header="Compte de l’application"
+				[pt]="{ title: { id: 'titre-compte-application', role: 'heading', 'aria-level': 2 } }"
+		>
+    <p class="mt-5">Identifiant : <strong>{{ userName() }}</strong></p>
+		</p-card>
+
+		<app-recovery-phrase-settings [status]="recoveryStatus.value()" (regenerated)="recoveryStatus.reload()"/>
+	</div>
+
+	<p-card
+			role="region"
+			aria-labelledby="titre-mot-de-passe"
+			header="Changer le mot de passe"
+			subheader="Les autres sessions ouvertes seront fermées"
+			[pt]="{ title: { id: 'titre-mot-de-passe', role: 'heading', 'aria-level': 2 } }"
+	>
+		<form [formRoot]="passwordForm" class="flex flex-col gap-5 mt-5" aria-labelledby="titre-mot-de-passe">
+			@if (serverError(); as error) {
+				<p-message severity="error" icon="ti ti-alert-triangle">{{ error }}</p-message>
+			}
+			<div class="fiels">
+				<p-floatlabel variant="on">
+					<input
+							pInputText
+							id="mot-de-passe-actuel"
+							type="password"
+							autocomplete="current-password"
+							[fluid]="true"
+							[formField]="passwordForm.currentPassword"
+							[attr.aria-invalid]="showError('currentPassword')"
+							[attr.aria-describedby]="showError('currentPassword') ? 'mot-de-passe-actuel-erreur' : null"
+					/>
+					<label for="mot-de-passe-actuel">Mot de passe actuel</label>
+				</p-floatlabel>
+				@if (showError('currentPassword')) {
+					<p-message id="mot-de-passe-actuel-erreur" severity="error" size="small" variant="simple">Saisissez le mot de passe actuel.</p-message>
+				}
+			</div>
+
+			<div class="fiels">
+				<p-floatlabel variant="on">
+					<input
+							pInputText
+							id="mot-de-passe-modifie"
+							type="password"
+							autocomplete="new-password"
+							[fluid]="true"
+							[formField]="passwordForm.newPassword"
+							[attr.aria-invalid]="showError('newPassword')"
+							[attr.aria-describedby]="showError('newPassword') ? 'mot-de-passe-modifie-erreur' : 'mot-de-passe-modifie-aide'"
+					/>
+					<label for="mot-de-passe-modifie">Nouveau mot de passe</label>
+				</p-floatlabel>
+				@if (showError('newPassword')) {
+					<p-message id="mot-de-passe-modifie-erreur" severity="error" size="small" variant="simple">
+						Le mot de passe compte au moins {{ passwordMinLength }} caractères.
+					</p-message>
+				} @else {
+					<small id="mot-de-passe-modifie-aide" class="text-muted-color">Au moins {{ passwordMinLength }} caractères.</small>
+				}
+			</div>
+
+			<div class="fiels">
+				<p-floatlabel variant="on">
+					<input
+							pInputText
+							id="mot-de-passe-modifie-confirmation"
+							type="password"
+							autocomplete="new-password"
+							[fluid]="true"
+							[formField]="passwordForm.confirmation"
+							[attr.aria-invalid]="showError('confirmation')"
+							[attr.aria-describedby]="showError('confirmation') ? 'mot-de-passe-modifie-confirmation-erreur' : null"
+					/>
+					<label for="mot-de-passe-modifie-confirmation">Confirmation du nouveau mot de passe</label>
+				</p-floatlabel>
+				@if (showError('confirmation')) {
+					<p-message id="mot-de-passe-modifie-confirmation-erreur" severity="error" size="small" variant="simple">
+						Saisissez deux fois le même mot de passe.
+					</p-message>
+				}
+			</div>
+
+			<div class="actions">
+				<p-button type="submit" label="Changer le mot de passe" icon="ti ti-key" [loading]="saving()"/>
+			</div>
+		</form>
+	</p-card>
+</div>

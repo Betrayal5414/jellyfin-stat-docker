@@ -1,0 +1,137 @@
+<a pButton routerLink="/utilisateurs" [text]="true" class="mb-4">
+  <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
+  <span pButtonLabel>Retour aux utilisateurs</span>
+</a>
+
+@if (error(); as message) {
+  <h1 class="text-2xl font-semibold">Utilisateur introuvable</h1>
+  <app-empty-state icon="ti ti-user-off" title="Impossible d’afficher cet utilisateur" [message]="message" />
+} @else if (user(); as user) {
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div class="identity">
+      <app-user-avatar [userId]="user.id" [name]="user.name" [imageTag]="user.primaryImageTag" size="xlarge" />
+      <div class="identity__text">
+        <h1 class="text-2xl font-semibold">{{ user.name }}</h1>
+        <p class="identity__meta">
+          @if (firstWatchedAt(); as first) {
+            Première lecture le {{ first | date: 'd MMMM y' }} · dernière lecture {{ lastWatchedAt() | relativeTime }}
+          } @else {
+            Aucun visionnage compté pour l’instant
+          }
+        </p>
+        <app-user-tags [user]="user" />
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
+      <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey" />
+      <app-period-picker [(range)]="period" [storageKey]="periodKey" />
+    </div>
+  </div>
+
+  <p-card
+    class="mb-6"
+    role="region"
+    aria-label="En bref"
+  >
+    <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
+      @for (window of windows(); track window.key) {
+        <div>
+          <dt>{{ window.label }}</dt>
+          <dd><span class="windows__time">{{ window.time }}</span> <span class="windows__count">{{ window.count }}</span></dd>
+        </div>
+      }
+    </dl>
+    <p-divider />
+    <!-- « En bref » : toutes bibliothèques, période fixe ; bandeau : bibliothèque et période choisies. -->
+    <app-key-figures [framed]="false" [totals]="totals()" [loading]="overview.isLoading()" [figures]="keyFigures()" />
+  </p-card>
+
+  <p-card
+    class="relative mb-6"
+    role="region"
+    aria-labelledby="titre-activite"
+    header="Activité"
+    subheader="Films et séries"
+    [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-activity-chart [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
+  </p-card>
+
+  <p-card
+    class="mb-6"
+    role="region"
+    aria-labelledby="titre-habitudes"
+    header="Habitudes"
+    subheader="Jour et heure des visionnages, cumulés sur la période"
+    [pt]="{ title: { id: 'titre-habitudes', role: 'heading', 'aria-level': 2 } }"
+  >
+    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="'Visionnages de ' + user.name + ' par jour et par heure'" />
+  </p-card>
+
+  <div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 lg:grid-cols-2">
+    <p-card
+      role="region"
+      aria-labelledby="titre-films"
+      header="Films préférés"
+      [pt]="{ title: { id: 'titre-films', role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-ranked-media [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
+    </p-card>
+    <p-card
+      role="region"
+      aria-labelledby="titre-series"
+      header="Séries préférées"
+      subheader="Épisodes vus"
+      [pt]="{ title: { id: 'titre-series', role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-ranked-media [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
+    </p-card>
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <p-card
+      role="region"
+      aria-labelledby="titre-lectures"
+      header="Dernières lectures"
+      subheader="Sur la période choisie"
+      [pt]="{ title: { id: 'titre-lectures', role: 'heading', 'aria-level': 2 } }"
+    >
+      <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" [showUser]="false" emptyMessage="Aucune lecture sur cette période." />
+      <a pButton routerLink="/historique" [outlined]="true" class="mt-4" (click)="openHistory()">
+        <i class="ti ti-history" pButtonIcon aria-hidden="true"></i>
+        <span pButtonLabel>Voir son historique</span>
+      </a>
+    </p-card>
+    <p-card
+      role="region"
+      aria-labelledby="titre-repartition"
+      header="Répartition"
+      [pt]="{ title: { id: 'titre-repartition', role: 'heading', 'aria-level': 2 } }"
+    >
+      <div class="mb-2 flex items-baseline justify-between gap-3">
+        <h3 class="text-sm font-semibold text-muted-color">Films et séries</h3>
+        <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
+      </div>
+      <app-share-list [entries]="mediaTypes()" [loading]="overview.isLoading()" />
+      @if (library() === null) {
+        <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
+          <h3 class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
+          <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
+        </div>
+        <app-share-list [entries]="libraries()" [loading]="overview.isLoading()" />
+      }
+      <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
+        <h3 class="text-sm font-semibold text-muted-color">Applications</h3>
+        <span class="text-xs text-muted-color">{{ sessionCaption() }}</span>
+      </div>
+      <app-share-list [entries]="clientEntries()" [loading]="clients.isLoading()" />
+    </p-card>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 gap-6" aria-live="polite">
+    <span class="sr-only">Chargement de l’utilisateur…</span>
+    <p-skeleton height="6rem" />
+    <p-skeleton height="8rem" />
+    <p-skeleton height="16rem" />
+  </div>
+}

@@ -1,0 +1,40 @@
+<div class="period">
+  <span id="periode-libelle" class="sr-only">Période</span>
+  <!--
+    Téléphone : boutons sur toute la largeur, chacun selon la longueur de son texte, et un calendrier à la
+    place de « Personnalisée » ; plus rien ne défile.
+  -->
+  <p-selectbutton appSelectionPill
+    class="max-sm:w-full"
+    styleClass="max-sm:flex-auto max-sm:text-sm"
+    [pt]="phoneButtons"
+    [formControl]="preset"
+    [options]="presets"
+    optionLabel="label"
+    optionValue="value"
+    [allowEmpty]="false"
+    ariaLabelledBy="periode-libelle"
+  >
+    <ng-template #item let-option>
+      @if (option.value === 'custom') {
+        <i class="ti ti-calendar sm:hidden" aria-hidden="true"></i>
+        <span class="max-sm:sr-only">{{ option.label }}</span>
+      } @else {
+        <span>{{ option.label }}</span>
+      }
+    </ng-template>
+  </p-selectbutton>
+  @if (presetValue() === 'custom') {
+    <label for="periode-dates" class="sr-only">Dates de la période</label>
+    <p-datepicker
+      class="max-sm:w-full"
+      inputId="periode-dates"
+      [formControl]="dates"
+      selectionMode="range"
+      [readonlyInput]="true"
+      [showIcon]="true"
+      [maxDate]="today"
+      placeholder="Choisir les dates"
+    />
+  }
+</div>

@@ -1,0 +1,35 @@
+meta {
+  name: Lectures en cours
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/live/sessions
+  body: none
+  auth: none
+}
+
+docs {
+  Lectures en cours, telles que Jellyfin les décrit à l'instant (page « En direct », interrogée
+  toutes les 3 s). Pour chaque lecture : état (`playing`, `paused`), utilisateur, média, série,
+  appareil, position, temps réellement joué, méthode de lecture, pistes lues et transcodage.
+  Liste vide s'il n'y a aucune lecture : lancer une vidéo dans Jellyfin pour la voir apparaître.
+}
+
+tests {
+  test("les lectures en cours sont renvoyées avec l'état du suivi", function() {
+    expect(res.status).to.equal(200);
+    expect(["idle", "websocket", "polling"]).to.include(res.body.realtime.mode);
+    expect(res.body.sessions).to.be.an("array");
+    res.body.sessions.forEach(function(s) {
+      expect(["playing", "paused"]).to.include(s.state);
+      expect(s).to.include.all.keys("user", "item", "device", "positionTicks", "playMethod", "streams", "transcoding");
+      expect(s).to.not.have.property("remoteEndPoint");
+    });
+  });
+
+  test("la réponse n'est jamais mise en cache", function() {
+    expect(res.headers["cache-control"]).to.equal("no-store");
+  });
+}

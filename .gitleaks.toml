@@ -1,0 +1,16 @@
+# Configuration de gitleaks (recherche de secrets), lue à la racine du dossier analysé.
+# Règles par défaut, plus une liste de valeurs factices des tests et des exemples, autorisées une par une :
+# une vraie clé collée un jour dans un test reste signalée.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valeurs factices des tests et des exemples de l'API"
+regexes = [
+  '''^secours-tres-long-123$''',
+  '''^nouveau-mot-de-passe-123$''',
+  '''^mauvaise-cle-0123456789$''',
+  '''^cle-api-de-test-0123456789$''',
+  '''^autre-cle-0123456789$''',
+  '''^0123456789abcdef0123456789abcdef$''',
+]

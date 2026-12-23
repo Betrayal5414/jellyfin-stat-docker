@@ -1,0 +1,59 @@
+@if (editorAccents().length) {
+  <!-- Thème d'éditeur à accents : ses accents seulement, la surface vient du thème. -->
+  <p-fieldset legend="Couleur" [pt]="{ contentContainer: { 'aria-label': 'Couleur d’accentuation' } }">
+    <div class="flex flex-wrap gap-2">
+      @for (accent of editorAccents(); track accent.id) {
+        <label class="swatch" [pTooltip]="accent.name" tooltipPosition="bottom">
+          <input
+            type="radio"
+            class="swatch__input"
+            [name]="name() + '-accent'"
+            [value]="accent.id"
+            [checked]="theme.editorAccent() === accent.id"
+            [attr.aria-label]="accent.name"
+            (change)="theme.setEditorAccent(accent.id)"
+          />
+          <span class="swatch__dot" [style.background]="accent.swatch" aria-hidden="true"></span>
+        </label>
+      }
+    </div>
+  </p-fieldset>
+} @else if (!theme.editorTheme()) {
+  <p-fieldset legend="Couleur" [pt]="{ contentContainer: { 'aria-label': 'Couleur d’accentuation' } }">
+    <div class="flex flex-wrap gap-2">
+      @for (palette of primaries; track palette.name) {
+        <label class="swatch" [pTooltip]="palette.label" tooltipPosition="bottom">
+          <input
+            type="radio"
+            class="swatch__input"
+            [name]="name() + '-primary'"
+            [value]="palette.name"
+            [checked]="theme.primary() === palette.name"
+            [attr.aria-label]="palette.label"
+            (change)="theme.setPrimary(palette.name)"
+          />
+          <span class="swatch__dot" [style.background]="palette.swatch" aria-hidden="true"></span>
+        </label>
+      }
+    </div>
+  </p-fieldset>
+
+  <p-fieldset legend="Surface" [pt]="{ contentContainer: { 'aria-label': 'Couleur de surface' } }">
+    <div class="flex flex-wrap gap-2">
+      @for (palette of surfaces; track palette.name) {
+        <label class="swatch" [pTooltip]="palette.label" tooltipPosition="bottom">
+          <input
+            type="radio"
+            class="swatch__input"
+            [name]="name() + '-surface'"
+            [value]="palette.name"
+            [checked]="theme.surface() === palette.name"
+            [attr.aria-label]="palette.label"
+            (change)="theme.setSurface(palette.name)"
+          />
+          <span class="swatch__dot" [style.background]="palette.swatch" aria-hidden="true"></span>
+        </label>
+      }
+    </div>
+  </p-fieldset>
+}

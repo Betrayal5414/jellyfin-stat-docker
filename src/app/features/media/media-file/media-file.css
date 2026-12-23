@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+/* Langue d'une piste (« FRA », « ENG ») : petite étiquette encadrée, de largeur constante. */
+.track__language {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.25rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-border-radius-sm);
+  color: var(--p-text-muted-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Nom du fichier : long et sans espaces, il se coupe n'importe où plutôt que de déborder. */
+.track__file {
+  overflow-wrap: anywhere;
+}

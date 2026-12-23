@@ -1,0 +1,36 @@
+meta {
+  name: Mot de passe oublié, phrase fausse refusée
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/auth/password-reset
+  body: json
+  auth: none
+}
+
+headers {
+  X-Requested-With: jellyfin-stat
+}
+
+body:json {
+  {
+    "phrase": "abeille abeille abeille abeille abeille abeille abeille abeille abeille abeille abeille abeille",
+    "newPassword": "mot-de-passe-de-test"
+  }
+}
+
+docs {
+  Mot de passe oublié (`POST /auth/password-reset`, sans connexion) avec une phrase de secours fausse :
+  refusée (403 `RECOVERY_PHRASE_INVALID`), rien n'est modifié. L'échec compte dans la limite des
+  tentatives, comme une connexion ratée. Avec la vraie phrase (12 mots dans l'ordre ; majuscules,
+  accents et séparateurs ignorés), la réponse 200 ferme toutes les sessions et en ouvre une nouvelle.
+}
+
+tests {
+  test("une phrase fausse est refusée", function() {
+    expect(res.status).to.equal(403);
+    expect(res.body.error.code).to.equal("RECOVERY_PHRASE_INVALID");
+  });
+}

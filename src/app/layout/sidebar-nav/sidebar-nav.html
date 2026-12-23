@@ -1,0 +1,38 @@
+<nav aria-label="Navigation principale">
+  <p-menu [model]="model" [dt]="menuTokens" [style]="{ minWidth: '0' }" ariaLabel="Pages">
+    <!--
+      En-tête de section : un séparateur entre les groupes (gardé menu réduit), puis le titre, qui
+      s'enroule au repli et se déroule de haut en bas au dépliage.
+    -->
+    <ng-template #submenuheader let-section>
+      @if (section !== model[0]) {
+        <span class="section-divider" aria-hidden="true"></span>
+      }
+      <span class="section-title">
+        <span class="section-clip">
+          <span class="section-label">{{ section.label }}</span>
+        </span>
+      </span>
+    </ng-template>
+
+    <!--
+      Lien de l'élément : routerLinkActive signale la page en cours (aria-current). Le libellé reste
+      dans la page : réduit, il s'estompe et la barre le coupe en se rétrécissant.
+    -->
+    <ng-template #item let-item>
+      <a
+        class="p-menu-item-link nav-link"
+        [routerLink]="item.routerLink"
+        routerLinkActive="nav-link--active"
+        ariaCurrentWhenActive="page"
+        tabindex="-1"
+        [attr.aria-label]="collapsed() ? item.label : null"
+        [pTooltip]="collapsed() ? item.label : undefined"
+        tooltipPosition="right"
+      >
+        <span [class]="item.icon + ' p-menu-item-icon nav-icon'" aria-hidden="true"></span>
+        <span class="p-menu-item-label nav-label">{{ item.label }}</span>
+      </a>
+    </ng-template>
+  </p-menu>
+</nav>

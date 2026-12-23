@@ -1,0 +1,164 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="$event || close()"
+  [modal]="true"
+  [dismissableMask]="true"
+  closeAriaLabel="Fermer"
+  [draggable]="false"
+  [style]="{ width: '40rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <ng-template #header let-labelledBy="ariaLabelledBy">
+    @if (first(); as first) {
+      <div class="flex flex-1 min-w-0 gap-4">
+        <app-poster class="w-16 shrink-0" [src]="imageUrl()" />
+        <div class="flex flex-col min-w-0 gap-1">
+          <span [id]="labelledBy" class="text-lg font-semibold leading-snug">
+            @if (titleRoute(); as route) {
+              <a class="title-link" [routerLink]="route" (click)="close()">{{ title() }}</a>
+            } @else {
+              {{ title() }}
+            }
+          </span>
+          <span class="text-sm text-muted-color">{{ subtitle() }}</span>
+          <span class="flex flex-wrap items-center text-sm gap-x-2 gap-y-1">
+            <app-user-avatar [userId]="first.user.id" [name]="first.user.name" [imageTag]="first.user.primaryImageTag" />
+            <a class="font-medium text-primary hover:underline" [routerLink]="['/utilisateurs', first.user.id]" (click)="close()">{{ first.user.name }}</a>
+            <span class="text-muted-color whitespace-nowrap">{{ watch()?.watchedAt | date: 'EEEE d MMMM y' }}</span>
+          </span>
+          @if (tags().length > 0) {
+            <span class="flex flex-wrap gap-1.5 mt-1">
+              @for (tag of tags(); track tag.label) {
+                <p-tag [value]="tag.label" [severity]="tag.severity" />
+              }
+            </span>
+          }
+        </div>
+      </div>
+    }
+  </ng-template>
+
+  @if (watch(); as watch) {
+    <div class="flex flex-col gap-5">
+      <!-- Chiffres clés : temps regardé, part vue (anneau), lectures, pause. -->
+      <div class="grid grid-cols-2 py-3 border rounded-xl border-surface gap-y-3 sm:grid-cols-4">
+        <div class="figure">
+          <span class="figure__value">{{ playFigure().value }}</span>
+          <span class="text-sm text-muted-color">{{ playFigure().label }}</span>
+        </div>
+        <div class="figure border-l border-surface">
+          <span class="flex items-center gap-2">
+            @if (watched(); as share) {
+              <svg class="completion-gauge size-9" viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="completion-gauge__track" cx="18" cy="18" r="15" />
+                @if (share.percent > 0) {
+                  <circle
+                    class="completion-gauge__value"
+                    [class.completion-gauge__value--done]="watch.completed === true"
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    [attr.stroke-dasharray]="gaugeDash()"
+                  />
+                }
+              </svg>
+            }
+            <span class="figure__value" [class.text-muted-color]="watched()?.estimated">{{ watchedLabel() }}</span>
+          </span>
+          <span class="text-sm text-muted-color">Part vue</span>
+        </div>
+        @for (figure of afterFigures(); track figure.label; let index = $index) {
+          <div class="figure border-surface" [class]="index === 0 ? 'sm:border-l' : 'border-l'">
+            <span class="figure__value">{{ figure.value ?? '—' }}</span>
+            <span class="text-sm text-muted-color">{{ figure.label }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- Frise : les parties du média regardées (toutes lectures confondues), le générique hachuré. -->
+      @if (segments().length > 0) {
+        <div class="flex flex-col gap-1" role="img" [attr.aria-label]="friseLabel()">
+          <div class="frise__track" aria-hidden="true">
+            @if (creditsPercent() > 0) {
+              <span class="frise__credits" [style.width.%]="creditsPercent()"></span>
+            }
+            @for (segment of segments(); track $index) {
+              <span class="frise__segment" [style.left.%]="segment.left" [style.width.%]="segment.width"></span>
+            }
+          </div>
+          <div class="flex justify-between text-xs tabular-nums text-muted-color" aria-hidden="true">
+            @for (tick of ticks(); track $index) {
+              <span>{{ tick }}</span>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Une ligne par lecture, de la plus ancienne à la plus récente (comme la frise). -->
+      <section aria-labelledby="titre-lectures-visionnage">
+        <h2 id="titre-lectures-visionnage" class="mb-1 text-sm font-semibold">{{ watch.sessions.length > 1 ? 'Lectures' : 'Lecture' }}</h2>
+        <ul>
+          @for (session of watch.sessions; track session.id) {
+            <li class="session">
+              <span class="session__dot" aria-hidden="true"></span>
+              <a class="font-medium tabular-nums title-link" [routerLink]="['/historique', session.id]" [attr.aria-label]="detailLabel(session)" (click)="close()">
+                {{ session.startedAt | date: "dd/MM/yyyy, HH'h'mm" }}{{ session.endedAt ? ' à ' + (session.endedAt | date: "HH'h'mm") : ', en cours' }}
+              </a>
+              <span class="tabular-nums whitespace-nowrap">{{ session.playDurationMs | duration }}</span>
+              @let tags = playbackTags(session);
+              @if (tags.length > 0 || session.playMethod) {
+                <span class="flex flex-wrap col-start-2 col-end-4 gap-1.5 mt-1">
+                  @for (tag of tags; track $index) {
+                    <p-tag [value]="tag.label" [severity]="tag.severity" />
+                  }
+                  @if (session.playMethod) {
+                    <app-method-tag [sessions]="[session]" />
+                  }
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+
+  <ng-template #footer>
+    <div class="flex flex-wrap items-center justify-end w-full gap-2">
+      <button
+        type="button"
+        pButton
+        [text]="true"
+        [rounded]="true"
+        severity="secondary"
+        [attr.aria-label]="allHidden() ? 'Rendre visible' : 'Masquer'"
+        [pTooltip]="allHidden() ? 'Rendre visible' : 'Masquer'"
+        tooltipPosition="top"
+        [disabled]="working()"
+        (click)="toggleHidden()"
+      >
+        <i [class]="allHidden() ? 'ti ti-eye' : 'ti ti-eye-off'" pButtonIcon aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        pButton
+        [text]="true"
+        [rounded]="true"
+        severity="danger"
+        aria-label="Supprimer définitivement"
+        pTooltip="Supprimer définitivement"
+        tooltipPosition="top"
+        [disabled]="working() || !removable()"
+        (click)="remove()"
+      >
+        <i class="ti ti-trash" pButtonIcon aria-hidden="true"></i>
+      </button>
+      <span class="flex-1"></span>
+      @if (last(); as last) {
+        <a pButton class="whitespace-nowrap" [routerLink]="['/historique', last.id]" (click)="close()">
+          <span pButtonLabel>Page détaillée</span>
+        </a>
+      }
+    </div>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,57 @@
+@if (info.hasValue()) {
+  @let system = info.value();
+  <div class="columns">
+    <p-card
+      role="region"
+      aria-labelledby="titre-application"
+      subheader="Statistiques de lecture pour Jellyfin"
+      [pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+    >
+      <!-- Titre et version sur la même ligne : l'étiquette n'appartient pas au titre. -->
+      <ng-template #title>
+        <span id="titre-application" role="heading" aria-level="2">{{ appName }}</span>
+        <p-tag [value]="'Version ' + system.version" severity="secondary" />
+      </ng-template>
+      <dl class="facts">
+        <div><dt>Source des données</dt><dd>{{ dataSourceLabels[system.dataSource] }}</dd></div>
+        <div><dt>Backend</dt><dd>Node.js {{ system.nodeVersion }}</dd></div>
+        <div><dt>Interface</dt><dd>Angular {{ angularVersion }}</dd></div>
+        <div><dt>Démarré le</dt><dd>{{ system.startedAt | date: 'dd/MM/yyyy HH:mm' }} (depuis {{ uptime() }})</dd></div>
+      </dl>
+    </p-card>
+
+    <p-card
+      role="region"
+      aria-labelledby="titre-base"
+      [subheader]="system.database.version ?? 'Version inconnue'"
+      [pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
+    >
+      <!-- Titre et état de la base sur la même ligne. -->
+      <ng-template #title>
+        <span id="titre-base" role="heading" aria-level="2">Base de données</span>
+        <p-tag [value]="system.database.reachable ? 'Joignable' : 'Injoignable'" [severity]="system.database.reachable ? 'success' : 'danger'" />
+      </ng-template>
+      <!-- Compteurs rangés par sujet : une petite liste par groupe, côte à côte sur un écran assez large. -->
+      <div class="groups">
+        @for (group of groups(); track group.title) {
+          <div>
+            <h3 class="mb-1 text-xs font-semibold tracking-wide uppercase text-primary">{{ group.title }}</h3>
+            <dl class="facts">
+              @for (entry of group.entries; track entry.label) {
+                <div>
+                  <dt>{{ entry.label }}</dt>
+                  <dd>{{ entry.value }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
+      </div>
+    </p-card>
+  </div>
+  <app-update-settings class="block mt-6" />
+} @else if (info.error()) {
+  <p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire les informations sur l’application.</p-message>
+} @else {
+  <p-skeleton height="16rem" />
+}
