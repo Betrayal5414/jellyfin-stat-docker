@@ -1,11 +1,11 @@
 <!-- Nom du fichier en tête, dans un encadré : long et sans espaces, il se coupe n'importe où. -->
 @if (file().fileName; as name) {
-  <p class="px-3 py-2 mb-3 font-mono text-sm rounded-lg bg-emphasis track__file" title="Nom du fichier">
-    <span class="sr-only">Nom du fichier : </span>{{ name }}
+  <p class="px-3 py-2 mb-3 font-mono text-sm rounded-lg bg-emphasis track__file" title="Nom du fichier" i18n-title>
+    <span i18n class="sr-only">Nom du fichier : </span>{{ name }}
   </p>
 }
 
-<ul class="flex flex-wrap gap-1.5" aria-label="Caractéristiques du fichier">
+<ul class="flex flex-wrap gap-1.5" aria-label="Caractéristiques du fichier" i18n-aria-label>
   @for (badge of badges(); track badge.label) {
     <li
       class="px-2.5 py-0.5 text-sm font-semibold rounded-md tabular-nums"
@@ -25,17 +25,17 @@
     @for (stream of group.streams; track $index) {
       <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
         @if (stream.language; as language) {
-          <span class="track__language" [title]="'Langue : ' + language">{{ language }}<span class="sr-only">, </span></span>
+          <span class="track__language" [title]="languageTitle(language)">{{ language }}<span class="sr-only">, </span></span>
         }
         <span>{{ stream.title }}</span>
         <!-- Virgules invisibles : un lecteur d'écran ne colle pas le titre et les étiquettes. -->
         @if (stream.isDefault) {
           <span class="sr-only">, </span>
-          <p-tag value="Par défaut" severity="success" [dt]="tagTokens" />
+          <p-tag i18n-value value="Par défaut" severity="success" [dt]="tagTokens" />
         }
         @if (stream.isExternal) {
           <span class="sr-only">, </span>
-          <p-tag value="Externe" severity="secondary" [dt]="tagTokens" />
+          <p-tag i18n-value value="Externe" severity="secondary" [dt]="tagTokens" />
         }
       </li>
     }

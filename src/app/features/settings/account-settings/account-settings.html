@@ -4,10 +4,10 @@
 		<p-card
 				role="region"
 				aria-labelledby="titre-compte-application"
-				header="Compte de l’application"
+				header="Compte de l’application" i18n-header
 				[pt]="{ title: { id: 'titre-compte-application', role: 'heading', 'aria-level': 2 } }"
 		>
-    <p class="mt-5">Identifiant : <strong>{{ userName() }}</strong></p>
+    <p i18n class="mt-5">Identifiant : <strong>{{ userName() }}</strong></p>
 		</p-card>
 
 		<app-recovery-phrase-settings [status]="recoveryStatus.value()" (regenerated)="recoveryStatus.reload()"/>
@@ -16,8 +16,8 @@
 	<p-card
 			role="region"
 			aria-labelledby="titre-mot-de-passe"
-			header="Changer le mot de passe"
-			subheader="Les autres sessions ouvertes seront fermées"
+			header="Changer le mot de passe" i18n-header
+			subheader="Les autres sessions ouvertes seront fermées" i18n-subheader
 			[pt]="{ title: { id: 'titre-mot-de-passe', role: 'heading', 'aria-level': 2 } }"
 	>
 		<form [formRoot]="passwordForm" class="flex flex-col gap-5 mt-5" aria-labelledby="titre-mot-de-passe">
@@ -36,10 +36,10 @@
 							[attr.aria-invalid]="showError('currentPassword')"
 							[attr.aria-describedby]="showError('currentPassword') ? 'mot-de-passe-actuel-erreur' : null"
 					/>
-					<label for="mot-de-passe-actuel">Mot de passe actuel</label>
+					<label i18n for="mot-de-passe-actuel">Mot de passe actuel</label>
 				</p-floatlabel>
 				@if (showError('currentPassword')) {
-					<p-message id="mot-de-passe-actuel-erreur" severity="error" size="small" variant="simple">Saisissez le mot de passe actuel.</p-message>
+					<p-message i18n id="mot-de-passe-actuel-erreur" severity="error" size="small" variant="simple">Saisissez le mot de passe actuel.</p-message>
 				}
 			</div>
 
@@ -55,14 +55,14 @@
 							[attr.aria-invalid]="showError('newPassword')"
 							[attr.aria-describedby]="showError('newPassword') ? 'mot-de-passe-modifie-erreur' : 'mot-de-passe-modifie-aide'"
 					/>
-					<label for="mot-de-passe-modifie">Nouveau mot de passe</label>
+					<label i18n for="mot-de-passe-modifie">Nouveau mot de passe</label>
 				</p-floatlabel>
 				@if (showError('newPassword')) {
-					<p-message id="mot-de-passe-modifie-erreur" severity="error" size="small" variant="simple">
+					<p-message i18n id="mot-de-passe-modifie-erreur" severity="error" size="small" variant="simple">
 						Le mot de passe compte au moins {{ passwordMinLength }} caractères.
 					</p-message>
 				} @else {
-					<small id="mot-de-passe-modifie-aide" class="text-muted-color">Au moins {{ passwordMinLength }} caractères.</small>
+					<small i18n id="mot-de-passe-modifie-aide" class="text-muted-color">Au moins {{ passwordMinLength }} caractères.</small>
 				}
 			</div>
 
@@ -78,17 +78,17 @@
 							[attr.aria-invalid]="showError('confirmation')"
 							[attr.aria-describedby]="showError('confirmation') ? 'mot-de-passe-modifie-confirmation-erreur' : null"
 					/>
-					<label for="mot-de-passe-modifie-confirmation">Confirmation du nouveau mot de passe</label>
+					<label i18n for="mot-de-passe-modifie-confirmation">Confirmation du nouveau mot de passe</label>
 				</p-floatlabel>
 				@if (showError('confirmation')) {
-					<p-message id="mot-de-passe-modifie-confirmation-erreur" severity="error" size="small" variant="simple">
+					<p-message i18n id="mot-de-passe-modifie-confirmation-erreur" severity="error" size="small" variant="simple">
 						Saisissez deux fois le même mot de passe.
 					</p-message>
 				}
 			</div>
 
 			<div class="actions">
-				<p-button type="submit" label="Changer le mot de passe" icon="ti ti-key" [loading]="saving()"/>
+				<p-button type="submit" label="Changer le mot de passe" i18n-label icon="ti ti-key" [loading]="saving()"/>
 			</div>
 		</form>
 	</p-card>

@@ -136,7 +136,7 @@ describe('suivi en temps réel de bout en bout', () => {
     jellyfin.dropWebsockets();
     // La coupure laisse une trace durable (dernière erreur). L'état intermédiaire (1 échec, 0 connexion) peut
     // durer moins que l'intervalle de vérification : sur une machine rapide, la reconnexion est déjà faite.
-    await waitFor(() => deps.realtime.getStatus().lastError?.includes('WebSocket fermée') === true);
+    await waitFor(() => deps.realtime.getStatus().lastError?.includes('WebSocket closed') === true);
     await waitFor(() => jellyfin.websocketClients === 1 && deps.realtime.getStatus().mode === 'websocket');
 
     jellyfin.sessions = [jellyfinSession(0)];

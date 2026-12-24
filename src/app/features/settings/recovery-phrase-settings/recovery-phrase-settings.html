@@ -5,33 +5,33 @@
 >
 	<!-- Titre et état sur la même ligne : l'étiquette n'appartient pas au titre. -->
 	<ng-template #title>
-		<span id="titre-phrase-secours" role="heading" aria-level="2">Passphrase</span>
+		<span i18n id="titre-phrase-secours" role="heading" aria-level="2">Passphrase</span>
 		@if (status(); as current) {
 			@if (current.configured) {
-				<p-tag [value]="'Créée le ' + (current.createdAt | date: 'dd/MM/yyyy')" severity="success"/>
+				<p-tag [value]="createdLabel(current.createdAt | date: 'dd/MM/yyyy')" severity="success"/>
 			} @else {
-				<p-tag value="Aucune phrase" severity="warn"/>
+				<p-tag i18n-value value="Aucune phrase" severity="warn"/>
 			}
 		}
 	</ng-template>
-	<p class="mt-5 mb-4 text-sm text-muted-color">
+	<p i18n class="mt-5 mb-4 text-sm text-muted-color">
 		La passphrase permet de réinitialiser votre mot de passe si vous perdez l’accès au serveur. Elle est affichée une seule fois, notez-la et conservez-la en lieu sûr.
 	</p>
 
 	@if (newWords(); as words) {
 		<div class="flex flex-col gap-4">
-			<p-message severity="warn" icon="ti ti-alert-triangle">
+			<p-message i18n severity="warn" icon="ti ti-alert-triangle">
 				Nouvelle phrase : notez-la maintenant, elle ne sera plus affichée. L’ancienne ne sert plus.
 			</p-message>
 			<app-recovery-phrase [words]="words"/>
 			<div>
-				<p-button label="J’ai noté ma phrase" icon="ti ti-check" (onClick)="hidePhrase()"/>
+				<p-button label="J’ai noté ma phrase" i18n-label icon="ti ti-check" (onClick)="hidePhrase()"/>
 			</div>
 		</div>
 	} @else {
 		@if (status(); as current) {
 			@if (!current.configured) {
-				<p-message severity="warn" icon="ti ti-alert-triangle" class="block mb-4">
+				<p-message i18n severity="warn" icon="ti ti-alert-triangle" class="block mb-4">
 					Aucune phrase de secours : générez-en une pour pouvoir réinitialiser le mot de passe sans accès au serveur.
 				</p-message>
 			}
@@ -53,20 +53,20 @@
 							[attr.aria-invalid]="showError()"
 							[attr.aria-describedby]="showError() ? 'mot-de-passe-phrase-erreur' : 'mot-de-passe-phrase-aide'"
 					/>
-					<label for="mot-de-passe-phrase">Mot de passe actuel</label>
+					<label i18n for="mot-de-passe-phrase">Mot de passe actuel</label>
 				</p-floatlabel>
 				@if (showError()) {
-					<p-message id="mot-de-passe-phrase-erreur" severity="error" size="small" variant="simple">Saisissez le mot de passe actuel.</p-message>
+					<p-message i18n id="mot-de-passe-phrase-erreur" severity="error" size="small" variant="simple">Saisissez le mot de passe actuel.</p-message>
 				} @else {
 					<small id="mot-de-passe-phrase-aide" class="text-muted-color">
-						{{ status()?.configured ? 'Une nouvelle phrase remplace l’ancienne.' : 'Elle sera affichée une seule fois.' }}
+						{{ status()?.configured ? text.replaces : text.shownOnce }}
 					</small>
 				}
 			</div>
 			<div>
 				<p-button
 						type="submit"
-						[label]="status()?.configured ? 'Générer une nouvelle phrase' : 'Générer la phrase'"
+						[label]="status()?.configured ? text.generateNew : text.generate"
 						icon="ti ti-refresh"
 						[loading]="saving()"
 				/>

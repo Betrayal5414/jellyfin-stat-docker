@@ -1,3 +1,4 @@
+import { JellyfinApiError } from '../../../src/integrations/jellyfin/http-client.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RealtimeService, reconnectDelay, type RealtimeDependencies } from '../../../src/ingestion/realtime-service.js';
 import { DemoClient } from '../../../src/integrations/demo/demo-client.js';
@@ -5,6 +6,7 @@ import type { SessionSocketHandlers } from '../../../src/integrations/jellyfin/s
 import type { MediaServerClient, MediaServerSession } from '../../../src/integrations/media-server.js';
 import { createLogger } from '../../../src/lib/logger.js';
 import type { RawPlaybackEventInput } from '../../../src/services/events/raw-event.js';
+import { JellyfinConnectionError } from '../../../src/services/settings/jellyfin-connection.js';
 
 const logger = createLogger({ level: 'silent', appEnv: 'test' });
 const CONNECTION = { url: 'http://jf.test/jellyfin', apiKey: 'cle-api-valide-0123456789abcdef' };
@@ -180,16 +182,28 @@ describe('RealtimeService', () => {
     expect(sockets.attempts).toBe(0);
   });
 
+  it('garde la clé de la dernière erreur de Jellyfin, traduite par l’interface', async () => {
+    const client = fakeClient('10.10.7', () => []);
+    client.getSessions = async () => {
+      throw new JellyfinApiError('unavailable', 'jellyfin.unreachable');
+    };
+    const { service } = build({ createClient: () => client });
+    service.start();
+    await waitFor(() => service.getStatus().lastErrorKey === 'jellyfin.unreachable');
+    expect(service.getStatus().lastError).toBe('Jellyfin is unreachable.');
+  });
+
   it('reste inactif tant que Jellyfin n est pas configuré, puis démarre dès qu il l est', async () => {
     let configured = false;
     const { service } = build({
       getConnection: async () => {
-        if (!configured) throw new Error("Le serveur Jellyfin n'est pas configuré.");
+        if (!configured) throw new JellyfinConnectionError('JELLYFIN_NOT_CONFIGURED', 'jellyfin.notConfigured');
         return CONNECTION;
       },
     });
     service.start();
-    await waitFor(() => service.getStatus().detail === "Le serveur Jellyfin n'est pas configuré.");
+    await waitFor(() => service.getStatus().detailKey === 'jellyfin.notConfigured');
+    expect(service.getStatus().detail).toBe('The Jellyfin server is not configured.');
     expect(service.getStatus()).toMatchObject({ mode: 'idle', connected: false });
     configured = true;
     await waitFor(() => service.getStatus().mode === 'websocket');
@@ -200,7 +214,7 @@ describe('RealtimeService', () => {
     const { service, recorded } = build({ dataSource: 'demo', createDemoClient: () => new DemoClient(() => new Date(start)), now: () => new Date(start) });
     service.start();
     await waitFor(() => service.getStatus().mode === 'polling');
-    expect(service.getStatus().detail).toBe('mode démonstration');
+    expect(service.getStatus()).toMatchObject({ detail: 'demo mode', detailKey: 'realtime.demo' });
     await waitFor(() => service.getStatus().lastSnapshotAt !== null);
     expect(recorded.every((e) => e.source === 'demo')).toBe(true);
   });

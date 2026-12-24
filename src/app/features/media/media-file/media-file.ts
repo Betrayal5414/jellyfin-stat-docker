@@ -20,9 +20,9 @@ export function trackTitle(stream: MediaStreamDto): string {
 }
 
 const GROUPS: { type: string; label: string }[] = [
-  { type: 'Video', label: 'Vidéo' },
+  { type: 'Video', label: $localize`Vidéo` },
   { type: 'Audio', label: 'Audio' },
-  { type: 'Subtitle', label: 'Sous-titres' },
+  { type: 'Subtitle', label: $localize`Sous-titres` },
 ];
 
 /**
@@ -38,6 +38,10 @@ const GROUPS: { type: string; label: string }[] = [
   styleUrl: './media-file.css',
 })
 export class MediaFile {
+  protected languageTitle(language: string): string {
+    return $localize`Langue : ${language}:language:`;
+  }
+
   readonly file = input.required<MediaFileDto>();
 
   /** Étiquettes compactes « Par défaut » et « Externe ». */
@@ -48,13 +52,13 @@ export class MediaFile {
     const videos = file.streams.filter((stream) => stream.type === 'Video');
     const video = videos.find((stream) => stream.isDefault) ?? videos[0];
     const badges: (FileBadge | null)[] = [
-      this.badge('Résolution', resolutionLabel(file.width, file.height), true),
-      this.badge('Codec vidéo', codecLabel(video?.codec ?? null), true),
-      this.badge('Plage dynamique', rangeLabel(video?.videoRange ?? null)),
-      this.badge('Conteneur', file.container?.toUpperCase() ?? null),
-      this.badge('Définition', file.width && file.height ? `${file.width} × ${file.height}` : null),
-      this.badge('Taille', file.sizeBytes ? formatBytes(file.sizeBytes) : null),
-      this.badge('Débit', file.bitrate ? formatBitrate(file.bitrate) : null),
+      this.badge($localize`Résolution`, resolutionLabel(file.width, file.height), true),
+      this.badge($localize`Codec vidéo`, codecLabel(video?.codec ?? null), true),
+      this.badge($localize`Plage dynamique`, rangeLabel(video?.videoRange ?? null)),
+      this.badge($localize`Conteneur`, file.container?.toUpperCase() ?? null),
+      this.badge($localize`Définition`, file.width && file.height ? `${file.width} × ${file.height}` : null),
+      this.badge($localize`Taille`, file.sizeBytes ? formatBytes(file.sizeBytes) : null),
+      this.badge($localize`Débit`, file.bitrate ? formatBitrate(file.bitrate) : null),
     ];
     return badges.filter((badge) => badge !== null);
   });

@@ -12,8 +12,8 @@ export const DEFAULT_SHARE_STYLE: ShareStyle = 'stacked';
 
 /** Les présentations proposées dans Paramètres → Apparence. */
 export const SHARE_STYLES: readonly { id: ShareStyle; name: string; hint: string }[] = [
-  { id: 'stacked', name: 'Barre empilée', hint: 'Une barre qui fait 100 %, puis une légende' },
-  { id: 'filled', name: 'Barres pleines', hint: 'Une barre par entrée, texte dedans' },
-  { id: 'ring', name: 'Anneau', hint: 'Les parts en anneau, le total au centre' },
-  { id: 'thin', name: 'Barres fines', hint: 'Part et nom, un trait fin dessous' },
+  { id: 'stacked', name: $localize`Barre empilée`, hint: $localize`Une barre qui fait 100 %, puis une légende` },
+  { id: 'filled', name: $localize`Barres pleines`, hint: $localize`Une barre par entrée, texte dedans` },
+  { id: 'ring', name: $localize`Anneau`, hint: $localize`Les parts en anneau, le total au centre` },
+  { id: 'thin', name: $localize`Barres fines`, hint: $localize`Part et nom, un trait fin dessous` },
 ];

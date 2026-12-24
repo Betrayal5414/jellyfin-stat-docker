@@ -1,11 +1,11 @@
 <a pButton routerLink="/historique" [text]="true" class="mb-4">
   <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
-  <span pButtonLabel>Retour à l’historique</span>
+  <span i18n pButtonLabel>Retour à l’historique</span>
 </a>
 
 @if (error(); as message) {
-  <h1 class="text-2xl font-semibold">Lecture introuvable</h1>
-  <app-empty-state icon="ti ti-history-off" title="Impossible d’afficher cette lecture" [message]="message" />
+  <h1 i18n class="text-2xl font-semibold">Lecture introuvable</h1>
+  <app-empty-state icon="ti ti-history-off" title="Impossible d’afficher cette lecture" i18n-title [message]="message" />
 } @else if (session(); as session) {
   <div class="header">
     <app-poster class="header__poster" [src]="imageUrl()" />
@@ -22,12 +22,12 @@
       }
       <p class="header__meta">
         <a class="header__user" [routerLink]="['/utilisateurs', session.user.id]">{{ session.user.name }}</a>
-        <span class="max-sm:hidden"> · </span><span class="max-sm:block">{{ session.startedAt | date: 'EEEE d MMMM y à HH:mm' }}</span>
+        <span class="max-sm:hidden"> · </span><span class="max-sm:block">{{ session.startedAt | date: longDateTimeFormat }}</span>
       </p>
       <app-session-tags [session]="session" />
       <div class="header__actions">
         <p-button
-          [label]="session.hiddenAt === null ? 'Masquer cette lecture' : 'Rendre visible'"
+          [label]="session.hiddenAt === null ? text.hide : text.show"
           [icon]="session.hiddenAt === null ? 'ti ti-eye-off' : 'ti ti-eye'"
           severity="secondary"
           size="small"
@@ -35,7 +35,7 @@
           (onClick)="toggleHidden(session)"
         />
         <p-button
-          label="Supprimer définitivement"
+          label="Supprimer définitivement" i18n-label
           icon="ti ti-trash"
           severity="danger"
           [outlined]="true"
@@ -45,10 +45,10 @@
           (onClick)="remove(session)"
         />
         @if (inProgress(session)) {
-          <span class="header__hint">Lecture en cours : elle pourra être supprimée une fois terminée.</span>
+          <span i18n class="header__hint">Lecture en cours : elle pourra être supprimée une fois terminée.</span>
         }
         @if (session.hiddenAt !== null) {
-          <span class="header__hint">Masquée le {{ session.hiddenAt | date: 'dd/MM/yyyy à HH:mm' }} : hors statistiques.</span>
+          <span i18n class="header__hint">Masquée le {{ session.hiddenAt | date: dateTimeFormat }} : hors statistiques.</span>
         }
       </div>
       @if (hideError(); as error) {
@@ -61,51 +61,51 @@
     class="mb-6"
     role="region"
     aria-labelledby="titre-lecture"
-    header="Lecture"
+    header="Lecture" i18n-header
     [pt]="{ title: { id: 'titre-lecture', role: 'heading', 'aria-level': 2 } }"
   >
     <!-- Bandeau à la manière des chiffres clés : anneau de la part regardée, puis trois cases centrées. -->
     <div class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[auto_1fr_1fr_1fr]">
       <div class="flex items-center gap-5 pb-4 border-b border-surface sm:col-span-3 xl:col-span-1 xl:pb-0 xl:pr-6 xl:border-b-0">
         @if (watched(); as share) {
-          <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="share.percent + ' % du média regardé' + (share.estimated ? ' (estimation)' : '')">
+          <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="ringLabel(share)">
             <svg class="progress-ring size-full" viewBox="0 0 64 64" aria-hidden="true">
               <circle class="progress-ring__track" cx="32" cy="32" r="26" />
               @if (share.percent > 0) {
                 <circle class="progress-ring__value" cx="32" cy="32" r="26" [attr.stroke-dasharray]="ringDash()" />
               }
             </svg>
-            <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ share.estimated ? '≈ ' : '' }}{{ share.percent }} %</span>
+            <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ share.estimated ? '≈ ' : '' }}{{ share.percent | percentLabel }}</span>
           </div>
         }
         <div class="flex flex-col min-w-0 gap-1">
-          <p class="text-sm font-medium text-muted-color">Progression</p>
+          <p i18n class="text-sm font-medium text-muted-color">Progression</p>
           @if (session.maxPositionTicks !== null) {
             <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ session.maxPositionTicks | ticks }}</p>
-            <p class="text-sm text-muted-color">sur {{ session.runtimeTicks | ticks }}</p>
+            <p i18n class="text-sm text-muted-color">sur {{ session.runtimeTicks | ticks }}</p>
           } @else {
             <p class="text-2xl font-semibold">—</p>
-            <p class="text-sm text-muted-color">Position inconnue</p>
+            <p i18n class="text-sm text-muted-color">Position inconnue</p>
           }
         </div>
       </div>
       <div class="flex flex-col justify-center min-w-0 gap-1 py-4 sm:items-center sm:text-center sm:pb-0 sm:px-6 xl:py-0 xl:border-l border-surface">
-        <p class="text-sm font-medium text-muted-color">Temps joué</p>
+        <p i18n class="text-sm font-medium text-muted-color">Temps joué</p>
         <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ session.playDurationMs | duration }}</p>
-        <p class="text-sm text-muted-color">{{ session.pauseDurationMs | duration }} en pause</p>
+        <p i18n class="text-sm text-muted-color">{{ session.pauseDurationMs | duration }} en pause</p>
       </div>
       <div class="flex flex-col justify-center min-w-0 gap-1 py-4 border-t sm:border-t-0 sm:border-l sm:items-center sm:text-center sm:pb-0 sm:px-6 xl:py-0 border-surface">
-        <p class="text-sm font-medium text-muted-color">Début</p>
+        <p i18n class="text-sm font-medium text-muted-color">Début</p>
         <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ session.startedAt | date: 'HH:mm:ss' }}</p>
         <p class="text-sm text-muted-color">{{ session.startedAt | date: 'dd/MM/yyyy' }}</p>
       </div>
       <div class="flex flex-col justify-center min-w-0 gap-1 pt-4 border-t sm:border-t-0 sm:border-l sm:items-center sm:text-center sm:px-6 xl:pt-0 border-surface">
-        <p class="text-sm font-medium text-muted-color">Fin</p>
+        <p i18n class="text-sm font-medium text-muted-color">Fin</p>
         @if (session.endedAt) {
           <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ session.endedAt | date: 'HH:mm:ss' }}</p>
           <p class="text-sm text-muted-color">{{ session.endReason ? endReasonLabels[session.endReason] : (session.endedAt | date: 'dd/MM/yyyy') }}</p>
         } @else {
-          <p class="text-2xl font-semibold">En cours</p>
+          <p i18n class="text-2xl font-semibold">En cours</p>
         }
       </div>
     </div>
@@ -113,7 +113,7 @@
     <!-- Frise : parties vues, revues (retour en arrière) et sautées (avance rapide), un trait à chaque vraie pause. -->
     @if (frise(); as parts) {
       <div class="flex flex-col gap-1.5 pt-4 mt-5 border-t border-surface">
-        <p class="text-sm font-medium text-muted-color">Partie regardée</p>
+        <p i18n class="text-sm font-medium text-muted-color">Partie regardée</p>
         <div class="flex flex-col gap-1" role="img" [attr.aria-label]="friseLabel()">
           <div class="frise" aria-hidden="true">
             @for (part of parts.skipped; track $index) {
@@ -146,21 +146,19 @@
         <!-- Légende : seulement les cas présents dans cette lecture. -->
         @if (parts.skippedMs > 0 || parts.againMs > 0 || pauseMarks().length > 0) {
           <ul class="flex flex-wrap text-sm gap-x-5 gap-y-1 text-muted-color" aria-hidden="true">
-            <li class="flex items-center gap-2"><span class="legend legend--seen"></span>Vu</li>
+            <li i18n class="flex items-center gap-2"><span class="legend legend--seen"></span>Vu</li>
             @if (parts.skippedMs > 0) {
-              <li class="flex items-center gap-2">
-                <span class="legend legend--skipped"></span>Sauté : {{ formatDuration(parts.skippedMs) }} ({{ seekCounts().forward }}
-                {{ seekCounts().forward > 1 ? 'avances rapides' : 'avance rapide' }})
+              <li i18n class="flex items-center gap-2">
+                <span class="legend legend--skipped"></span>Sauté : {{ formatDuration(parts.skippedMs) }} ({{ forwardCount() }})
               </li>
             }
             @if (parts.againMs > 0) {
-              <li class="flex items-center gap-2">
-                <span class="legend legend--again"></span>Revu : {{ formatDuration(parts.againMs) }} ({{ seekCounts().back }}
-                {{ seekCounts().back > 1 ? 'retours en arrière' : 'retour en arrière' }})
+              <li i18n class="flex items-center gap-2">
+                <span class="legend legend--again"></span>Revu : {{ formatDuration(parts.againMs) }} ({{ backCount() }})
               </li>
             }
             @if (pauseMarks().length > 0) {
-              <li class="flex items-center gap-2"><span class="legend legend--pause"></span>{{ pauseMarks().length > 1 ? 'Pauses' : 'Pause' }}</li>
+              <li class="flex items-center gap-2"><span class="legend legend--pause"></span>{{ pausesLabel() }}</li>
             }
           </ul>
         }
@@ -168,10 +166,10 @@
     }
 
     <dl class="grid grid-cols-1 gap-3 pt-4 mt-5 border-t sm:grid-cols-2 lg:grid-cols-4 border-surface">
-      <div><dt class="text-sm text-muted-color">Appareil</dt><dd class="font-medium">{{ session.device?.name ?? '—' }}</dd></div>
-      <div><dt class="text-sm text-muted-color">Application</dt><dd class="font-medium">{{ session.client ?? '—' }}</dd></div>
+      <div><dt i18n class="text-sm text-muted-color">Appareil</dt><dd class="font-medium">{{ session.device?.name ?? '—' }}</dd></div>
+      <div><dt i18n class="text-sm text-muted-color">Application</dt><dd class="font-medium">{{ session.client ?? '—' }}</dd></div>
       <div>
-        <dt class="text-sm text-muted-color">Méthode de lecture</dt>
+        <dt i18n class="text-sm text-muted-color">Méthode de lecture</dt>
         <dd class="mt-0.5"><app-method-tag [sessions]="[session]" /></dd>
         @if (conversionReasons(); as reasons) {
           <dd class="mt-1 text-sm text-muted-color">{{ reasons }}</dd>
@@ -179,7 +177,7 @@
       </div>
       @if (counted(); as stats) {
         <div>
-          <dt class="text-sm text-muted-color">Statistiques</dt>
+          <dt i18n class="text-sm text-muted-color">Statistiques</dt>
           <dd class="font-medium" [class.counted]="stats.reason === null">{{ stats.value }}</dd>
           @if (stats.reason) {
             <dd class="text-sm text-muted-color">{{ stats.reason }}</dd>
@@ -193,7 +191,7 @@
     class="mb-6"
     role="region"
     aria-labelledby="titre-evenements"
-    [header]="'Événements bruts (' + events().length + ')'"
+    [header]="eventsHeader()"
     [pt]="{ title: { id: 'titre-evenements', role: 'heading', 'aria-level': 2 } }"
   >
     @if (stacked()) {
@@ -209,12 +207,12 @@
       >
         <ng-template #header>
           <tr>
-            <th scope="col"><span class="sr-only">Données d’origine</span></th>
-            <th scope="col">Date</th>
-            <th scope="col">Type</th>
-            <th scope="col">Position</th>
-            <th scope="col">Méthode</th>
-            <th scope="col">Provenance</th>
+            <th scope="col"><span i18n class="sr-only">Données d’origine</span></th>
+            <th i18n scope="col">Date</th>
+            <th i18n scope="col">Type</th>
+            <th i18n scope="col">Position</th>
+            <th i18n scope="col">Méthode</th>
+            <th i18n scope="col">Provenance</th>
           </tr>
         </ng-template>
         <ng-template #body let-row let-expanded="expanded">
@@ -230,7 +228,7 @@
                       [text]="true"
                       [rounded]="true"
                       [attr.aria-expanded]="expanded"
-                      [attr.aria-label]="(expanded ? 'Masquer' : 'Afficher') + ' les données d’origine de l’événement ' + typeLabel(line.event.type)"
+                      [attr.aria-label]="payloadToggleLabel(expanded, typeLabel(line.event.type))"
                     >
                       <i [class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
                     </button>
@@ -266,7 +264,7 @@
                     [text]="true"
                     [rounded]="true"
                     [attr.aria-expanded]="expanded"
-                    [attr.aria-label]="(expanded ? 'Masquer' : 'Afficher') + ' les ' + line.events.length + ' événements ' + (line.direction === 'forward' ? 'de l’avance rapide' : 'du retour en arrière')"
+                    [attr.aria-label]="seekToggleLabel(expanded, line.events.length, line.direction)"
                   >
                     <i [class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
                   </button>
@@ -274,16 +272,16 @@
                 <td class="whitespace-nowrap">
                   {{ line.events[0]!.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }}
                   @if (line.events.length > 1) {
-                    à {{ line.events[line.events.length - 1]!.occurredAt | date: 'HH:mm:ss' }}
+                    <ng-container i18n>à {{ line.events[line.events.length - 1]!.occurredAt | date: 'HH:mm:ss' }}</ng-container>
                   }
                 </td>
                 <td>
-                  <p-tag [severity]="line.direction === 'forward' ? undefined : 'info'" [value]="line.direction === 'forward' ? 'Avance rapide' : 'Retour en arrière'" />
+                  <p-tag [severity]="line.direction === 'forward' ? undefined : 'info'" [value]="seekLabel(line.direction)" />
                   <span class="block text-xs text-muted-color">
-                    {{ formatDuration(line.amountMs) }} {{ line.direction === 'forward' ? 'sautées' : 'revues' }}
+                    {{ seekAmountLabel(line.direction, line.amountMs) }}
                   </span>
                 </td>
-                <td class="whitespace-nowrap">{{ line.fromTicks | ticks }} à {{ line.toTicks | ticks }}</td>
+                <td i18n class="whitespace-nowrap">{{ line.fromTicks | ticks }} à {{ line.toTicks | ticks }}</td>
                 <td>
                   @if (eventMethodSessions().get(line.events[0]!.id); as sessions) {
                     @if (line.events[0]!.playMethod) {
@@ -306,16 +304,16 @@
                     [text]="true"
                     [rounded]="true"
                     [attr.aria-expanded]="expanded"
-                    [attr.aria-label]="(expanded ? 'Masquer' : 'Afficher') + ' les ' + line.events.length + ' progressions'"
+                    [attr.aria-label]="progressToggleLabel(expanded, line.events.length)"
                   >
                     <i [class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
                   </button>
                 </td>
-                <td class="whitespace-nowrap">
+                <td i18n class="whitespace-nowrap">
                   {{ line.events[0]!.occurredAt | date: 'dd/MM/yyyy HH:mm:ss' }} à {{ line.events[line.events.length - 1]!.occurredAt | date: 'HH:mm:ss' }}
                 </td>
-                <td class="font-semibold">{{ line.events.length }} progressions</td>
-                <td class="whitespace-nowrap">{{ line.events[0]!.positionTicks | ticks }} à {{ line.events[line.events.length - 1]!.positionTicks | ticks }}</td>
+                <td i18n class="font-semibold">{{ line.events.length }} progressions</td>
+                <td i18n class="whitespace-nowrap">{{ line.events[0]!.positionTicks | ticks }} à {{ line.events[line.events.length - 1]!.positionTicks | ticks }}</td>
                 <td>
                   @if (eventMethodSessions().get(line.events[0]!.id); as sessions) {
                     @if (line.events[0]!.playMethod) {
@@ -335,7 +333,7 @@
             @if (line.kind === 'event') {
               <tr>
                 <td colspan="6">
-                  <pre class="payload" role="region" tabindex="0" [attr.aria-label]="'Données d’origine de l’événement ' + typeLabel(line.event.type)">{{
+                  <pre class="payload" role="region" tabindex="0" [attr.aria-label]="payloadLabel(typeLabel(line.event.type))">{{
                     line.event.payload | json
                   }}</pre>
                 </td>
@@ -364,7 +362,7 @@
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td colspan="6">Aucun événement enregistré pour cette lecture.</td>
+            <td i18n colspan="6">Aucun événement enregistré pour cette lecture.</td>
           </tr>
         </ng-template>
       </p-table>
@@ -372,7 +370,7 @@
   </p-card>
 } @else {
   <div class="grid grid-cols-1 gap-6" aria-live="polite">
-    <span class="sr-only">Chargement de la lecture…</span>
+    <span i18n class="sr-only">Chargement de la lecture…</span>
     <p-skeleton height="9rem" />
     <p-skeleton height="16rem" />
   </div>

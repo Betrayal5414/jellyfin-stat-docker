@@ -1,8 +1,14 @@
-import type { JellyfinTestResponse } from '@contracts';
+import type { ApiMessageKey, ApiMessageParams, JellyfinTestResponse } from '@contracts';
 import type { JellyfinConnection } from '../../integrations/jellyfin/http-client.js';
 import { JellyfinApiError } from '../../integrations/jellyfin/http-client.js';
 import { capabilitiesFor } from '../../integrations/jellyfin/version.js';
+import { serverMessage } from '../../http/messages.js';
 import type { MediaServerClient } from '../../integrations/media-server.js';
+
+/** Avertissements : texte anglais et clé de chacun, dans le même ordre. */
+function warningsOf(details: { key: ApiMessageKey; params?: ApiMessageParams }[]) {
+  return { warnings: details.map(({ key, params }) => serverMessage(key, params)), warningDetails: details };
+}
 
 /**
  * Test d'une connexion Jellyfin : `/System/Info` (version, identifiant) puis `/Users`
@@ -25,24 +31,23 @@ export async function testJellyfinConnection(
       server: { id: info.serverId, name: info.serverName, version: info.version },
       userCount: users.length,
       capabilities,
-      warnings: capabilities.supported
-        ? []
-        : [`Version de Jellyfin non prise en charge (${info.version || 'inconnue'}) : 10.10 minimum.`],
+      ...warningsOf(capabilities.supported ? [] : [{ key: 'jellyfinTest.unsupportedVersion', params: { version: info.version || '?' } }]),
     };
   } catch (error) {
     if (error instanceof JellyfinApiError) {
       switch (error.kind) {
         case 'unauthorized':
-          return { ok: false, error: { code: 'JELLYFIN_INVALID_API_KEY', message: 'Clé API refusée par Jellyfin.' } };
+          return { ok: false, error: { code: 'JELLYFIN_INVALID_API_KEY', key: 'jellyfinTest.invalidApiKey', message: serverMessage('jellyfinTest.invalidApiKey') } };
         case 'unavailable':
-          return { ok: false, error: { code: 'JELLYFIN_UNAVAILABLE', message: 'Jellyfin est injoignable à cette adresse.' } };
+          return { ok: false, error: { code: 'JELLYFIN_UNAVAILABLE', key: 'jellyfinTest.unavailable', message: serverMessage('jellyfinTest.unavailable') } };
         case 'not_found':
         case 'unexpected_response':
           return {
             ok: false,
             error: {
               code: 'JELLYFIN_UNEXPECTED_RESPONSE',
-              message: "Cette adresse ne répond pas comme un serveur Jellyfin (vérifiez l'URL et son sous-chemin, ex. /jellyfin).",
+              key: 'jellyfinTest.unexpectedResponse',
+              message: serverMessage('jellyfinTest.unexpectedResponse'),
             },
           };
       }

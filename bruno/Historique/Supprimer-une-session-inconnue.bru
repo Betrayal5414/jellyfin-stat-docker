@@ -24,5 +24,6 @@ tests {
   test("une session inconnue répond 404", function() {
     expect(res.status).to.equal(404);
     expect(res.body.error.code).to.equal("NOT_FOUND");
+    expect(res.body.error.key).to.equal("history.sessionNotFound");
   });
 }

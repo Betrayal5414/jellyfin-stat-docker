@@ -10,6 +10,7 @@ import { Message } from '@openng/optimus-ui/message';
 import { apiErrorCode, apiErrorMessage } from '../../../core/api/api';
 import { AuthService, PASSWORD_RESET_PATH, safeReturnUrl } from '../../../core/auth/auth.service';
 import { Logo } from '../../../shared/ui/logo/logo';
+import { DATE_TIME_FORMAT } from '../../../shared/pipes/format';
 import { Wordmark } from '../../../shared/ui/wordmark/wordmark';
 import { ThemeToggle } from '../../../layout/theme-toggle/theme-toggle';
 
@@ -17,7 +18,7 @@ import { ThemeToggle } from '../../../layout/theme-toggle/theme-toggle';
 export function loginErrorMessage(error: unknown): string {
   switch (apiErrorCode(error)) {
     case 'INVALID_CREDENTIALS':
-      return 'Identifiant ou mot de passe incorrect.';
+      return $localize`Identifiant ou mot de passe incorrect.`;
     default:
       // Trop de tentatives, compte pas encore créé, serveur arrêté : message du serveur.
       return apiErrorMessage(error);
@@ -49,6 +50,7 @@ export class LoginPage {
   });
 
   protected readonly passwordResetPath = PASSWORD_RESET_PATH;
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
   protected readonly submitting = signal(false);
   protected readonly serverError = signal<string | null>(null);
 

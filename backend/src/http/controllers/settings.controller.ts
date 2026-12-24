@@ -12,11 +12,11 @@ import {
 import { HttpError } from '../http-error.js';
 
 const httpUrl = z
-  .url({ protocol: /^https?$/, error: 'URL http(s) attendue, par exemple https://serveur/jellyfin' })
+  .url({ protocol: /^https?$/, error: 'http(s) URL expected, e.g. https://server/jellyfin' })
   .transform((url) => url.replace(/\/+$/, ''));
 
 /** Clé API Jellyfin : jeton sans espace (32 caractères hexadécimaux en pratique). */
-const apiKey = z.string().trim().min(16).max(256).regex(/^\S+$/, 'la clé API ne doit pas contenir d’espace');
+const apiKey = z.string().trim().min(16).max(256).regex(/^\S+$/, 'the API key must not contain spaces');
 
 const updateSchema = z.object({ url: httpUrl, apiKey: apiKey.optional() });
 const testSchema = z.object({ url: httpUrl.optional(), apiKey: apiKey.optional() }).optional();
@@ -24,11 +24,11 @@ const testSchema = z.object({ url: httpUrl.optional(), apiKey: apiKey.optional()
 function toHttpError(error: JellyfinConnectionError): HttpError {
   switch (error.code) {
     case 'JELLYFIN_API_KEY_MISSING':
-      return new HttpError(400, 'JELLYFIN_API_KEY_MISSING', error.message);
+      return new HttpError(400, 'JELLYFIN_API_KEY_MISSING', error.key);
     case 'JELLYFIN_API_KEY_UNREADABLE':
-      return new HttpError(409, 'JELLYFIN_API_KEY_UNREADABLE', error.message);
+      return new HttpError(409, 'JELLYFIN_API_KEY_UNREADABLE', error.key);
     case 'JELLYFIN_NOT_CONFIGURED':
-      return new HttpError(409, 'JELLYFIN_NOT_CONFIGURED', error.message);
+      return new HttpError(409, 'JELLYFIN_NOT_CONFIGURED', error.key);
   }
 }
 
@@ -53,9 +53,9 @@ export class SettingsController {
     } catch (error) {
       throw error instanceof JellyfinConnectionError ? toHttpError(error) : error;
     }
-    this.logger.info({ url: input.url, apiKeyChanged: input.apiKey !== undefined }, 'connexion Jellyfin enregistrée');
+    this.logger.info({ url: input.url, apiKeyChanged: input.apiKey !== undefined }, 'Jellyfin connection saved');
     this.onConnectionChanged().catch((error: unknown) =>
-      this.logger.error({ err: error }, 'redémarrage du suivi en temps réel impossible'),
+      this.logger.error({ err: error }, 'restarting real-time tracking failed'),
     );
     const body: JellyfinSettingsResponse = await this.connection.describe();
     res.json(body);
@@ -78,7 +78,7 @@ export class SettingsController {
       return;
     }
     const body = await testJellyfinConnection(target, this.createJellyfinClient);
-    this.logger.info({ url: target.url, ok: body.ok }, 'test de connexion Jellyfin');
+    this.logger.info({ url: target.url, ok: body.ok }, 'Jellyfin connection test');
     res.json(body);
   };
 }

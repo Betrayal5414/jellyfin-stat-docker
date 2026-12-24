@@ -1,11 +1,11 @@
 <p class="meta">
   {{ meta() }}
   @if (report().file.previousApplies > 0) {
-    · déjà importé {{ report().file.previousApplies }} fois : rien ne sera ajouté en double
+    <ng-container i18n>· déjà importé {{ report().file.previousApplies }} fois : rien ne sera ajouté en double</ng-container>
   }
 </p>
 @if (compact() || stacked()) {
-  <ul class="flex flex-col gap-2 mb-3 text-sm" aria-label="Compteurs par table de l’export">
+  <ul class="flex flex-col gap-2 mb-3 text-sm" aria-label="Compteurs par table de l’export" i18n-aria-label>
     @for (entry of tables(); track entry.label) {
       <li>
         <span class="flex flex-wrap justify-between gap-x-3">
@@ -30,19 +30,19 @@
     [value]="tables()"
     size="small"
     [tableStyle]="{ 'min-width': '40rem' }"
-    [pt]="{ table: { 'aria-label': 'Compteurs par table de l’export' } }"
+    [pt]="tablePt"
     class="counters"
   >
     <ng-template #header>
       <tr>
-        <th scope="col">Table</th>
-        <th scope="col">Lues</th>
+        <th i18n scope="col">Table</th>
+        <th i18n scope="col">Lues</th>
         <th scope="col">{{ importedLabel() }}</th>
-        <th scope="col">Déjà présentes</th>
-        <th scope="col">Doublons</th>
-        <th scope="col">Hors périmètre</th>
-        <th scope="col">Invalides</th>
-        <th scope="col">Déjà suivies en direct</th>
+        <th i18n scope="col">Déjà présentes</th>
+        <th i18n scope="col">Doublons</th>
+        <th i18n scope="col">Hors périmètre</th>
+        <th i18n scope="col">Invalides</th>
+        <th i18n scope="col">Déjà suivies en direct</th>
       </tr>
     </ng-template>
     <ng-template #body let-entry>
@@ -61,7 +61,7 @@
 }
 @if (issues().length > 0) {
   <p class="issues">
-    Anomalies :
+    <ng-container i18n>Anomalies :</ng-container>
     @for (issue of issues(); track issue.code; let last = $last) {
       <code>{{ issue.code }}</code> × {{ format(issue.count) }}{{ last ? '' : ', ' }}
     }

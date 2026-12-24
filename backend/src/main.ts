@@ -19,18 +19,18 @@ await runCli(async () => {
 
   if (!(await pingDatabase(db))) {
     await db.destroy();
-    throw new Error(`Base de données injoignable (${config.db.host}:${config.db.port}/${config.db.name}).`);
+    throw new Error(`Database unreachable (${config.db.host}:${config.db.port}/${config.db.name}).`);
   }
   const pending = await getPendingMigrations(db);
   if (pending.length > 0) {
     await db.destroy();
-    throw new Error(`Migrations en attente : ${pending.join(', ')}. Lancer « npm run db:migrate ».`);
+    throw new Error(`Pending migrations: ${pending.join(', ')}. Run “npm run db:migrate”.`);
   }
 
   if (config.obsoleteVariables.length > 0) {
     logger.warn(
       { variables: config.obsoleteVariables },
-      'variables retirées présentes dans backend/.env (ignorées) : les supprimer. Le compte et la connexion Jellyfin se gèrent dans l’application.',
+      'removed variables present in backend/.env (ignored): delete them. The account and the Jellyfin connection are managed in the application.',
     );
   }
 
@@ -43,7 +43,7 @@ await runCli(async () => {
   });
   logger.info(
     { version: APP_VERSION, host: config.server.host, port: config.server.port, basePath: config.server.basePath || '/' },
-    'backend démarré',
+    'backend started',
   );
 
   // Premier lancement : sans compte, les journaux invitent à le créer.
@@ -64,7 +64,7 @@ await runCli(async () => {
   const shutdown = (signal: NodeJS.Signals) => {
     if (stopping) return;
     stopping = true;
-    logger.info({ signal }, 'arrêt en cours');
+    logger.info({ signal }, 'shutting down');
     server.close(() => {
       void deps.scheduler
         .stop()
@@ -72,10 +72,10 @@ await runCli(async () => {
         .then(() => deps.updates.stop())
         .then(() => deps.realtime.stop())
         .then(() => deps.eventStore.flushPending())
-        .catch((error: unknown) => logger.error({ err: error }, "erreur pendant l'arrêt du suivi"))
+        .catch((error: unknown) => logger.error({ err: error }, 'error while stopping tracking'))
         .finally(() =>
           db.destroy().finally(() => {
-            logger.info('backend arrêté');
+            logger.info('backend stopped');
             process.exit(0);
           }),
         );

@@ -13,11 +13,12 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Poster } from '../../../shared/ui/poster/poster';
 import { PeriodPicker, initialPeriod } from '../../../shared/ui/period-picker/period-picker';
 import { displayedLibraries, libraryContent, libraryType } from '../library-format';
+import { countLabel } from '../../../core/i18n/plural';
 
 /** Période choisie sur la page des bibliothèques et sur leurs fiches. */
 export const LIBRARIES_PERIOD_KEY = 'jfs-libraries-period';
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /** Largeur demandée pour l'image d'une bibliothèque (environ 230 px à l'écran, écrans denses). */
 const IMAGE_WIDTH = 480;
@@ -70,10 +71,10 @@ export class LibrariesPage {
       time: formatDuration(library.totalPlayMs),
       share: totalPlayMs > 0 ? Math.round((library.totalPlayMs / totalPlayMs) * 100) : 0,
       facts: [
-        { label: 'Visionnages', value: plural(library.watchCount, 'visionnage', 'visionnages') },
-        { label: 'Utilisateurs', value: plural(library.userCount, 'utilisateur', 'utilisateurs') },
-        ...(library.contentRuntimeMs > 0 ? [{ label: 'Durée du contenu', value: `${formatDuration(library.contentRuntimeMs)} de contenu` }] : []),
-        ...(library.sizeBytes > 0 ? [{ label: 'Taille', value: formatBytes(library.sizeBytes) }] : []),
+        { label: $localize`Visionnages`, value: plural(library.watchCount, $localize`visionnage`, $localize`visionnages`) },
+        { label: $localize`Utilisateurs`, value: plural(library.userCount, $localize`utilisateur`, $localize`utilisateurs`) },
+        ...(library.contentRuntimeMs > 0 ? [{ label: $localize`Durée du contenu`, value: $localize`${formatDuration(library.contentRuntimeMs)}:duration: de contenu` }] : []),
+        ...(library.sizeBytes > 0 ? [{ label: $localize`Taille`, value: formatBytes(library.sizeBytes) }] : []),
       ],
       last: library.lastWatchedAt
         ? { title: library.lastWatchedTitle ?? '—', when: formatRelativeTime(library.lastWatchedAt) }
@@ -82,9 +83,9 @@ export class LibrariesPage {
   });
 
   protected readonly summary = computed(() => {
-    if (!this.libraries.hasValue()) return 'Chargement des bibliothèques…';
+    if (!this.libraries.hasValue()) return $localize`Chargement des bibliothèques…`;
     const shown = displayedLibraries(this.libraries.value().items);
     const size = shown.reduce((sum, library) => sum + library.sizeBytes, 0);
-    return `${plural(shown.length, 'bibliothèque', 'bibliothèques')} · ${formatBytes(size)}`;
+    return `${plural(shown.length, $localize`bibliothèque`, $localize`bibliothèques`)} · ${formatBytes(size)}`;
   });
 }

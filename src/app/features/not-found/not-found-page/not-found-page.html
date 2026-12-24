@@ -1,7 +1,7 @@
-<h1 class="mb-6 text-2xl font-semibold">Page introuvable</h1>
-<app-empty-state icon="ti ti-map-question" title="Cette page n'existe pas" message="L'adresse est peut-être incorrecte, ou la page a été déplacée.">
+<h1 i18n class="mb-6 text-2xl font-semibold">Page introuvable</h1>
+<app-empty-state icon="ti ti-map-question" title="Cette page n'existe pas" i18n-title message="L'adresse est peut-être incorrecte, ou la page a été déplacée." i18n-message>
   <a pButton routerLink="/" [text]="true">
     <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
-    <span pButtonLabel>Revenir au tableau de bord</span>
+    <span i18n pButtonLabel>Revenir au tableau de bord</span>
   </a>
 </app-empty-state>

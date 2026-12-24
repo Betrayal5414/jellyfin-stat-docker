@@ -30,6 +30,7 @@ tests {
       expect(res.headers["cache-control"]).to.match(/^private, max-age=/);
     } else {
       expect(res.body.error.code).to.equal("NOT_FOUND");
+      expect(res.body.error.key).to.equal("images.notFound");
     }
   });
 }

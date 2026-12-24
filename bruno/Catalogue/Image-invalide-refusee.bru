@@ -18,5 +18,6 @@ tests {
   test("la demande est refusée", function() {
     expect(res.status).to.equal(400);
     expect(res.body.error.code).to.equal("VALIDATION_ERROR");
+    expect(res.body.error.key).to.equal("common.invalidData");
   });
 }

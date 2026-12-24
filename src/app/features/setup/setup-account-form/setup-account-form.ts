@@ -14,7 +14,7 @@ type AccountField = 'username' | 'password' | 'confirmation';
 export function accountErrorMessage(error: unknown): string {
   switch (apiErrorCode(error)) {
     case 'SETUP_ALREADY_DONE':
-      return 'Le compte existe déjà. Rechargez la page pour vous connecter.';
+      return $localize`Le compte existe déjà. Rechargez la page pour vous connecter.`;
     default:
       return apiErrorMessage(error);
   }

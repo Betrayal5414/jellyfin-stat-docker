@@ -13,7 +13,7 @@ export function requestLogger(logger: Logger) {
       const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
       logger[level](
         { method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, durationMs: Math.round(durationMs), ip: req.ip },
-        'requête HTTP',
+        'HTTP request',
       );
     });
     next();

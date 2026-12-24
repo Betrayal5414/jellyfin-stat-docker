@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -23,7 +24,7 @@ interface Internals {
   start(): Promise<void>;
   poll(): Promise<void>;
   jellystatSucceeded(): void;
-  dialogFileChange(file: File | null): void;
+  dialogClosed(): void;
 }
 
 const RUNNING: MaintenanceStatusDto = {
@@ -46,7 +47,8 @@ describe('assistant : reprise de l’historique d’une autre installation', () 
     const api = { compress: vi.fn(() => new Promise(() => undefined)) };
     TestBed.configureTestingModule({
       imports: [Host],
-      providers: [...provideTestOptimus(), { provide: SetupState, useValue: setup }, { provide: SettingsApi, useValue: api }],
+      // Lectures de la liste des imports par la boîte (reprise, contrôle avant envoi) laissées sans réponse.
+      providers: [provideHttpClient(), provideHttpClientTesting(), ...provideTestOptimus(), { provide: SetupState, useValue: setup }, { provide: SettingsApi, useValue: api }],
     });
   });
 
@@ -150,13 +152,14 @@ describe('assistant : reprise de l’historique d’une autre installation', () 
     expect(dialog.file()).toBe(file);
 
     // Boîte fermée sans import : l'étape reste affichée.
-    internals.dialogFileChange(null);
+    internals.dialogClosed();
     await fixture.whenStable();
+    expect(dialog.file()).toBeNull();
     expect(fixture.componentInstance.done()).toBe(false);
 
     // Import réussi puis boîte fermée : l'assistant se termine.
     internals.jellystatSucceeded();
-    internals.dialogFileChange(null);
+    internals.dialogClosed();
     await fixture.whenStable();
     expect(setup['skipHistoryImport']).toHaveBeenCalled();
     expect(fixture.componentInstance.done()).toBe(true);

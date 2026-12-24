@@ -30,5 +30,6 @@ tests {
   test("la création est refusée quand le compte existe", function() {
     expect(res.status).to.equal(409);
     expect(res.body.error.code).to.equal("SETUP_ALREADY_DONE");
+    expect(res.body.error.key).to.equal("setup.alreadyDone");
   });
 }

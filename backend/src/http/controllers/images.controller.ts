@@ -5,9 +5,9 @@ import { MEDIA_IMAGE_TYPES, type MediaImageRequest, type MediaServerClient } fro
 import { JellyfinConnectionError } from '../../services/settings/jellyfin-connection.js';
 import { HttpError } from '../http-error.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
 const querySchema = z.object({
-  tag: z.string().regex(/^[A-Za-z0-9]{1,64}$/, 'version d’image invalide').optional(),
+  tag: z.string().regex(/^[A-Za-z0-9]{1,64}$/, 'invalid image version').optional(),
   width: z.coerce.number().int().min(16).max(4000).optional(),
 });
 
@@ -49,15 +49,15 @@ export class ImagesController {
       image = await (await this.getMediaServer()).getImage(request);
     } catch (error) {
       if (error instanceof JellyfinConnectionError) {
-        throw new HttpError(503, 'JELLYFIN_NOT_CONFIGURED', 'Le serveur Jellyfin n’est pas configuré.');
+        throw new HttpError(503, 'JELLYFIN_NOT_CONFIGURED', 'jellyfin.notConfigured');
       }
       if (error instanceof JellyfinApiError) {
-        throw new HttpError(503, 'JELLYFIN_UNAVAILABLE', 'Image indisponible : Jellyfin ne répond pas correctement.');
+        throw new HttpError(503, 'JELLYFIN_UNAVAILABLE', 'images.jellyfinUnavailable');
       }
       throw error;
     }
     if (!image || !ALLOWED_TYPES.test(image.contentType.split(';')[0]?.trim().toLowerCase() ?? '')) {
-      throw new HttpError(404, 'NOT_FOUND', 'Image introuvable.');
+      throw new HttpError(404, 'NOT_FOUND', 'images.notFound');
     }
     res.setHeader('Content-Type', image.contentType);
     res.setHeader('Content-Length', String(image.data.length));

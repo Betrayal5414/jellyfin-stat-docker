@@ -139,6 +139,8 @@ export class LiveSessionsService {
         connected: status.connected,
         lastSnapshotAt: status.lastSnapshotAt ? status.lastSnapshotAt.toISOString() : null,
         detail: status.detail,
+        ...(status.detailKey ? { detailKey: status.detailKey } : {}),
+        ...(status.detailParams ? { detailParams: status.detailParams } : {}),
       },
       sessions,
     };

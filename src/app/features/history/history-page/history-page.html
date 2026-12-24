@@ -3,18 +3,18 @@
 
 @if (stacked()) {
 	<div class="flex items-center justify-between gap-2 mb-3">
-		<h1 class="text-2xl font-semibold">Historique</h1>
+		<h1 i18n class="text-2xl font-semibold">Historique</h1>
 		<div class="flex items-center gap-1">
 			<p-button
 				icon="ti ti-refresh"
 				severity="secondary"
 				[text]="true"
-				ariaLabel="Actualiser"
+				ariaLabel="Actualiser" i18n-ariaLabel
 				[disabled]="history.isLoading()"
 				(onClick)="history.reload()"
 			/>
 			<p-button
-				[label]="selecting() ? 'Terminer' : 'Sélectionner'"
+				[label]="selecting() ? text.done : text.select"
 				severity="secondary"
 				(onClick)="toggleSelecting()"
 			/>
@@ -36,7 +36,7 @@
 	<div class="flex items-center justify-between gap-2 mb-2">
 		<!-- Déjà annoncé par le texte invisible du haut de la page. -->
 		<span class="text-sm text-muted-color" aria-hidden="true">{{ summary() }}</span>
-		<nav class="flex items-center gap-1" aria-label="Pages de l’historique">
+		<nav class="flex items-center gap-1" aria-label="Pages de l’historique" i18n-aria-label>
 			<ng-container
 				[ngTemplateOutlet]="pages"
 				[ngTemplateOutletContext]="{ $implicit: false }"
@@ -56,7 +56,7 @@
 		/>
 	</p-card>
 	@if (pageCount() > 1) {
-		<nav class="flex items-center justify-center gap-1 mt-3" aria-label="Pages de l’historique, bas de la liste">
+		<nav class="flex items-center justify-center gap-1 mt-3" aria-label="Pages de l’historique, bas de la liste" i18n-aria-label>
 			<ng-container
 				[ngTemplateOutlet]="pages"
 				[ngTemplateOutletContext]="{ $implicit: true }"
@@ -65,11 +65,11 @@
 	}
 
 	@if (selecting()) {
-		<div class="selection-bar" role="region" aria-label="Actions sur la sélection">
+		<div class="selection-bar" role="region" aria-label="Actions sur la sélection" i18n-aria-label>
 			<div class="flex items-center justify-between gap-2 mb-2">
-				<span class="text-sm" aria-live="polite">{{ selectionSummary() || 'Aucun visionnage coché' }}</span>
+				<span class="text-sm" aria-live="polite">{{ selectionSummary() || text.noneChecked }}</span>
 				<p-button
-					[label]="pageSelected() ? 'Tout décocher' : 'Tout cocher'"
+					[label]="pageSelected() ? text.uncheckAll : text.checkAll"
 					[text]="true"
 					size="small"
 					[disabled]="rows().length === 0"
@@ -80,7 +80,7 @@
 				@if (selectionHasVisible() || !hasSelection()) {
 					<p-button
 						class="flex-1"
-						label="Masquer"
+						label="Masquer" i18n-label
 						icon="ti ti-eye-off"
 						severity="secondary"
 						[fluid]="true"
@@ -91,7 +91,7 @@
 				@if (selectionHasHidden()) {
 					<p-button
 						class="flex-1 whitespace-nowrap"
-						label="Rendre visible"
+						label="Rendre visible" i18n-label
 						icon="ti ti-eye"
 						severity="secondary"
 						[fluid]="true"
@@ -101,7 +101,7 @@
 				}
 				<p-button
 					class="flex-1"
-					label="Supprimer"
+					label="Supprimer" i18n-label
 					icon="ti ti-trash"
 					severity="danger"
 					[outlined]="true"
@@ -121,19 +121,19 @@
 	<app-watch-dialog [(watch)]="opened" />
 } @else {
 	<div class="flex flex-wrap items-center justify-between gap-4 mb-6 min-h-[2.625rem]">
-		<h1 class="text-2xl font-semibold">Historique</h1>
+		<h1 i18n class="text-2xl font-semibold">Historique</h1>
 
 		<!-- Actions en lot : visibles dès qu'un visionnage ou une lecture est coché. -->
 		<div
 			class="flex flex-wrap items-center gap-2"
 			role="region"
-			aria-label="Actions sur la sélection"
+			aria-label="Actions sur la sélection" i18n-aria-label
 		>
 			<span class="text-sm" aria-live="polite">{{ selectionSummary() }}</span>
 			@if (hasSelection()) {
 				@if (selectionHasVisible()) {
 					<p-button
-						label="Masquer"
+						label="Masquer" i18n-label
 						icon="ti ti-eye-off"
 						severity="secondary"
 						size="small"
@@ -143,7 +143,7 @@
 				}
 				@if (selectionHasHidden()) {
 					<p-button
-						label="Rendre visible"
+						label="Rendre visible" i18n-label
 						icon="ti ti-eye"
 						severity="secondary"
 						size="small"
@@ -152,7 +152,7 @@
 					/>
 				}
 				<p-button
-					label="Supprimer définitivement"
+					label="Supprimer définitivement" i18n-label
 					icon="ti ti-trash"
 					severity="danger"
 					[outlined]="true"
@@ -161,7 +161,7 @@
 					(onClick)="deleteSelection()"
 				/>
 				<p-button
-					label="Tout désélectionner"
+					label="Tout désélectionner" i18n-label
 					icon="ti ti-x"
 					severity="secondary"
 					[text]="true"
@@ -205,7 +205,7 @@
 						#stateFilter
 						field="state"
 						display="menu"
-						[pt]="{ pcColumnFilterButton: { root: { 'aria-label': 'État : filtrer' } }, filterOverlay: { 'aria-label': 'Filtrer : État' }, filterButtonBar: { class: 'hidden' } }"
+						[pt]="filterPt.state"
 						[filterButtonProps]="stateButtonProps"
 						[showMatchModes]="false"
 						[showOperator]="false"
@@ -226,7 +226,7 @@
 										/>
 									</span>
 									<div>
-										<label for="lectures-courtes">Afficher les lectures courtes</label>
+										<label i18n for="lectures-courtes">Afficher les lectures courtes</label>
 										<span class="block text-xs text-muted-color">{{ shortHint() }}</span>
 									</div>
 								</div>
@@ -240,8 +240,8 @@
 										/>
 									</span>
 									<div>
-										<label for="lectures-masquees">Afficher les lectures masquées</label>
-										<span class="block text-xs text-muted-color"
+										<label i18n for="lectures-masquees">Afficher les lectures masquées</label>
+										<span i18n class="block text-xs text-muted-color"
 											>Écartées à la main, hors statistiques</span
 										>
 									</div>
@@ -257,8 +257,8 @@
 					@if (hasFilters()) {
 						<p-button
 							icon="ti ti-filter-off"
-							ariaLabel="Réinitialiser les filtres"
-							pTooltip="Réinitialiser les filtres"
+							ariaLabel="Réinitialiser les filtres" i18n-ariaLabel
+							pTooltip="Réinitialiser les filtres" i18n-pTooltip
 							tooltipPosition="top"
 							(onClick)="resetFilters()"
 						/>
@@ -267,14 +267,14 @@
 						icon="ti ti-refresh"
 						severity="secondary"
 						[outlined]="true"
-						ariaLabel="Actualiser"
-						pTooltip="Actualiser"
+						ariaLabel="Actualiser" i18n-ariaLabel
+						pTooltip="Actualiser" i18n-pTooltip
 						tooltipPosition="top"
 						[disabled]="history.isLoading()"
 						(onClick)="history.reload()"
 					/>
 					<span class="toolbar__separator" aria-hidden="true"></span>
-					<label for="lignes-par-page" class="text-sm text-muted-color">Lignes</label>
+					<label i18n for="lignes-par-page" class="text-sm text-muted-color">Lignes</label>
 					<p-select
 						inputId="lignes-par-page"
 						[options]="rowsPerPage"
@@ -283,15 +283,15 @@
 						[ngModel]="state.table().rows"
 						(ngModelChange)="setRows($event)"
 					/>
-					<nav class="flex items-center gap-2" aria-label="Pages de l’historique">
-						<span class="text-sm tabular-nums whitespace-nowrap"
+					<nav class="flex items-center gap-2" aria-label="Pages de l’historique" i18n-aria-label>
+						<span i18n class="text-sm tabular-nums whitespace-nowrap"
 							>{{ page() }} sur {{ pageCount() }}</span
 						>
 						<p-button
 							icon="ti ti-chevron-left"
 							severity="secondary"
 							[outlined]="true"
-							ariaLabel="Page précédente"
+							ariaLabel="Page précédente" i18n-ariaLabel
 							[disabled]="page() <= 1"
 							(onClick)="goToPage(page() - 1)"
 						/>
@@ -299,7 +299,7 @@
 							icon="ti ti-chevron-right"
 							severity="secondary"
 							[outlined]="true"
-							ariaLabel="Page suivante"
+							ariaLabel="Page suivante" i18n-ariaLabel
 							[disabled]="page() >= pageCount()"
 							(onClick)="goToPage(page() + 1)"
 						/>
@@ -310,18 +310,18 @@
 			<ng-template #header>
 				<tr>
 					<th scope="col">
-						<p-tableHeaderCheckbox ariaLabel="Sélectionner tous les visionnages de la page" />
+						<p-tableHeaderCheckbox ariaLabel="Sélectionner tous les visionnages de la page" i18n-ariaLabel />
 					</th>
-					<th scope="col"><span class="sr-only">Lectures du visionnage</span></th>
-					<th scope="col" pSortableColumn="startedAt">Date <p-sortIcon field="startedAt" /></th>
+					<th scope="col"><span i18n class="sr-only">Lectures du visionnage</span></th>
+					<th scope="col" pSortableColumn="startedAt"><ng-container i18n>Date</ng-container> <p-sortIcon field="startedAt" /></th>
 					<th scope="col" pSortableColumn="user">
 						<div class="flex items-center gap-1">
-							Utilisateur <p-sortIcon field="user" />
+							<ng-container i18n>Utilisateur</ng-container> <p-sortIcon field="user" />
 							<p-columnFilter
 								#userFilter
 								field="user"
 								display="menu"
-								[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Utilisateur' }, filterButtonBar: { class: 'hidden' } }"
+								[pt]="filterPt.user"
 								[showMatchModes]="false"
 								[showOperator]="false"
 								[showAddButton]="false"
@@ -341,8 +341,8 @@
 											filterBy="name"
 											[showClear]="true"
 											[fluid]="true"
-											placeholder="Tous les utilisateurs"
-											ariaLabel="Utilisateurs"
+											placeholder="Tous les utilisateurs" i18n-placeholder
+											ariaLabel="Utilisateurs" i18n-ariaLabel
 										>
 											<ng-template #item let-user>
 												<div class="flex items-center gap-2">
@@ -366,12 +366,12 @@
 					</th>
 					<th scope="col" pSortableColumn="item" class="media-column" [class.media-column--wide]="wideTable()">
 						<div class="flex items-center gap-1">
-							Média <p-sortIcon field="item" />
+							<ng-container i18n>Média</ng-container> <p-sortIcon field="item" />
 							<p-columnFilter
 								#mediaFilter
 								field="media"
 								display="menu"
-								[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Média' }, filterButtonBar: { class: 'hidden' } }"
+								[pt]="filterPt.media"
 								[showMatchModes]="false"
 								[showOperator]="false"
 								[showAddButton]="false"
@@ -394,8 +394,8 @@
 												[ngModel]="draft().mediaSearch"
 												(ngModelChange)="setDraft('mediaSearch', $event)"
 												(keydown.enter)="applyFilter(filterKeys.media, mediaFilter)"
-												placeholder="Nom du média"
-												aria-label="Nom du film, de l’épisode ou de la série"
+												placeholder="Nom du média" i18n-placeholder
+												aria-label="Nom du film, de l’épisode ou de la série" i18n-aria-label
 												maxlength="100"
 											/>
 										</p-iconfield>
@@ -410,19 +410,19 @@
 						</div>
 					</th>
 					<th scope="col" pSortableColumn="playDuration" class="whitespace-nowrap">
-						Durée <p-sortIcon field="playDuration" />
+						<ng-container i18n>Durée</ng-container> <p-sortIcon field="playDuration" />
 					</th>
 					@if (wideTable()) {
-						<th scope="col">Regardé</th>
+						<th i18n scope="col">Regardé</th>
 					}
 					<th scope="col" [class.device-column]="!compactTable()">
 						<div class="flex items-center gap-1">
-							Appareil
+							<ng-container i18n>Appareil</ng-container>
 							<p-columnFilter
 								#deviceFilter
 								field="device"
 								display="menu"
-								[pt]="{ filterOverlay: { 'aria-label': wideTable() ? 'Filtrer : Appareil' : 'Filtrer : Appareil et méthode' }, filterButtonBar: { class: 'hidden' } }"
+								[pt]="wideTable() ? filterPt.device : filterPt.deviceAndMethod"
 								[showMatchModes]="false"
 								[showOperator]="false"
 								[showAddButton]="false"
@@ -440,8 +440,8 @@
 											(ngModelChange)="setDraft('client', $event)"
 											[showClear]="true"
 											[fluid]="true"
-											placeholder="Toutes les applications"
-											ariaLabel="Application"
+											placeholder="Toutes les applications" i18n-placeholder
+											ariaLabel="Application" i18n-ariaLabel
 										/>
 										@if (!wideTable()) {
 											<p-select
@@ -452,8 +452,8 @@
 												(ngModelChange)="setDraft('playMethod', $event)"
 												[showClear]="true"
 												[fluid]="true"
-												placeholder="Toutes les méthodes"
-												ariaLabel="Méthode de lecture"
+												placeholder="Toutes les méthodes" i18n-placeholder
+												ariaLabel="Méthode de lecture" i18n-ariaLabel
 											/>
 										}
 										<app-filter-buttons
@@ -468,12 +468,12 @@
 					@if (wideTable()) {
 						<th scope="col">
 							<div class="flex items-center gap-1">
-								Méthode
+								<ng-container i18n>Méthode</ng-container>
 								<p-columnFilter
 									#methodFilter
 									field="method"
 									display="menu"
-									[pt]="{ filterOverlay: { 'aria-label': 'Filtrer : Méthode' }, filterButtonBar: { class: 'hidden' } }"
+									[pt]="filterPt.method"
 									[showMatchModes]="false"
 									[showOperator]="false"
 									[showAddButton]="false"
@@ -491,8 +491,8 @@
 												(ngModelChange)="setDraft('playMethod', $event)"
 												[showClear]="true"
 												[fluid]="true"
-												placeholder="Toutes les méthodes"
-												ariaLabel="Méthode de lecture"
+												placeholder="Toutes les méthodes" i18n-placeholder
+												ariaLabel="Méthode de lecture" i18n-ariaLabel
 											/>
 											<app-filter-buttons
 												(clear)="clearFilter(filterKeys.method, methodFilter)"
@@ -503,9 +503,9 @@
 								</p-columnFilter>
 							</div>
 						</th>
-						<th scope="col">État</th>
+						<th i18n scope="col">État</th>
 					}
-					<th scope="col"><span class="sr-only">Actions</span></th>
+					<th scope="col"><span i18n class="sr-only">Actions</span></th>
 				</tr>
 			</ng-template>
 
@@ -573,7 +573,7 @@
 								row.first.user.name
 							}}</a>
 							@if (row.live) {
-								<span class="sr-only">(lecture en cours)</span>
+								<span i18n class="sr-only">(lecture en cours)</span>
 							}
 						</div>
 					</td>
@@ -591,9 +591,9 @@
 								@if (row.first.item.deleted) {
 									<p-tag
 										class="mr-2 align-middle"
-										value="Supprimé"
+										value="Supprimé" i18n-value
 										severity="danger"
-										pTooltip="Supprimé de Jellyfin"
+										pTooltip="Supprimé de Jellyfin" i18n-pTooltip
 										tooltipPosition="top"
 									/>
 								}
@@ -603,7 +603,7 @@
 								<span class="block text-sm text-muted-color">
 									{{ subtitle(row.first) }}
 									@if (resumed) {
-										· {{ row.watch.sessions.length }} lectures
+										<ng-container i18n>· {{ row.watch.sessions.length }} lectures</ng-container>
 									}
 								</span>
 							</div>
@@ -741,7 +741,7 @@
 			</ng-template>
 			<ng-template #emptymessage>
 				<tr>
-					<td [attr.colspan]="wideTable() ? 11 : 8">Aucun visionnage ne correspond à ces filtres.</td>
+					<td i18n [attr.colspan]="wideTable() ? 11 : 8">Aucun visionnage ne correspond à ces filtres.</td>
 				</tr>
 			</ng-template>
 		</p-table>
@@ -753,7 +753,7 @@
 		[model]="menuItems()"
 		[popup]="true"
 		appendTo="body"
-		ariaLabel="Actions sur la lecture"
+		ariaLabel="Actions sur la lecture" i18n-ariaLabel
 		(onShow)="menuShown()"
 		(onHide)="menuHidden()"
 	/>
@@ -770,7 +770,7 @@
 			aria-hidden="true"
 		/>
 		<span class="text-sm tabular-nums" [class.text-muted-color]="share.estimated"
-			>@if (share.estimated) {<span aria-hidden="true">≈ </span><span class="sr-only">environ </span>}{{ share.percent }} %@if (completed) {<span class="sr-only">, terminé</span>}</span
+			>@if (share.estimated) {<span aria-hidden="true">≈ </span><span i18n class="sr-only">environ </span>}{{ share.percent | percentLabel }}@if (completed) {<span i18n class="sr-only">, terminé</span>}</span
 		>
 	</div>
 </ng-template>
@@ -785,8 +785,8 @@
 			type="search"
 			[ngModel]="search()"
 			(ngModelChange)="search.set($event)"
-			placeholder="Média, série ou utilisateur"
-			aria-label="Rechercher un média, une série ou un utilisateur"
+			placeholder="Média, série ou utilisateur" i18n-placeholder
+			aria-label="Rechercher un média, une série ou un utilisateur" i18n-aria-label
 			maxlength="100"
 		/>
 	</p-iconfield>
@@ -797,16 +797,16 @@
 		icon="ti ti-chevron-left"
 		severity="secondary"
 		[text]="true"
-		ariaLabel="Page précédente"
+		ariaLabel="Page précédente" i18n-ariaLabel
 		[disabled]="page() <= 1"
 		(onClick)="bottom ? goToPageFromBottom(page() - 1) : goToPage(page() - 1)"
 	/>
-	<span class="text-sm tabular-nums whitespace-nowrap">{{ page() }} sur {{ pageCount() }}</span>
+	<span i18n class="text-sm tabular-nums whitespace-nowrap">{{ page() }} sur {{ pageCount() }}</span>
 	<p-button
 		icon="ti ti-chevron-right"
 		severity="secondary"
 		[text]="true"
-		ariaLabel="Page suivante"
+		ariaLabel="Page suivante" i18n-ariaLabel
 		[disabled]="page() >= pageCount()"
 		(onClick)="bottom ? goToPageFromBottom(page() + 1) : goToPage(page() + 1)"
 	/>

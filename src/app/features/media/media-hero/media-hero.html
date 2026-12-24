@@ -27,7 +27,7 @@
             @if (facts().length > 0 || age()) {
               <span class="hero__dot"><span aria-hidden="true">•</span><span class="sr-only">, </span></span>
             }
-            <span class="hero__gauge" role="img" [attr.aria-label]="'Note du public : ' + rating.label + ' sur 10'" [title]="'Note du public : ' + rating.label + ' / 10'">
+            <span class="hero__gauge" role="img" [attr.aria-label]="ratingLabel(rating.label)" [title]="ratingTitle(rating.label)">
               @for (cell of rating.cells; track $index) {
                 <i [style.--fill]="cell * 100 + '%'"></i>
               }
@@ -38,7 +38,7 @@
       }
       <div class="hero__tags">
         @if (deleted()) {
-          <p-tag value="Supprimé de Jellyfin" severity="secondary" title="Connu seulement par l’historique : ses lectures restent comptées" />
+          <p-tag i18n-value value="Supprimé de Jellyfin" severity="secondary" title="Connu seulement par l’historique : ses lectures restent comptées" i18n-title />
         }
         @for (genre of detail().genres; track genre) {
           <p-tag [value]="genre" severity="contrast" />

@@ -5,6 +5,7 @@ import type { CatalogStubRepository } from '../../repositories/catalog-stub.repo
 import type { KnownDevice, PlaybackSessionRepository } from '../../repositories/playback-session.repository.js';
 import type { SyncRepository } from '../../repositories/sync.repository.js';
 import type { EventStore } from '../events/event-store.js';
+import { PLACEHOLDER_NAMES } from '../../lib/placeholder-names.js';
 
 /**
  * Rattrapage des lectures non observées en direct (backend arrêté, coupure pendant une lecture
@@ -205,7 +206,7 @@ export class ActivityReconciler {
     const next = earliestPending && earliestPending < latest ? earliestPending : latest;
     stats.cursor = next.toISOString();
     await this.deps.sync.setState(ACTIVITY_CURSOR_KEY, stats.cursor);
-    this.deps.logger.info({ stats }, 'rattrapage par le journal d’activité terminé');
+    this.deps.logger.info({ stats }, 'activity log catch-up finished');
     return stats;
   }
 
@@ -225,7 +226,7 @@ export class ActivityReconciler {
     try {
       return await client.getUserItemData(userId, itemId);
     } catch (error) {
-      this.deps.logger.warn({ err: error, userId, itemId }, 'état de lecture Jellyfin illisible : lecture rattrapée sans position');
+      this.deps.logger.warn({ err: error, userId, itemId }, 'unreadable Jellyfin play state: caught-up play without a position');
       return null;
     }
   }
@@ -263,7 +264,7 @@ export class ActivityReconciler {
       {
         itemId,
         itemType: 'Other',
-        name: 'Média inconnu',
+        name: PLACEHOLDER_NAMES.media,
         seriesId: null,
         seasonId: null,
         seriesName: null,

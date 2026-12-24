@@ -1,5 +1,6 @@
 import { HttpContext, HttpContextToken, HttpErrorResponse } from '@angular/common/http';
-import type { ApiErrorBody, ApiErrorCode } from '@contracts';
+import type { ApiErrorBody, ApiErrorCode, ApiMessageKey, ApiMessageParams } from '@contracts';
+import { API_MESSAGES } from './api-messages';
 
 /**
  * Accès à l'API du backend. Les adresses sont relatives (`api/v1/...`) : elles se résolvent par
@@ -37,9 +38,30 @@ export function apiErrorCode(error: unknown): ApiErrorCode | null {
 
 /** Message lisible pour une erreur d'appel à l'API. */
 export function apiErrorMessage(error: unknown): string {
-  if (!(error instanceof HttpErrorResponse)) return 'Une erreur inattendue est survenue.';
-  if (error.status === 0) return 'Le serveur ne répond pas. Vérifiez votre connexion ou que le backend est démarré.';
-  if (isApiErrorBody(error.error)) return error.error.error.message;
-  if (error.status >= 500) return 'Le serveur a rencontré une erreur. Réessayez dans un instant.';
-  return `La requête a échoué (code ${error.status}).`;
+  if (!(error instanceof HttpErrorResponse)) return $localize`Une erreur inattendue est survenue.`;
+  if (error.status === 0) return $localize`Le serveur ne répond pas. Vérifiez votre connexion ou que le backend est démarré.`;
+  if (isApiErrorBody(error.error)) return translatedMessage(error.error.error);
+  if (error.status >= 500) return $localize`Le serveur a rencontré une erreur. Réessayez dans un instant.`;
+  return $localize`La requête a échoué (code ${error.status}:status:).`;
+}
+
+/** Explication du suivi en direct, dans la langue de l'interface (`null` si aucune). */
+export function realtimeDetail(realtime: { detail: string | null; detailKey?: ApiMessageKey; detailParams?: ApiMessageParams }): string | null {
+  return realtime.detail === null ? null : translatedMessage({ key: realtime.detailKey, params: realtime.detailParams, message: realtime.detail });
+}
+
+/** Avertissements du test de connexion Jellyfin, dans la langue de l'interface. */
+export function connectionWarnings(result: { warnings: string[]; warningDetails?: { key: ApiMessageKey; params?: ApiMessageParams }[] }): string[] {
+  return result.warnings.map((message, index) => translatedMessage({ ...result.warningDetails?.[index], message }));
+}
+
+/** Traduction d'un message connu du serveur ; sinon (erreur technique, clé d'un serveur plus récent) son texte. */
+export function translatedMessage(error: { key?: ApiMessageKey; params?: ApiMessageParams; message: string }): string {
+  const translate = error.key && Object.hasOwn(API_MESSAGES, error.key) ? API_MESSAGES[error.key] : null;
+  return translate ? translate(error.params ?? {}) : error.message;
+}
+
+/** Erreur d'une restauration dans la langue de l'interface ; `null` sans erreur. */
+export function restoreErrorText(restore: { error: string | null; errorKey?: ApiMessageKey; errorParams?: ApiMessageParams }): string | null {
+  return restore.error === null ? null : translatedMessage({ key: restore.errorKey, params: restore.errorParams, message: restore.error });
 }

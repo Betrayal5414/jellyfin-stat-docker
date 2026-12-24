@@ -5,14 +5,14 @@ import { episodeLabel, formatPosition } from '../../shared/pipes/format';
 export function liveTitle(session: LiveSessionDto): string {
   const { item, series } = session;
   if (!series) return item.productionYear ? `${item.name} (${item.productionYear})` : item.name;
-  return `${series.name ?? 'Série'} - ${item.name}`;
+  return `${series.name ?? $localize`Série`} - ${item.name}`;
 }
 
 /** Ligne sous le titre : « Saison 1 · Épisode 2 » pour un épisode, « Film » pour un film. */
 export function liveSubtitle(session: LiveSessionDto): string {
   const { item, series } = session;
   if (series) return episodeLabel(item.parentIndexNumber, item.indexNumber);
-  return item.type === 'Movie' ? 'Film' : '';
+  return item.type === 'Movie' ? $localize`Film` : '';
 }
 
 /** Part regardée, de 0 à 100 ; `null` sans position ou sans durée connue. */
@@ -82,5 +82,5 @@ export function convertedVideo(transcoding: TranscodingDto | null): string | nul
 export function convertedAudio(transcoding: TranscodingDto | null): string | null {
   if (transcoding?.isAudioDirect !== false) return null;
   const { audioCodec, audioChannels } = transcoding;
-  return [audioCodec?.toUpperCase(), audioChannels ? `${audioChannels} canaux` : null].filter(Boolean).join(' ') || null;
+  return [audioCodec?.toUpperCase(), audioChannels ? $localize`${audioChannels}:count: canaux` : null].filter(Boolean).join(' ') || null;
 }

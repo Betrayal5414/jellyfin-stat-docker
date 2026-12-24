@@ -1,5 +1,5 @@
 <div class="toolbar">
-  <span class="sr-only" id="activite-mesure">Mesure du graphique d’activité</span>
+  <span i18n class="sr-only" id="activite-mesure">Mesure du graphique d’activité</span>
   <p-selectbutton appSelectionPill
     class="max-sm:w-full"
     styleClass="max-sm:flex-1"
@@ -18,7 +18,7 @@
 @if (loading()) {
   <p-skeleton height="18rem" />
 } @else if (!hasData()) {
-  <p class="py-16 text-center text-muted-color">Aucune lecture sur cette période.</p>
+  <p i18n class="py-16 text-center text-muted-color">Aucune lecture sur cette période.</p>
 } @else {
   @if (phone()) {
     <app-phone-chart [panels]="panels()" [labels]="labels()" [longLabels]="touchLabels()" [rangeLabel]="rangeLabel()" [summary]="summary()" />
@@ -33,7 +33,7 @@
       <!-- <caption>Visionnages et temps de visionnage par période</caption> -->
       <thead>
         <tr>
-          <th scope="col">Période</th>
+          <th i18n scope="col">Période</th>
           @for (serie of series(); track serie.key) {
             <th scope="col">{{ serie.label }}</th>
           }

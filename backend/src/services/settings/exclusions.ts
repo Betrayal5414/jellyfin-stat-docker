@@ -53,7 +53,7 @@ export class ExclusionsService {
       this.requestRebuild();
       this.logger.info(
         { excludedUsers: excludedUserIds.length, untrackedLibraries: untrackedLibraryIds.length, settingsVersion: version },
-        'exclusions modifiées : reconstruction des statistiques demandée',
+        'exclusions changed: statistics rebuild requested',
       );
     }
     return { ok: true, state: await this.get(), changed };

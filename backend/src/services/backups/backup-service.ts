@@ -13,6 +13,7 @@ import type { BackupRepository, BackupType } from '../../repositories/backup.rep
 import { APP_NAME, APP_VERSION } from '../../version.js';
 import type { BackupSettingsService } from './backup-settings.js';
 import { runDump, type MariadbTarget } from './mariadb-tools.js';
+import { MessageError } from '../../lib/message-error.js';
 
 /**
  * Sauvegardes (phase 21), deux fichiers compressés (gzip) par sauvegarde, de même nom commun :
@@ -49,7 +50,7 @@ export const BACKUP_FILE_PATTERN = /^(jellyfin-stat-[a-z0-9_]+-\d{8}-\d{6}(?:-av
 export const MAX_RECEIVED_SQL_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** Fichier envoyé refusé : trop gros, vide ou envoi interrompu. Rien n'est gardé. */
-export class BackupReceiveError extends Error {}
+export class BackupReceiveError extends MessageError {}
 
 export interface BackupFile {
   fileName: string;
@@ -185,7 +186,7 @@ export class BackupService {
     files.push(await this.write('sql', `${id}.${EXTENSIONS.sql}`, (out) => this.dumpSql(out, signal)));
     files.push(await this.write('jsonl', `${id}.${EXTENSIONS.jsonl}`, (out) => this.exportJsonl(out, signal)));
     const removed = options.beforeRestore ? [] : await this.rotate();
-    this.deps.logger.info({ files: files.map((file) => file.fileName), removed: removed.length }, 'sauvegarde terminée');
+    this.deps.logger.info({ files: files.map((file) => file.fileName), removed: removed.length }, 'backup finished');
     return { id, files, removed };
   }
 
@@ -201,9 +202,9 @@ export class BackupService {
     const raw = `${final}.envoi.part`;
     const partial = `${final}.part`;
     try {
-      const tooLarge = () => new BackupReceiveError(`Le fichier dépasse ${Math.round(MAX_RECEIVED_SQL_BYTES / 1_048_576)} Mo.`);
+      const tooLarge = () => new BackupReceiveError('backups.tooLarge', { megabytes: Math.round(MAX_RECEIVED_SQL_BYTES / 1_048_576) });
       await pipeline(body, new ByteLimit(MAX_RECEIVED_SQL_BYTES, tooLarge), createWriteStream(raw, { mode: 0o600 }));
-      if ((await stat(raw)).size === 0) throw new BackupReceiveError('Le fichier est vide.');
+      if ((await stat(raw)).size === 0) throw new BackupReceiveError('common.emptyFile');
       // Fichier déjà compressé (en-tête gzip 1f 8b) : gardé tel quel ; sinon, compressé ici.
       if (await isGzip(raw)) await rename(raw, partial);
       else await pipeline(createReadStream(raw), createGzip(), createWriteStream(partial, { mode: 0o600 }));
@@ -211,11 +212,11 @@ export class BackupService {
     } catch (error) {
       await rm(partial, { force: true });
       if (error instanceof BackupReceiveError) throw error;
-      throw new BackupReceiveError(`Envoi interrompu ou fichier illisible : ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw new BackupReceiveError('backups.receiveFailed', { reason: error instanceof Error ? error.message : String(error) }, { cause: error });
     } finally {
       await rm(raw, { force: true });
     }
-    this.deps.logger.info({ id }, 'sauvegarde reçue d’une autre installation');
+    this.deps.logger.info({ id }, 'backup received from another installation');
     return id;
   }
 
@@ -280,7 +281,7 @@ export class BackupService {
     const fileNames = [entry.sql, entry.jsonl].filter((file) => file !== null).map((file) => file.fileName);
     for (const fileName of fileNames) await rm(path.join(this.directory, fileName), { force: true });
     await this.deps.runs.deleteByFileNames(fileNames);
-    this.deps.logger.info({ id }, 'sauvegarde supprimée');
+    this.deps.logger.info({ id }, 'backup deleted');
     return true;
   }
 
@@ -336,7 +337,7 @@ export class BackupService {
       await rm(partial, { force: true });
       const message = error instanceof Error ? error.message : String(error);
       await this.deps.runs.finish(id, { status: 'failed', sizeBytes: null, error: message }, this.deps.now());
-      throw new Error(`sauvegarde ${type.toUpperCase()} impossible : ${message}`, { cause: error });
+      throw new Error(`${type.toUpperCase()} backup failed: ${message}`, { cause: error });
     }
   }
 
@@ -352,7 +353,7 @@ export class BackupService {
       yield `${JSON.stringify({ format: 'jellyfin-stat-export', version: 1, app: APP_NAME, appVersion: APP_VERSION, schema, exportedAt, tables: EXPORT_TABLES })}\n`;
       for (const table of EXPORT_TABLES) {
         for await (const row of exporter.rows(table)) {
-          if (signal?.aborted) throw new Error('sauvegarde interrompue');
+          if (signal?.aborted) throw new Error('backup interrupted');
           yield `${JSON.stringify({ table, row })}\n`;
         }
       }

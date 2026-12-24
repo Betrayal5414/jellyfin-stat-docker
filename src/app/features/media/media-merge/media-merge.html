@@ -1,24 +1,24 @@
 @if (replacement(); as replacement) {
   <p-message class="block mb-6" severity="info" icon="ti ti-arrows-join">
     @if (imported()) {
-      Cette fiche venait de l’import Jellystat, sous un ancien identifiant : ses lectures sont désormais sur
+      <ng-container i18n>Cette fiche venait de l’import Jellystat, sous un ancien identifiant : ses lectures sont désormais sur</ng-container>
     } @else {
-      Ce média a été supprimé de Jellyfin puis remis : ses lectures sont désormais sur
+      <ng-container i18n>Ce média a été supprimé de Jellyfin puis remis : ses lectures sont désormais sur</ng-container>
     }
-    <a class="font-semibold underline" [routerLink]="replacement.link">la nouvelle fiche « {{ replacement.name }} »</a>.
+    <a i18n class="font-semibold underline" [routerLink]="replacement.link">la nouvelle fiche « {{ replacement.name }} »</a>.
   </p-message>
 } @else if (canMerge()) {
   <div class="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center">
     <p-message class="grow" severity="secondary" [icon]="imported() ? 'ti ti-file-import' : 'ti ti-trash'">
       @if (imported()) {
-        Fiche venue de l’import Jellystat : Jellyfin ne connaît plus cet identifiant. Si ce média est toujours dans Jellyfin, rattachez ses lectures à sa fiche actuelle.
+        <ng-container i18n>Fiche venue de l’import Jellystat : Jellyfin ne connaît plus cet identifiant. Si ce média est toujours dans Jellyfin, rattachez ses lectures à sa fiche actuelle.</ng-container>
       } @else {
-        Ce média a été supprimé de Jellyfin. S’il a été remis (nouveaux fichiers), rattachez ses lectures à la nouvelle fiche.
+        <ng-container i18n>Ce média a été supprimé de Jellyfin. S’il a été remis (nouveaux fichiers), rattachez ses lectures à la nouvelle fiche.</ng-container>
       }
     </p-message>
     <button pButton type="button" class="shrink-0" [outlined]="true" (click)="show()">
       <i class="ti ti-arrows-join" pButtonIcon aria-hidden="true"></i>
-      <span pButtonLabel>Fusionner avec…</span>
+      <span i18n pButtonLabel>Fusionner avec…</span>
     </button>
   </div>
 
@@ -28,7 +28,7 @@
     (visibleChange)="$event || close()"
     [modal]="true"
     [closable]="!submitting()"
-    closeAriaLabel="Fermer"
+    closeAriaLabel="Fermer" i18n-closeAriaLabel
     [closeOnEscape]="!submitting()"
     [draggable]="false"
     [style]="{ width: '34rem' }"
@@ -36,17 +36,17 @@
   >
     <div class="flex flex-col gap-4">
       <p class="text-sm">
-        Les lectures de « {{ detail().media.name }} » seront déplacées vers la fiche choisie, présente dans Jellyfin.
+        <ng-container i18n>Les lectures de « {{ detail().media.name }} » seront déplacées vers la fiche choisie, présente dans Jellyfin.</ng-container>
         @if (isSeries()) {
-          Chaque épisode est retrouvé par son numéro de saison et d’épisode, sinon par son titre ; un épisode sans équivalent garde ses lectures.
+          <ng-container i18n>Chaque épisode est retrouvé par son numéro de saison et d’épisode, sinon par son titre ; un épisode sans équivalent garde ses lectures.</ng-container>
         }
         @if (isEpisode()) {
-          Choisissez la série, puis l’épisode.
+          <ng-container i18n>Choisissez la série, puis l’épisode.</ng-container>
         }
       </p>
 
       <div class="flex flex-col gap-2">
-        <label for="recherche-fusion">{{ isEpisode() ? 'Rechercher la série' : 'Rechercher la nouvelle fiche' }}</label>
+        <label for="recherche-fusion">{{ isEpisode() ? text.searchShow : text.searchItem }}</label>
         <input
           pInputText
           id="recherche-fusion"
@@ -60,11 +60,11 @@
       </div>
 
       <div role="radiogroup" aria-labelledby="fusion-choix" aria-live="polite" class="flex flex-col gap-1">
-        <span id="fusion-choix" class="text-sm text-muted-color">{{ isEpisode() ? 'Séries présentes dans Jellyfin' : 'Fiches présentes dans Jellyfin' }}</span>
+        <span id="fusion-choix" class="text-sm text-muted-color">{{ isEpisode() ? text.shows : text.items }}</span>
         @if (candidatesError(); as message) {
           <p-message severity="error" icon="ti ti-alert-triangle">{{ message }}</p-message>
         } @else if (candidates.isLoading() && options().length === 0) {
-          <span class="text-sm text-muted-color">Recherche…</span>
+          <span i18n class="text-sm text-muted-color">Recherche…</span>
         } @else {
           @for (option of options(); track option.id) {
             <label class="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer hover:bg-emphasis" [for]="'fusion-' + option.id">
@@ -81,18 +81,18 @@
               }
             </label>
           } @empty {
-            <span class="text-sm text-muted-color">Aucune fiche ne correspond.</span>
+            <span i18n class="text-sm text-muted-color">Aucune fiche ne correspond.</span>
           }
         }
       </div>
 
       @if (isEpisode() && pickedId()) {
         <div class="flex flex-col gap-2">
-          <span id="fusion-episode-titre">Épisode</span>
+          <span i18n id="fusion-episode-titre">Épisode</span>
           @if (episodesError(); as message) {
             <p-message severity="error" icon="ti ti-alert-triangle">{{ message }}</p-message>
           } @else if (episodesLoading()) {
-            <span class="text-sm text-muted-color">Chargement des épisodes…</span>
+            <span i18n class="text-sm text-muted-color">Chargement des épisodes…</span>
           } @else {
             <p-listbox
               [options]="episodeOptions()"
@@ -105,11 +105,11 @@
               filterBy="label"
               filterPlaceHolder="Filtrer les épisodes"
               ariaFilterLabel="Filtrer les épisodes"
-              ariaLabel="Épisode"
+              ariaLabel="Épisode" i18n-ariaLabel
               scrollHeight="14rem"
               [fluid]="true"
-              emptyMessage="Aucun épisode présent dans cette série."
-              emptyFilterMessage="Aucun épisode ne correspond."
+              emptyMessage="Aucun épisode présent dans cette série." i18n-emptyMessage
+              emptyFilterMessage="Aucun épisode ne correspond." i18n-emptyFilterMessage
             />
           }
         </div>
@@ -120,8 +120,8 @@
       }
 
       <div class="flex justify-end gap-2">
-        <p-button type="button" label="Annuler" severity="secondary" [text]="true" [disabled]="submitting()" (onClick)="close()" />
-        <p-button type="button" label="Fusionner" icon="ti ti-arrows-join" [disabled]="!targetId()" [loading]="submitting()" (onClick)="merge()" />
+        <p-button type="button" label="Annuler" i18n-label severity="secondary" [text]="true" [disabled]="submitting()" (onClick)="close()" />
+        <p-button type="button" label="Fusionner" i18n-label icon="ti ti-arrows-join" [disabled]="!targetId()" [loading]="submitting()" (onClick)="merge()" />
       </div>
     </div>
   </p-dialog>

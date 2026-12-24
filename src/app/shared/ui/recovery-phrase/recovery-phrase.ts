@@ -5,15 +5,15 @@ import { Button } from '@openng/optimus-ui/button';
 import { APP_NAME } from '../../../layout/navigation';
 
 /** Nom du fichier téléchargé. */
-export const RECOVERY_PHRASE_FILE = 'jellyfin-stat-phrase-de-secours.txt';
+export const RECOVERY_PHRASE_FILE = $localize`jellyfin-stat-phrase-de-secours.txt`;
 
 /** Contenu du fichier : quelques lignes d'explication, puis la phrase sur une ligne et les mots numérotés. */
 export function recoveryPhraseText(words: readonly string[]): string {
   return [
-    `${APP_NAME} : phrase de secours`,
+    $localize`${APP_NAME}:app: : phrase de secours`,
     '',
-    'Mot de passe oublié ? Page de connexion → « Mot de passe oublié ? », puis saisissez ces 12 mots dans l’ordre.',
-    'La phrase reste valable après usage. Une nouvelle phrase (Paramètres → Compte) remplace celle-ci.',
+    $localize`Mot de passe oublié ? Page de connexion → « Mot de passe oublié ? », puis saisissez ces 12 mots dans l’ordre.`,
+    $localize`La phrase reste valable après usage. Une nouvelle phrase (Paramètres → Compte) remplace celle-ci.`,
     '',
     words.join(' '),
     '',
@@ -42,9 +42,9 @@ export class RecoveryPhrase {
   protected async copy(): Promise<void> {
     try {
       await this.document.defaultView?.navigator.clipboard.writeText(this.words().join(' '));
-      this.messages.add({ severity: 'success', summary: 'Phrase copiée', detail: 'Collez-la dans votre gestionnaire de mots de passe.', life: 4000 });
+      this.messages.add({ severity: 'success', summary: $localize`Phrase copiée`, detail: $localize`Collez-la dans votre gestionnaire de mots de passe.`, life: 4000 });
     } catch {
-      this.messages.add({ severity: 'warn', summary: 'Copie impossible', detail: 'Téléchargez le fichier, ou recopiez les mots.', life: 6000 });
+      this.messages.add({ severity: 'warn', summary: $localize`Copie impossible`, detail: $localize`Téléchargez le fichier, ou recopiez les mots.`, life: 6000 });
     }
   }
 

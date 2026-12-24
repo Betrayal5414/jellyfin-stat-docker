@@ -1,3 +1,4 @@
+import { countLabel } from '../../../core/i18n/plural';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SeriesProgressDto } from '@contracts';
@@ -37,7 +38,7 @@ export class SeriesProgress {
         watched: `${entry.watchedEpisodes} / ${total}`,
         percent: total > 0 ? Math.min(100, Math.round((entry.watchedEpisodes / total) * 100)) : 0,
         completed: entry.completedEpisodes,
-        completedLabel: `${entry.completedEpisodes} terminé${entry.completedEpisodes > 1 ? 's' : ''}`,
+        completedLabel: countLabel(entry.completedEpisodes, { one: $localize`terminé`, other: $localize`terminés` }),
         time: formatDuration(entry.totalPlayMs),
         lastEpisode: last ? [episodeCode(last.parentIndexNumber, last.indexNumber), last.name].filter(Boolean).join(' · ') : '—',
         lastWatched: formatRelativeTime(entry.lastWatchedAt),

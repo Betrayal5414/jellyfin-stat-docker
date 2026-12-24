@@ -15,18 +15,18 @@ import { Skeleton } from '@openng/optimus-ui/skeleton';
 import { TableModule } from '@openng/optimus-ui/table';
 import { Tag } from '@openng/optimus-ui/tag';
 import { Tooltip } from '@openng/optimus-ui/tooltip';
-import { apiErrorCode, apiErrorMessage, apiUrl } from '../../../core/api/api';
+import { apiErrorCode, apiErrorMessage, apiUrl, restoreErrorText } from '../../../core/api/api';
 import { confirmDanger } from '../../../core/confirm/confirm-danger';
 import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
-import { formatBytes } from '../../../shared/pipes/format';
+import { DATE_TIME_FORMAT, LONG_DATE_TIME_FORMAT, formatBytes } from '../../../shared/pipes/format';
 import { RestoreDialog } from '../restore-dialog/restore-dialog';
 import { phoneLayout, stackedLayout } from '../../../core/responsive/media-query';
 import { SettingsApi } from '../settings-api';
 
 export const FREQUENCY_OPTIONS: { label: string; value: BackupFrequency }[] = [
-  { label: 'Chaque nuit', value: 'daily' },
-  { label: 'Chaque semaine (le lundi)', value: 'weekly' },
-  { label: 'Chaque mois (le 1er)', value: 'monthly' },
+  { label: $localize`Chaque nuit`, value: 'daily' },
+  { label: $localize`Chaque semaine (le lundi)`, value: 'weekly' },
+  { label: $localize`Chaque mois (le 1er)`, value: 'monthly' },
 ];
 
 export const BACKUP_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({ label: `${hour} h`, value: hour }));
@@ -38,7 +38,7 @@ export function backupSize(backup: Pick<BackupDto, 'sql' | 'jsonl'>): number {
 
 /** Détail des fichiers : « SQL 4,8 Mo · JSONL 5,3 Mo », un format absent étant signalé. */
 export function backupFilesText(backup: Pick<BackupDto, 'sql' | 'jsonl'>): string {
-  const part = (label: string, file: BackupDto['sql']) => (file ? `${label} ${formatBytes(file.sizeBytes)}` : `${label} absent`);
+  const part = (label: string, file: BackupDto['sql']) => (file ? `${label} ${formatBytes(file.sizeBytes)}` : $localize`${label}:format: absent`);
   return `${part('SQL', backup.sql)} · ${part('JSONL', backup.jsonl)}`;
 }
 
@@ -73,6 +73,17 @@ export function backupFilesText(backup: Pick<BackupDto, 'sql' | 'jsonl'>): strin
   styleUrl: './backup-settings.css',
 })
 export class BackupSettings {
+  /** Noms des boutons d'une sauvegarde : « Actions sur la sauvegarde du 23/11/2026 à 03:00 »… */
+  protected backupLabel(kind: 'actions' | 'download' | 'more', backup: BackupDto): string {
+    const when = this.when(backup);
+    if (kind === 'download') return $localize`Télécharger la sauvegarde du ${when}:date:`;
+    if (kind === 'more') return $localize`Autres actions sur la sauvegarde du ${when}:date:`;
+    return $localize`Actions sur la sauvegarde du ${when}:date:`;
+  }
+
+  protected readonly restoreError = restoreErrorText;
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
+  protected readonly longDateTimeFormat = LONG_DATE_TIME_FORMAT;
   private readonly api = inject(SettingsApi);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -107,9 +118,9 @@ export class BackupSettings {
   /** État des sauvegardes, en étiquette dans l'en-tête : en cours, dernier échec, ou disponibles. */
   protected readonly stateTag = computed(() => {
     if (!this.backups.hasValue()) return null;
-    if (this.busy()) return { value: 'En cours', severity: 'info' } as const;
-    if (this.lastFailure()) return { value: 'Échec', severity: 'danger' } as const;
-    return this.items().length > 0 ? ({ value: 'Disponible', severity: 'success' } as const) : null;
+    if (this.busy()) return { value: $localize`En cours`, severity: 'info' } as const;
+    if (this.lastFailure()) return { value: $localize`Échec`, severity: 'danger' } as const;
+    return this.items().length > 0 ? ({ value: $localize`Disponible`, severity: 'success' } as const) : null;
   });
   protected readonly saving = signal(false);
   protected readonly starting = signal(false);
@@ -148,12 +159,12 @@ export class BackupSettings {
   }
 
   protected when(backup: BackupDto): string {
-    return formatDate(backup.createdAt, "dd/MM/yyyy 'à' HH:mm", this.locale);
+    return formatDate(backup.createdAt, DATE_TIME_FORMAT, this.locale);
   }
 
   /** Menu « Télécharger » : un élément par fichier présent (lien direct, le serveur envoie le fichier). */
   protected openDownloads(event: Event, backup: BackupDto, menu: Menu): void {
-    this.open(event, `t-${backup.id}`, this.downloadItems(backup, 'SQL (restaurable)', 'JSONL (lisible)'), menu);
+    this.open(event, `t-${backup.id}`, this.downloadItems(backup, $localize`SQL (restaurable)`, $localize`JSONL (lisible)`), menu);
   }
 
   /** Menu ⋮ : restaurer (s'il y a un fichier SQL), supprimer. */
@@ -163,7 +174,7 @@ export class BackupSettings {
 
   /** Menu ⋮ de la liste : téléchargements et actions réunis. */
   protected openAll(event: Event, backup: BackupDto, menu: Menu): void {
-    const downloads = this.downloadItems(backup, 'Télécharger en SQL', 'Télécharger en JSONL');
+    const downloads = this.downloadItems(backup, $localize`Télécharger en SQL`, $localize`Télécharger en JSONL`);
     this.open(event, `p-${backup.id}`, [...downloads, { separator: true }, ...this.actionItems(backup)], menu);
   }
 
@@ -185,7 +196,7 @@ export class BackupSettings {
       await this.api.saveBackupSettings({ frequency, retention: retention ?? 5 });
       if (hour !== this.job()?.dailyHour) await this.api.updateJob('backup', { dailyHour: hour });
       this.form.markAsPristine();
-      this.messages.add({ severity: 'success', summary: 'Sauvegardes', detail: 'Réglages enregistrés.', life: 3000 });
+      this.messages.add({ severity: 'success', summary: $localize`Sauvegardes`, detail: $localize`Réglages enregistrés.`, life: 3000 });
       this.backups.reload();
     } catch (error) {
       this.error.set(apiErrorMessage(error));
@@ -199,9 +210,9 @@ export class BackupSettings {
     this.starting.set(true);
     try {
       await this.api.runBackup();
-      this.messages.add({ severity: 'info', summary: 'Sauvegardes', detail: 'Sauvegarde lancée.', life: 3000 });
+      this.messages.add({ severity: 'info', summary: $localize`Sauvegardes`, detail: $localize`Sauvegarde lancée.`, life: 3000 });
     } catch (error) {
-      this.error.set(apiErrorCode(error) === 'CONFLICT' ? 'Une sauvegarde est déjà en cours ou en attente.' : apiErrorMessage(error));
+      this.error.set(apiErrorCode(error) === 'CONFLICT' ? $localize`Une sauvegarde est déjà en cours ou en attente.` : apiErrorMessage(error));
     } finally {
       this.starting.set(false);
       this.backups.reload();
@@ -223,14 +234,14 @@ export class BackupSettings {
   private actionItems(backup: BackupDto): MenuItem[] {
     return [
       {
-        label: 'Restaurer…',
+        label: $localize`Restaurer…`,
         icon: 'ti ti-restore',
         disabled: !backup.sql,
-        ...(backup.sql ? {} : { title: 'Pas de fichier SQL : cette sauvegarde ne peut pas être restaurée.' }),
+        ...(backup.sql ? {} : { title: $localize`Pas de fichier SQL : cette sauvegarde ne peut pas être restaurée.` }),
         command: () => this.restoring.set(backup),
       },
       { separator: true },
-      { label: 'Supprimer', icon: 'ti ti-trash', command: () => void this.remove(backup) },
+      { label: $localize`Supprimer`, icon: 'ti ti-trash', command: () => void this.remove(backup) },
     ];
   }
 
@@ -242,13 +253,13 @@ export class BackupSettings {
 
   /** Supprime les deux fichiers d'une sauvegarde, après confirmation. */
   private async remove(backup: BackupDto): Promise<void> {
-    const message = `Les fichiers SQL et JSONL de la sauvegarde du ${this.when(backup)} seront effacés du serveur. Cette action est définitive.`;
-    if (!(await confirmDanger(this.confirmation, 'Supprimer cette sauvegarde ?', message))) return;
+    const message = $localize`Les fichiers SQL et JSONL de la sauvegarde du ${this.when(backup)}:date: seront effacés du serveur. Cette action est définitive.`;
+    if (!(await confirmDanger(this.confirmation, $localize`Supprimer cette sauvegarde ?`, message))) return;
     this.error.set(null);
     this.removing.set(backup.id);
     try {
       await this.api.deleteBackup(backup.id);
-      this.messages.add({ severity: 'success', summary: 'Sauvegardes', detail: 'Sauvegarde supprimée.', life: 3000 });
+      this.messages.add({ severity: 'success', summary: $localize`Sauvegardes`, detail: $localize`Sauvegarde supprimée.`, life: 3000 });
     } catch (error) {
       this.error.set(apiErrorMessage(error));
     } finally {

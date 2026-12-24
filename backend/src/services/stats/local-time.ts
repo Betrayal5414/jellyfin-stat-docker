@@ -89,7 +89,7 @@ const formatDate = (year: number, month: number, day: number) => `${pad(year, 4)
 
 function parseDate(date: string): { year: number; month: number; day: number } {
   const match = DATE_PATTERN.exec(date);
-  if (!match) throw new Error(`Date locale invalide : ${date}`);
+  if (!match) throw new Error(`Invalid local date: ${date}`);
   return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
 }
 

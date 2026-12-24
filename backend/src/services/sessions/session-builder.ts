@@ -62,7 +62,7 @@ export class SessionBuilder {
   async initialize(): Promise<void> {
     const open = await this.deps.sessions.findOpen();
     this.orphans = new Map(open.map((session) => [session.jellyfinSessionId, session]));
-    if (open.length > 0) this.deps.logger.info({ count: open.length }, 'sessions restées ouvertes au démarrage');
+    if (open.length > 0) this.deps.logger.info({ count: open.length }, 'sessions still open at startup');
   }
 
   /** Repart de la base (après une restauration) : les sessions ouvertes en mémoire sont oubliées. */
@@ -85,7 +85,7 @@ export class SessionBuilder {
     let open: OpenSession | null | undefined = this.open.get(jellyfinSessionId);
     if (!open || open.itemId !== event.itemId) {
       if (event.type === 'stop' || event.type === 'item_change') {
-        this.deps.logger.warn({ type: event.type }, 'fin de lecture sans session ouverte : événement conservé sans session');
+        this.deps.logger.warn({ type: event.type }, 'playback end without an open session: event kept without a session');
         return;
       }
       // Démarrage manqué (écriture impossible à ce moment-là) : la session commence ici, marquée « trou ».
@@ -142,7 +142,7 @@ export class SessionBuilder {
       await this.deps.sessions.update(resumed.id, accountingPatch(resumed));
       this.open.set(jellyfinSessionId, resumed);
       await this.deps.sessions.linkEvent(eventId, resumed.id);
-      this.deps.logger.info({ sessionId: resumed.id, hasGap: resumed.hasGap }, 'session reprise après redémarrage');
+      this.deps.logger.info({ sessionId: resumed.id, hasGap: resumed.hasGap }, 'session resumed after restart');
       return;
     }
 
@@ -155,7 +155,7 @@ export class SessionBuilder {
     const userId = event.userId;
     const nowPlaying = session.nowPlaying;
     if (!userId || !nowPlaying || !event.itemId || !event.jellyfinSessionId) {
-      this.deps.logger.warn({ type: event.type }, 'lecture sans utilisateur ou sans média : événement conservé sans session');
+      this.deps.logger.warn({ type: event.type }, 'playback without a user or media: event kept without a session');
       return null;
     }
 

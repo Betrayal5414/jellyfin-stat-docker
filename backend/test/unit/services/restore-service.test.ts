@@ -96,7 +96,7 @@ describe('restauration depuis l’interface', () => {
     };
     expect(await refusal(setup().service.start(ID, 'JELLYFIN_STAT'))).toBe('confirmation');
     expect(await refusal(setup().service.start('jellyfin-stat-jellyfin_stat-20200101-000000', 'jellyfin_stat'))).toBe('not_found');
-    expect(await refusal(setup({ busyReason: async () => 'Une sauvegarde est en cours.' }).service.start(ID, 'jellyfin_stat'))).toBe('busy');
+    expect(await refusal(setup({ busyReason: async () => 'restore.backupRunning' as const }).service.start(ID, 'jellyfin_stat'))).toBe('busy');
     expect(await refusal(setup({}, { migrationsOf: async () => null }).service.start(ID, 'jellyfin_stat'))).toBe('incompatible');
     expect(await refusal(setup({}, { migrationsOf: async () => { throw new Error('gzip abîmé'); } }).service.start(ID, 'jellyfin_stat'))).toBe('incompatible');
 
@@ -115,6 +115,7 @@ describe('restauration depuis l’interface', () => {
     expect(calls).toEqual(['pause', 'reprise']);
     expect(service.status()).toMatchObject({ state: 'failed', step: 'safety_backup', rolledBack: false, safetyBackupId: null });
     expect(service.status()?.error).toContain('disque plein');
+    expect(service.status()).toMatchObject({ errorKey: 'restore.safetyBackupFailed', errorParams: { reason: 'disque plein' } });
   });
 
   it('recharge la sauvegarde de sécurité après un échec, et le dit si ce retour échoue aussi', async () => {
@@ -136,8 +137,12 @@ describe('restauration depuis l’interface', () => {
     await broken.service.whenIdle();
     expect(broken.service.status()).toMatchObject({ state: 'failed', rolledBack: false });
     expect(broken.service.status()?.error).toBe(
-      `mariadb a échoué. Retour à la sauvegarde de sécurité impossible (serveur arrêté) : restaurez-la en ligne de commande avec le fichier ${SAFETY}.sql.gz.`,
+      `mariadb a échoué. Rolling back to the safety backup failed (serveur arrêté): restore it from the command line with the file ${SAFETY}.sql.gz.`,
     );
+    expect(broken.service.status()).toMatchObject({
+      errorKey: 'restore.rollbackFailed',
+      errorParams: { cause: 'mariadb a échoué', reason: 'serveur arrêté', file: `${SAFETY}.sql.gz` },
+    });
     expect(broken.calls.at(-1)).toBe('reprise');
   });
 

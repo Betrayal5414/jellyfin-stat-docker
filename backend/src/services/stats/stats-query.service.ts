@@ -31,6 +31,9 @@ import { competitionRanks } from './ranking.js';
 import type { CatalogQuery, MediaInfoRow, StatsMediaType, StatsQueryRepository, TotalsRow, WatchFilter } from '../../repositories/stats-query.repository.js';
 import { addDays, addMonthsToMonthStart, daysBetweenInclusive, enumerateHours, enumeratePeriods, localParts, localToday, zonedTimeToUtc } from './local-time.js';
 import type { StatsSettingsService } from './stats-settings.js';
+import { MessageError } from '../../lib/message-error.js';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
+import { PLACEHOLDER_NAMES } from '../../lib/placeholder-names.js';
 
 /**
  * Lecture des statistiques pour l'API : périodes par défaut, séries temporelles complètes (sans trou),
@@ -50,9 +53,9 @@ export interface StatsScope {
 }
 
 /** Paramètres incohérents (intervalle inversé, trop de périodes) : erreur de saisie, pas une panne. */
-export class StatsRangeError extends Error {
-  constructor(message: string) {
-    super(message);
+export class StatsRangeError extends MessageError {
+  constructor(key: ApiMessageKey, params?: ApiMessageParams) {
+    super(key, params);
     this.name = 'StatsRangeError';
   }
 }
@@ -60,9 +63,15 @@ export class StatsRangeError extends Error {
 /** Nombre maximal de périodes d'une série temporelle (≈ 2,7 ans par jour). */
 export const MAX_TIMESERIES_PERIODS = 1000;
 
-const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres' };
+const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: 'Movies', Episode: 'Shows', Other: 'Others' };
 /** Libellé des visionnages sans bibliothèque (médias supprimés, connus seulement par l'import Jellystat). */
-const UNKNOWN_LIBRARY = 'Bibliothèque inconnue';
+const UNKNOWN_LIBRARY = 'Unknown library';
+
+/** Nom d'une saison ; sans nom dans Jellyfin, nom calculé (en anglais) et son code, traduit par l'interface. */
+export function seasonName(name: string | null, index: number | null): Pick<SeasonEntryDto, 'name' | 'placeholder'> {
+  if (name !== null) return { name };
+  return index === null ? { name: 'Other episodes', placeholder: 'otherEpisodes' } : { name: `Season ${index}`, placeholder: 'season' };
+}
 
 export class StatsQueryService {
   constructor(
@@ -134,7 +143,7 @@ export class StatsQueryService {
       const key = episode.seasonId ?? (index === null ? 'aucune' : `n${index}`);
       let season = bySeason.get(key);
       if (!season) {
-        season = { id: episode.seasonId, name: episode.seasonName ?? (index === null ? 'Autres épisodes' : `Saison ${index}`), indexNumber: index, episodes: [] };
+        season = { id: episode.seasonId, ...seasonName(episode.seasonName, index), indexNumber: index, episodes: [] };
         bySeason.set(key, season);
         seasons.push(season);
       }
@@ -160,7 +169,7 @@ export class StatsQueryService {
         const user = users.get(row.userId);
         const last = row.lastEpisodeId ? episodeById.get(row.lastEpisodeId) : undefined;
         return {
-          user: { id: row.userId, name: user?.name ?? 'Utilisateur inconnu', primaryImageTag: user?.primaryImageTag ?? null, archived: user?.archived ?? false },
+          user: { id: row.userId, name: user?.name ?? PLACEHOLDER_NAMES.user, primaryImageTag: user?.primaryImageTag ?? null, archived: user?.archived ?? false },
           watchedEpisodes: row.watchedEpisodes,
           completedEpisodes: row.completedEpisodes,
           totalPlayMs: row.totalPlayMs,
@@ -206,7 +215,7 @@ export class StatsQueryService {
       items: rows.map((row) => {
         const user = users.get(row.id);
         return {
-          user: { id: row.id, name: user?.name ?? 'Utilisateur inconnu', primaryImageTag: user?.primaryImageTag ?? null, archived: user?.archived ?? false },
+          user: { id: row.id, name: user?.name ?? PLACEHOLDER_NAMES.user, primaryImageTag: user?.primaryImageTag ?? null, archived: user?.archived ?? false },
           watchCount: row.watchCount,
           totalPlayMs: row.totalPlayMs,
           completedCount: row.completedCount,
@@ -251,7 +260,7 @@ export class StatsQueryService {
     const timezone = await this.timezone();
     const { periods, filterScope, period } = scope.granularity === 'hour' ? this.hourRange(scope, timezone) : this.dateRange(scope, timezone);
     if (periods.length > MAX_TIMESERIES_PERIODS) {
-      throw new StatsRangeError(`Intervalle trop long : ${periods.length} périodes (maximum ${MAX_TIMESERIES_PERIODS}). Choisir une granularité plus large.`);
+      throw new StatsRangeError('stats.tooManyPeriods', { periods: periods.length, max: MAX_TIMESERIES_PERIODS });
     }
     const rows = await this.repository.timeseries(await this.filterOf(filterScope), scope.granularity, scope.groupBy);
 
@@ -282,7 +291,7 @@ export class StatsQueryService {
     const to = scope.to ?? localToday(this.now(), timezone);
     // Avec `since` seul, la première date est celle de cet instant.
     const from = scope.from ?? (scope.since ? localParts(new Date(scope.since), timezone).date : defaultFrom(to, granularity));
-    if (from > to) throw new StatsRangeError('« from » doit précéder « to ».');
+    if (from > to) throw new StatsRangeError('stats.fromAfterTo');
     return {
       periods: enumeratePeriods(from, to, granularity),
       filterScope: { ...scope, from, to },
@@ -295,7 +304,7 @@ export class StatsQueryService {
     const now = this.now();
     const until = scope.to ? new Date(zonedTimeToUtc(addDays(scope.to, 1), 0, timezone).getTime() - 1) : now;
     const since = scope.since ? new Date(scope.since) : scope.from ? zonedTimeToUtc(scope.from, 0, timezone) : new Date(now.getTime() - 24 * 3_600_000);
-    if (since.getTime() > until.getTime()) throw new StatsRangeError('« since » doit précéder la fin de la période.');
+    if (since.getTime() > until.getTime()) throw new StatsRangeError('stats.sinceAfterEnd');
     return {
       periods: enumerateHours(since, until, timezone),
       filterScope: { ...scope, since: since.toISOString() },
@@ -319,11 +328,11 @@ export class StatsQueryService {
 
   async compare(scope: StatsScope & { from: string; to: string; previousFrom?: string; previousTo?: string }): Promise<CompareResponse> {
     const timezone = await this.timezone();
-    if (scope.from > scope.to) throw new StatsRangeError('« from » doit précéder « to ».');
+    if (scope.from > scope.to) throw new StatsRangeError('stats.fromAfterTo');
     const length = daysBetweenInclusive(scope.from, scope.to);
     const previousTo = scope.previousTo ?? addDays(scope.from, -1);
     const previousFrom = scope.previousFrom ?? addDays(previousTo, -(length - 1));
-    if (previousFrom > previousTo) throw new StatsRangeError('« previousFrom » doit précéder « previousTo ».');
+    if (previousFrom > previousTo) throw new StatsRangeError('stats.previousFromAfterPreviousTo');
     const [current, previous] = await Promise.all([
       this.repository.totals(await this.filterOf(scope)),
       this.repository.totals(await this.filterOf({ ...scope, from: previousFrom, to: previousTo })),
@@ -512,7 +521,7 @@ export function parseGenres(text: string | null): string[] {
 
 export function toMediaRef(item: MediaInfoRow | undefined, id: string): StatsMediaRefDto {
   if (!item) {
-    return { id, name: 'Média inconnu', type: 'Other', seriesId: null, indexNumber: null, parentIndexNumber: null, productionYear: null, primaryImageTag: null, primaryBlurhash: null, isPlaceholder: true, archived: false };
+    return { id, name: PLACEHOLDER_NAMES.media, type: 'Other', seriesId: null, indexNumber: null, parentIndexNumber: null, productionYear: null, primaryImageTag: null, primaryBlurhash: null, isPlaceholder: true, archived: false };
   }
   const tags = parseJson(item.imageTags);
   const primary = typeof tags === 'object' && tags !== null && 'Primary' in tags && typeof tags.Primary === 'string' ? tags.Primary : null;

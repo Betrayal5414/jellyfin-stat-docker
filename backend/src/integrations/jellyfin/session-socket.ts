@@ -63,7 +63,7 @@ export class JellyfinSessionSocket {
       });
       socket.on('message', (data) => this.onMessage(data.toString()));
       socket.on('unexpected-response', (_req, res) => {
-        reject(new Error(`Connexion WebSocket refusée par Jellyfin (HTTP ${res.statusCode}).`));
+        reject(new Error(`WebSocket connection refused by Jellyfin (HTTP ${res.statusCode}).`));
         socket.terminate();
       });
       socket.on('error', (error) => {
@@ -71,7 +71,7 @@ export class JellyfinSessionSocket {
       });
       socket.on('close', (code) => {
         this.stopKeepAlive();
-        if (opened && !this.closedByClient) this.handlers.onClose(`fermée (code ${code})`);
+        if (opened && !this.closedByClient) this.handlers.onClose(`closed (code ${code})`);
       });
     });
   }
@@ -97,7 +97,7 @@ export class JellyfinSessionSocket {
     try {
       message = messageSchema.parse(JSON.parse(text));
     } catch {
-      this.logger.warn('message WebSocket Jellyfin illisible, ignoré');
+      this.logger.warn('unreadable Jellyfin WebSocket message, ignored');
       return;
     }
     switch (message.MessageType) {
@@ -107,7 +107,7 @@ export class JellyfinSessionSocket {
       case 'Sessions': {
         const parsed = sessionListSchema.safeParse(message.Data);
         if (!parsed.success) {
-          this.logger.warn('liste de sessions WebSocket au format inattendu, ignorée');
+          this.logger.warn('WebSocket session list in an unexpected format, ignored');
           return;
         }
         this.handlers.onSessions(parsed.data.map(mapSession), new Date());
@@ -115,7 +115,7 @@ export class JellyfinSessionSocket {
       }
       case 'ServerShuttingDown':
       case 'ServerRestarting':
-        this.logger.warn({ messageType: message.MessageType }, 'Jellyfin annonce un arrêt ou un redémarrage');
+        this.logger.warn({ messageType: message.MessageType }, 'Jellyfin announces a shutdown or restart');
         return;
       default:
         return; // KeepAlive et autres messages sans intérêt pour le suivi des lectures

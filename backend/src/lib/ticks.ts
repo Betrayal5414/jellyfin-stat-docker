@@ -8,7 +8,7 @@ export const TICKS_PER_SECOND = 10_000_000;
 
 function assertValidTicks(value: number, name: string): void {
   if (!Number.isFinite(value) || value < 0) {
-    throw new RangeError(`${name} doit être un nombre fini positif ou nul (reçu : ${value}).`);
+    throw new RangeError(`${name} must be a finite number, zero or positive (received: ${value}).`);
   }
 }
 

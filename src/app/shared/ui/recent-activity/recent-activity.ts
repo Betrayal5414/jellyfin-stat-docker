@@ -28,6 +28,7 @@ import { WatchDialog } from '../watch-dialog/watch-dialog';
   styleUrl: './recent-activity.css',
 })
 export class RecentActivity {
+  protected readonly text = { paused: $localize`En pause`, playing: $localize`En cours` };
   private readonly actions = inject(SessionActions);
   readonly watches = input<readonly HistoryWatchDto[]>([]);
   readonly loading = input(false);
@@ -38,7 +39,7 @@ export class RecentActivity {
    * média, comme les visionnages d'un épisode) : sans eux, la ligne commence par l'utilisateur.
    */
   readonly showMedia = input(true);
-  readonly emptyMessage = input('Aucune lecture enregistrée pour l’instant.');
+  readonly emptyMessage = input($localize`Aucune lecture enregistrée pour l’instant.`);
 
   /** Tableau modifiable pour p-dataview (son entrée `value` n'accepte pas de tableau en lecture seule). */
   protected readonly rows = computed<RecentWatch[]>(() =>
@@ -74,7 +75,7 @@ export class RecentActivity {
   private pendingKey: string | null = null;
 
   protected openMenu(event: Event, watch: RecentWatch, menu: Menu): void {
-    this.menuItems.set(this.actions.menuItems(watch.sessions, `de « ${this.title(watch.first)} » (${watch.first.user.name})`));
+    this.menuItems.set(this.actions.menuItems(watch.sessions, $localize`de « ${this.title(watch.first)}:title: » (${watch.first.user.name}:user:)`));
     this.pendingKey = watch.key;
     menu.toggle(event);
   }
@@ -88,7 +89,7 @@ export class RecentActivity {
   }
 
   protected menuLabel(watch: RecentWatch): string {
-    return `Actions sur la lecture de ${this.title(watch.first)} par ${watch.first.user.name}`;
+    return $localize`Actions sur la lecture de ${this.title(watch.first)}:title: par ${watch.first.user.name}:user:`;
   }
 
   protected title(session: PlaybackSessionDto): string {

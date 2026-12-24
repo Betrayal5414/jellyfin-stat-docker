@@ -15,9 +15,9 @@ export class UserTags {
   protected readonly tags = computed(() => {
     const user = this.user();
     const tags: { label: string; severity: 'secondary' | 'info' | 'warn'; title: string }[] = [];
-    if (user.isAdministrator) tags.push({ label: 'Administrateur', severity: 'info', title: 'Administrateur du serveur Jellyfin' });
-    if (user.archived) tags.push({ label: 'Archivé', severity: 'secondary', title: 'Compte supprimé de Jellyfin : son historique est conservé' });
-    if (user.excludedFromStats) tags.push({ label: 'Exclu des statistiques', severity: 'warn', title: 'Ses lectures restent dans l’historique mais ne sont pas comptées' });
+    if (user.isAdministrator) tags.push({ label: $localize`Administrateur`, severity: 'info', title: $localize`Administrateur du serveur Jellyfin` });
+    if (user.archived) tags.push({ label: $localize`Archivé`, severity: 'secondary', title: $localize`Compte supprimé de Jellyfin : son historique est conservé` });
+    if (user.excludedFromStats) tags.push({ label: $localize`Exclu des statistiques`, severity: 'warn', title: $localize`Ses lectures restent dans l’historique mais ne sont pas comptées` });
     return tags;
   });
 }

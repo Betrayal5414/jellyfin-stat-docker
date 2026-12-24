@@ -12,5 +12,5 @@ import { ThemeService } from '../../core/theme/theme.service';
 })
 export class ThemeToggle {
   protected readonly theme = inject(ThemeService);
-  protected readonly label = computed(() => (this.theme.isDark() ? 'Passer au thème clair' : 'Passer au thème sombre'));
+  protected readonly label = computed(() => (this.theme.isDark() ? $localize`Passer au thème clair` : $localize`Passer au thème sombre`));
 }

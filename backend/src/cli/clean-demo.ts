@@ -6,16 +6,16 @@ import { DEMO_CLEANUP_TABLES, DemoCleanupRepository, type DemoCleanupTable } fro
 import { hasFlag, runCli } from './support.js';
 
 const LABELS: Record<DemoCleanupTable, string> = {
-  stat_watch_sessions: 'liens visionnage-session',
-  stat_watches: 'visionnages statistiques',
-  playback_events: 'événements de lecture',
-  playback_sessions: 'sessions de lecture',
-  devices: 'appareils',
-  media_files: 'fichiers de médias',
-  media_items: 'médias',
-  auth_sessions: 'sessions de connexion',
-  users: 'utilisateurs',
-  libraries: 'bibliothèques',
+  stat_watch_sessions: 'watch-session links',
+  stat_watches: 'statistics watches',
+  playback_events: 'playback events',
+  playback_sessions: 'playback sessions',
+  devices: 'devices',
+  media_files: 'media files',
+  media_items: 'media',
+  auth_sessions: 'sign-in sessions',
+  users: 'users',
+  libraries: 'libraries',
 };
 
 /**
@@ -28,22 +28,22 @@ const LABELS: Record<DemoCleanupTable, string> = {
  */
 await runCli(async () => {
   const config = loadConfig();
-  if (config.appEnv === 'production') throw new Error('db:clean-demo est interdit en production.');
+  if (config.appEnv === 'production') throw new Error('db:clean-demo is not allowed in production.');
   const apply = hasFlag('--apply');
 
   const db = createDatabase(config.db);
   try {
     const pending = await getPendingMigrations(db);
-    if (pending.length > 0) throw new Error(`Migrations en attente : ${pending.join(', ')}. Lancer « npm run db:migrate ».`);
+    if (pending.length > 0) throw new Error(`Pending migrations: ${pending.join(', ')}. Run “npm run db:migrate”.`);
     const repository = new DemoCleanupRepository(db);
     const ids = demoIdentifiers();
     const counts = apply ? await repository.delete(ids) : await repository.count(ids);
     const total = DEMO_CLEANUP_TABLES.reduce((sum, table) => sum + counts[table], 0);
 
-    console.log(apply ? `Supprimé (base « ${config.db.name} ») :` : `Simulation, rien n'est supprimé (base « ${config.db.name} ») :`);
+    console.log(apply ? `Deleted (database “${config.db.name}”):` : `Dry run, nothing is deleted (database “${config.db.name}”):`);
     for (const table of DEMO_CLEANUP_TABLES) console.log(`  ${String(counts[table]).padStart(6)}  ${LABELS[table]}`);
-    if (total === 0) console.log('Aucune donnée de démonstration trouvée.');
-    else if (!apply) console.log('\nPour supprimer : npm run db:clean-demo -- --apply');
+    if (total === 0) console.log('No demo data found.');
+    else if (!apply) console.log('\nTo delete: npm run db:clean-demo -- --apply');
   } finally {
     await db.destroy();
   }

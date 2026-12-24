@@ -253,7 +253,7 @@ export function buildWatches(sessions: readonly StatsSession[], settings: StatsS
 
 function finalize(draft: WatchDraft, settings: StatsSettings): ComputedWatch {
   const first = draft.sessions[0];
-  if (!first) throw new Error('visionnage sans session');
+  if (!first) throw new Error('watch without a session');
   // Série et bibliothèque : la dernière valeur connue (le catalogue a pu être synchronisé entre-temps).
   const lastKnown = <K extends 'seriesId' | 'libraryId'>(key: K) =>
     draft.sessions.reduce<string | null>((found, session) => session[key] ?? found, null);

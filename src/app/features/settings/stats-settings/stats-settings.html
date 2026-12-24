@@ -1,10 +1,10 @@
-<p class="mb-4 text-muted-color">
+<p i18n class="mb-4 text-muted-color">
 	Ces réglages décident de ce qui compte dans les statistiques. L’historique et les événements ne
 	sont jamais modifiés : les statistiques sont recalculées à partir d’eux.
 </p>
 
 @if (current.hasValue()) {
-	<form [formGroup]="form" (ngSubmit)="save()" class="form" aria-label="Réglages des statistiques">
+	<form [formGroup]="form" (ngSubmit)="save()" class="form" aria-label="Réglages des statistiques" i18n-aria-label>
 		<app-save-card
 			[state]="status()"
 			[title]="statusTitle()"
@@ -18,12 +18,12 @@
 			<p-card
 				role="group"
 				aria-labelledby="titre-compte"
-				header="Visionnage compté"
+				header="Visionnage compté" i18n-header
 				[pt]="{ title: { id: 'titre-compte', role: 'heading', 'aria-level': 2 } }"
 			>
 				<div class="fields mt-5">
 					<div class="field">
-						<label for="duree-minimale">Durée minimale d'une lecture</label>
+						<label i18n for="duree-minimale">Durée minimale d'une lecture</label>
 						<p-inputnumber
 							inputId="duree-minimale"
 							formControlName="minPlaySeconds"
@@ -35,12 +35,12 @@
 							[invalid]="invalid('minPlaySeconds')"
 							ariaDescribedBy="duree-minimale-aide"
 						/>
-						<small id="duree-minimale-aide" class="text-muted-color">
+						<small i18n id="duree-minimale-aide" class="text-muted-color">
 							Évite de compter un média lancé par erreur ou abandonné aussitôt. (0 : tout compte)
 						</small>
 					</div>
 					<div class="field">
-						<label for="seuil-termine">Pourcentage d'un média terminé</label>
+						<label i18n for="seuil-termine">Pourcentage d'un média terminé</label>
 						<p-inputnumber
 							inputId="seuil-termine"
 							formControlName="completionPercent"
@@ -52,13 +52,13 @@
 							[invalid]="invalid('completionPercent')"
 							ariaDescribedBy="seuil-termine-aide"
 						/>
-						<small id="seuil-termine-aide" class="text-muted-color">
+						<small i18n id="seuil-termine-aide" class="text-muted-color">
               Pourcentage à partir duquel un média est considéré comme vu en entier (1 à
 							100%).
               </small>
 					</div>
 					<div class="field">
-						<label for="temps-restant">Durée des génériques</label>
+						<label i18n for="temps-restant">Durée des génériques</label>
 						<p-inputnumber
 							inputId="temps-restant"
 							formControlName="completionRemainingMinutes"
@@ -70,7 +70,7 @@
 							[invalid]="invalid('completionRemainingMinutes')"
 							ariaDescribedBy="temps-restant-aide"
 						/>
-						<small id="temps-restant-aide" class="text-muted-color">
+						<small i18n id="temps-restant-aide" class="text-muted-color">
 							Un média est considéré comme terminé si le temps restant correspond à cette durée ou moins, à condition d’avoir regardé au moins 75 %.
 						</small>
 					</div>
@@ -79,12 +79,12 @@
 			<p-card
 				role="group"
 				aria-labelledby="titre-reprises"
-				header="Regroupement des lectures"
+				header="Regroupement des lectures" i18n-header
 				[pt]="{ title: { id: 'titre-reprises', role: 'heading', 'aria-level': 2 } }"
 			>
 				<div class="fields mt-5">
 					<div class="field">
-						<label for="fenetre-reprise">Pause maximale entre deux lectures</label>
+						<label i18n for="fenetre-reprise">Pause maximale entre deux lectures</label>
 						<p-inputnumber
 							inputId="fenetre-reprise"
 							formControlName="resumeWindowHours"
@@ -97,13 +97,13 @@
 							[invalid]="invalid('resumeWindowHours')"
 							ariaDescribedBy="fenetre-reprise-aide"
 						/>
-						<small id="fenetre-reprise-aide" class="text-muted-color">
+						<small i18n id="fenetre-reprise-aide" class="text-muted-color">
 							Deux lectures dans cet intervalle comptent comme un seul visionnage. (0 jamais, max
 							168 h).
 						</small>
 					</div>
 					<div class="field">
-						<label for="depart-reprise">Pourcentage minimal de reprise</label>
+						<label i18n for="depart-reprise">Pourcentage minimal de reprise</label>
 						<p-inputnumber
 							inputId="depart-reprise"
 							formControlName="resumeMinPercent"
@@ -115,12 +115,12 @@
 							[invalid]="invalid('resumeMinPercent')"
 							ariaDescribedBy="depart-reprise-aide"
 						/>
-						<small id="depart-reprise-aide" class="text-muted-color">
+						<small i18n id="depart-reprise-aide" class="text-muted-color">
 							Une lecture qui reprend avant ce point recommence le média. De 1 à 50 %.
 						</small>
 					</div>
 					<div class="field">
-						<label for="delai-reprise">Délai maximal d’une reprise</label>
+						<label i18n for="delai-reprise">Délai maximal d’une reprise</label>
 						<p-inputnumber
 							inputId="delai-reprise"
 							formControlName="resumeMaxDays"
@@ -132,7 +132,7 @@
 							[invalid]="invalid('resumeMaxDays')"
 							ariaDescribedBy="delai-reprise-aide"
 						/>
-						<small id="delai-reprise-aide" class="text-muted-color">
+						<small i18n id="delai-reprise-aide" class="text-muted-color">
 							Un visionnage inachevé peut être repris jusqu'à ce délai. Passé ce délai, il compte comme un nouveau visionnage. De 0 (jamais) à 365 j.
 						</small>
 					</div>
@@ -141,12 +141,12 @@
 			<p-card
 				role="group"
 				aria-labelledby="titre-date"
-				header="Date et heure"
+				header="Date et heure" i18n-header
 				[pt]="{ title: { id: 'titre-date', role: 'heading', 'aria-level': 2 } }"
 			>
 				<div class="fields mt-5">
 					<div class="field">
-						<label for="date-visionnage" id="date-visionnage-libelle">Dater un visionnage par</label>
+						<label i18n for="date-visionnage" id="date-visionnage-libelle">Dater un visionnage par</label>
 						<p-select
 							inputId="date-visionnage"
 							formControlName="watchDate"
@@ -156,12 +156,12 @@
 							ariaLabelledBy="date-visionnage-libelle"
 							ariaDescribedBy="date-visionnage-aide"
 						/>
-						<small id="date-visionnage-aide" class="text-muted-color">
+						<small i18n id="date-visionnage-aide" class="text-muted-color">
 							Choisit si les statistiques retiennent le début ou la fin de la lecture.
 						</small>
 					</div>
 					<div class="field">
-						<label for="fuseau" id="fuseau-libelle">Fuseau horaire</label>
+						<label i18n for="fuseau" id="fuseau-libelle">Fuseau horaire</label>
 						<p-select
 							inputId="fuseau"
 							formControlName="timezone"
@@ -176,13 +176,13 @@
 		</div>
 
 		@if (form.invalid && form.touched) {
-			<p-message severity="error" size="small" variant="simple"
+			<p-message i18n severity="error" size="small" variant="simple"
 				>Vérifiez les valeurs : l’une d’elles sort des bornes indiquées.</p-message
 			>
 		}
 	</form>
 } @else if (current.error()) {
-	<p-message severity="error" icon="ti ti-alert-triangle"
+	<p-message i18n severity="error" icon="ti ti-alert-triangle"
 		>Impossible de lire les paramètres statistiques.</p-message
 	>
 } @else {

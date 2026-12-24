@@ -39,7 +39,7 @@ describe('attente de la base au démarrage', () => {
       throw mysqlError('ENOTFOUND', 'getaddrinfo ENOTFOUND mariadb');
     }, { seconds: 10, target: TARGET, ...clock }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe(`Base de données injoignable (${TARGET}).`);
+    expect((error as Error).message).toBe(`Database unreachable (${TARGET}).`);
     expect(((error as Error).cause as Error).message).toBe('getaddrinfo ENOTFOUND mariadb');
   });
 
@@ -50,7 +50,7 @@ describe('attente de la base au démarrage', () => {
       const error = await waitForDatabase(async () => {
         throw refusal;
       }, { seconds: 60, target: TARGET, ...clock }).catch((e: unknown) => e);
-      expect((error as Error).message, code).toMatch(/^La base refuse la connexion \(mariadb:3306\/jellyfin_stat\) : vérifiez DB_USER, DB_PASSWORD et DB_NAME\./);
+      expect((error as Error).message, code).toMatch(/^The database refuses the connection \(mariadb:3306\/jellyfin_stat\): check DB_USER, DB_PASSWORD and DB_NAME\./);
       expect((error as Error).cause, code).toBe(refusal);
     }
     expect(clock.waits).toEqual([]);
@@ -64,6 +64,6 @@ describe('attente de la base au démarrage', () => {
       throw mysqlError('ECONNREFUSED', 'connect ECONNREFUSED');
     }, { seconds: 0, target: TARGET, ...clock }).catch((e: unknown) => e);
     expect(calls).toBe(1);
-    expect((error as Error).message).toMatch(/injoignable/);
+    expect((error as Error).message).toMatch(/unreachable/);
   });
 });

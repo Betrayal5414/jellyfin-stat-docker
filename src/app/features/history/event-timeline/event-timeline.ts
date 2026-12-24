@@ -10,6 +10,7 @@ import type { EventRow } from '../../../interfaces/event-row';
 import { EVENT_TYPE_LABELS, SOURCE_LABELS, formatDay, formatDuration, formatPosition, playMethodLabel } from '../../../shared/pipes/format';
 import { TicksPipe } from '../../../shared/pipes/format.pipes';
 import { MethodTag } from '../../../shared/ui/method-tag/method-tag';
+import { payloadLabel, progressCountLabel, rangeLabel, seekAmountLabel, seekLabel } from '../history-detail-page/playback-analysis';
 
 /** Nombre d'étapes par page (tableau des événements bruts et frise). */
 export const EVENTS_PER_PAGE = 25;
@@ -55,6 +56,7 @@ export class EventTimeline {
   private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly rows = input.required<readonly EventRow[]>();
+  protected readonly payloadLabel = payloadLabel;
   /** Lecture vue par chaque événement (étiquette de la méthode et son détail). */
   readonly sessions = input.required<ReadonlyMap<number, PlaybackSessionDto[]>>();
   /** Durée des vraies pauses, en millisecondes. */
@@ -66,7 +68,7 @@ export class EventTimeline {
   protected readonly summary = computed(() => {
     const method = this.commonMethod();
     const source = this.commonSource();
-    return [method ? `Méthode : ${playMethodLabel(method)}` : null, source ? this.sourceLabel(source) : null].filter(Boolean).join(' · ');
+    return [method ? $localize`Méthode : ${playMethodLabel(method)}:method:` : null, source ? this.sourceLabel(source) : null].filter(Boolean).join(' · ');
   });
 
   protected readonly perPage = EVENTS_PER_PAGE;
@@ -147,19 +149,19 @@ export class EventTimeline {
       return {
         ...line,
         ...EVENT_ICONS.progress,
-        label: `${row.events.length} progressions`,
+        label: progressCountLabel(row.events.length),
         badge: null,
-        position: `${formatPosition(event.positionTicks)} à ${formatPosition(last.positionTicks)}`,
+        position: rangeLabel(formatPosition(event.positionTicks), formatPosition(last.positionTicks)),
       };
     }
     const forward = row.direction === 'forward';
     return {
       ...line,
-      label: forward ? 'Avance rapide' : 'Retour en arrière',
+      label: seekLabel(row.direction),
       icon: forward ? 'ti ti-player-track-next' : 'ti ti-player-track-prev',
       tone: SEEK,
-      badge: { value: `${formatDuration(row.amountMs)} ${forward ? 'sautées' : 'revues'}`, severity: 'info' },
-      position: `${formatPosition(row.fromTicks)} à ${formatPosition(row.toTicks)}`,
+      badge: { value: seekAmountLabel(row.direction, row.amountMs), severity: 'info' },
+      position: rangeLabel(formatPosition(row.fromTicks), formatPosition(row.toTicks)),
     };
   }
 }

@@ -30,5 +30,6 @@ tests {
   test("le mot de passe actuel est exigé", function() {
     expect(res.status).to.equal(403);
     expect(res.body.error.code).to.equal("INVALID_CURRENT_PASSWORD");
+    expect(res.body.error.key).to.equal("auth.invalidCurrentPassword");
   });
 }

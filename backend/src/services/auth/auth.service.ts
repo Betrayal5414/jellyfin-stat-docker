@@ -98,7 +98,7 @@ export class AuthService {
     const passwordOk = await verifyPassword(input.password, account.passwordHash);
     if (!passwordOk || !sameUsername(input.username, account.username)) {
       throttle.recordFailure(input.ip);
-      logger.warn({ ip: input.ip }, 'échec de connexion');
+      logger.warn({ ip: input.ip }, 'sign-in failed');
       throw new AuthError('INVALID_CREDENTIALS');
     }
 
@@ -121,7 +121,7 @@ export class AuthService {
       ip: client.ip,
       userAgent: client.userAgent?.slice(0, 255) ?? null,
     });
-    this.deps.logger.info({ ip: client.ip }, 'connexion réussie');
+    this.deps.logger.info({ ip: client.ip }, 'sign-in succeeded');
     return { token, user, expiresAt };
   }
 
@@ -154,7 +154,7 @@ export class AuthService {
     const now = this.now();
     await accounts.updatePassword(await hashPassword(input.newPassword), now);
     const revoked = await sessions.revokeAll(now, input.context.sessionId);
-    logger.info({ ip: input.ip, revokedSessions: revoked }, 'mot de passe du compte modifié');
+    logger.info({ ip: input.ip, revokedSessions: revoked }, 'account password changed');
   }
 
   /**
@@ -168,7 +168,7 @@ export class AuthService {
     if (!account) throw new AuthError('SETUP_REQUIRED');
     if (!(await verifyPassword(password, account.passwordHash))) {
       throttle.recordFailure(ip);
-      logger.warn({ ip }, 'action refusée : mot de passe actuel incorrect');
+      logger.warn({ ip }, 'action refused: current password incorrect');
       throw new AuthError('INVALID_CURRENT_PASSWORD');
     }
     throttle.recordSuccess(ip);
@@ -182,7 +182,7 @@ export class AuthService {
   private checkThrottle(ip: string): void {
     const decision = this.deps.throttle.check(ip);
     if (!decision.allowed) {
-      this.deps.logger.warn({ ip }, 'tentative bloquée : trop d’échecs');
+      this.deps.logger.warn({ ip }, 'attempt blocked: too many failures');
       throw new AuthError('TOO_MANY_ATTEMPTS', decision.retryAfterSeconds);
     }
   }

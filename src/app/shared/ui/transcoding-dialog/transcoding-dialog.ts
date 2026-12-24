@@ -7,13 +7,15 @@ import { Dialog } from '@openng/optimus-ui/dialog';
 import { TableModule } from '@openng/optimus-ui/table';
 import { TabsModule } from '@openng/optimus-ui/tabs';
 import { Tag } from '@openng/optimus-ui/tag';
+import { activeLocale } from '../../../core/i18n/active-language';
 import { apiUrl } from '../../../core/api/api';
 import { itemImageUrl } from '../../../core/api/stats-query';
 import { phoneLayout } from '../../../core/responsive/media-query';
 import type { TranscodingRow } from '../../../interfaces/transcoding-row';
 import { mediaRoute } from '../../media-route';
-import { codecLabel, formatBitrate, playMethodLabel, rangeLabel, resolutionLabel, sessionTitle, transcodeReasonLabel } from '../../pipes/format';
+import { DAY_TIME_FORMAT, codecLabel, formatBitrate, playMethodLabel, rangeLabel, resolutionLabel, sessionTitle, transcodeReasonLabel } from '../../pipes/format';
 import { Poster } from '../poster/poster';
+import { countLabel } from '../../../core/i18n/plural';
 
 export type Severity = 'success' | 'info' | 'warn' | 'secondary';
 const METHOD_SEVERITY: Record<string, Severity> = { DirectPlay: 'success', DirectStream: 'info', Transcode: 'warn' };
@@ -33,13 +35,13 @@ export function audioCodecLabel(codec: string | null): string | null {
 /** Canaux audio : « mono », « stéréo », « 5.1 », « 7.1 », sinon « 4 canaux ». */
 export function channelsLabel(channels: number | null): string | null {
   if (!channels) return null;
-  return ({ 1: 'mono', 2: 'stéréo', 6: '5.1', 8: '7.1' } as Record<number, string>)[channels] ?? `${channels} canaux`;
+  return ({ 1: $localize`mono`, 2: $localize`stéréo`, 6: '5.1', 8: '7.1' } as Record<number, string>)[channels] ?? $localize`${channels}:count: canaux`;
 }
 
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ') || null;
 const upper = (text: string | null) => text?.toUpperCase() ?? null;
 /** Raison avec une majuscule : « Codec audio non pris en charge ». */
-const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase('fr-FR') + text.slice(1);
+const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(activeLocale()) + text.slice(1);
 
 /** Piste par défaut d'un type, sinon la première. */
 function defaultStream(file: MediaFileDto | null, type: string) {
@@ -64,21 +66,21 @@ export function transcodingRows(transcoding: TranscodingDto, file: MediaFileDto 
   const status = (direct: boolean | null): TranscodingRow['status'] => (direct === false ? 'converted' : 'plain');
 
   const rows: TranscodingRow[] = [
-    { label: 'Vidéo', source: sourceVideo, sent: sentVideo ?? (transcoding.isVideoDirect ? sourceVideo : null), status: status(transcoding.isVideoDirect) },
-    { label: 'Audio', source: sourceAudio, sent: sentAudio ?? (transcoding.isAudioDirect ? sourceAudio : null), status: status(transcoding.isAudioDirect) },
+    { label: $localize`Vidéo`, source: sourceVideo, sent: sentVideo ?? (transcoding.isVideoDirect ? sourceVideo : null), status: status(transcoding.isVideoDirect) },
+    { label: $localize`Audio`, source: sourceAudio, sent: sentAudio ?? (transcoding.isAudioDirect ? sourceAudio : null), status: status(transcoding.isAudioDirect) },
   ];
   if (transcoding.reasons.includes('SubtitleCodecNotSupported')) {
     const codecs = [...new Set(file?.streams.filter((stream) => stream.type === 'Subtitle').map((stream) => upper(stream.codec)).filter((codec) => codec !== null))];
     const burnedIn = transcoding.isVideoDirect === false;
-    rows.push({ label: 'Sous-titres', source: codecs.join(', ') || null, sent: burnedIn ? "Incrustés dans l'image" : null, status: burnedIn ? 'converted' : 'plain' });
+    rows.push({ label: $localize`Sous-titres`, source: codecs.join(', ') || null, sent: burnedIn ? $localize`Incrustés dans l'image` : null, status: burnedIn ? 'converted' : 'plain' });
   }
   const sourceContainer = upper(file?.container ?? null);
   const sentContainer = upper(transcoding.container);
   const containerChanged = sourceContainer !== null && sentContainer !== null && sourceContainer !== sentContainer;
-  rows.push({ label: 'Conteneur', source: sourceContainer, sent: sentContainer, status: containerChanged ? 'converted' : 'plain' });
-  rows.push({ label: 'Débit', source: file?.bitrate ? formatBitrate(file.bitrate) : null, sent: transcoding.bitrate ? formatBitrate(transcoding.bitrate) : null, status: 'plain' });
+  rows.push({ label: $localize`Conteneur`, source: sourceContainer, sent: sentContainer, status: containerChanged ? 'converted' : 'plain' });
+  rows.push({ label: $localize`Débit`, source: file?.bitrate ? formatBitrate(file.bitrate) : null, sent: transcoding.bitrate ? formatBitrate(transcoding.bitrate) : null, status: 'plain' });
   const hardware = transcoding.hardwareAcceleration;
-  if (hardware && hardware !== 'none') rows.push({ label: 'Accélération', source: null, sent: hardware.toUpperCase(), status: 'plain' });
+  if (hardware && hardware !== 'none') rows.push({ label: $localize`Accélération`, source: null, sent: hardware.toUpperCase(), status: 'plain' });
   return rows;
 }
 
@@ -88,21 +90,21 @@ export function directRows(file: MediaFileDto): TranscodingRow[] {
   const audio = defaultStream(file, 'Audio');
   const same = (label: string, value: string | null): TranscodingRow => ({ label, source: value, sent: value, status: 'plain' });
   return [
-    same('Vidéo', join(codecLabel(video?.codec ?? null), resolutionLabel(file.width, file.height), rangeLabel(video?.videoRange ?? null))),
-    same('Audio', join(audioCodecLabel(audio?.codec ?? null), channelsLabel(audio?.channels ?? null))),
-    same('Conteneur', upper(file.container)),
-    same('Débit', file.bitrate ? formatBitrate(file.bitrate) : null),
+    same($localize`Vidéo`, join(codecLabel(video?.codec ?? null), resolutionLabel(file.width, file.height), rangeLabel(video?.videoRange ?? null))),
+    same($localize`Audio`, join(audioCodecLabel(audio?.codec ?? null), channelsLabel(audio?.channels ?? null))),
+    same($localize`Conteneur`, upper(file.container)),
+    same($localize`Débit`, file.bitrate ? formatBitrate(file.bitrate) : null),
   ];
 }
 
 /** Ce que Jellyfin a fait, en une phrase, d'après ce qui a été copié ou converti. */
 export function conversionSummary(transcoding: TranscodingDto): string {
   const { isVideoDirect: video, isAudioDirect: audio } = transcoding;
-  if (video === false && audio === false) return "Jellyfin a converti l'image et le son pour ce lecteur.";
-  if (video === false) return "Jellyfin a converti l'image pour ce lecteur ; le son est transmis tel quel.";
-  if (audio === false) return "Jellyfin a converti le son pour ce lecteur ; l'image est transmise telle quelle.";
-  if (video === true && audio === true) return "Jellyfin a seulement changé le conteneur : l'image et le son sont transmis tels quels.";
-  return 'Jellyfin a converti le flux pour ce lecteur.';
+  if (video === false && audio === false) return $localize`Jellyfin a converti l'image et le son pour ce lecteur.`;
+  if (video === false) return $localize`Jellyfin a converti l'image pour ce lecteur ; le son est transmis tel quel.`;
+  if (audio === false) return $localize`Jellyfin a converti le son pour ce lecteur ; l'image est transmise telle quelle.`;
+  if (video === true && audio === true) return $localize`Jellyfin a seulement changé le conteneur : l'image et le son sont transmis tels quels.`;
+  return $localize`Jellyfin a converti le flux pour ce lecteur.`;
 }
 
 /** Couleurs de l'encadré, en classes Tailwind (texte foncé en clair, clair en sombre : contraste AA). */
@@ -115,9 +117,9 @@ const NOTICE_TONES = {
 
 /** Pourquoi le détail manque : lecture importée, rattrapée, ou détail jamais reçu. */
 export function missingDetail(session: PlaybackSessionDto): string {
-  if (session.source === 'jellystat_import') return 'Lecture importée de Jellystat sans ce détail.';
-  if (session.source === 'activity_log') return "Lecture rattrapée par le journal d'activité de Jellyfin, sans ce détail.";
-  return "Jellyfin ne l'a pas envoyé pendant la lecture.";
+  if (session.source === 'jellystat_import') return $localize`Lecture importée de Jellystat sans ce détail.`;
+  if (session.source === 'activity_log') return $localize`Lecture rattrapée par le journal d'activité de Jellyfin, sans ce détail.`;
+  return $localize`Jellyfin ne l'a pas envoyé pendant la lecture.`;
 }
 
 /** Priorité des méthodes : la plus lourde l'emporte (transcodage, puis flux direct, puis lecture directe). */
@@ -165,6 +167,13 @@ export function shownSessions(sessions: readonly PlaybackSessionDto[]): Playback
   styleUrl: './transcoding-dialog.css',
 })
 export class TranscodingDialog {
+  protected readonly text = {
+    source: $localize`Origine`,
+    sourceLong: $localize`Fichier d'origine`,
+    sent: $localize`Envoyé`,
+    sentLong: $localize`Envoyé au lecteur`,
+    converted: $localize`Converti`,
+  };
   /** Lectures du visionnage (une seule pour une lecture), de la plus ancienne à la plus récente. */
   readonly sessions = input.required<PlaybackSessionDto[]>();
   /** Boîte fermée (animation terminée) : le parent peut la retirer et rendre le focus. */
@@ -188,7 +197,7 @@ export class TranscodingDialog {
   private readonly method = computed(() => dominantMethod(this.sessions()));
   protected readonly title = computed(() => {
     const method = this.method();
-    return method === 'DirectPlay' ? 'Lecture directe' : playMethodLabel(method);
+    return method === 'DirectPlay' ? $localize`Lecture directe` : playMethodLabel(method);
   });
   protected readonly mediaTitle = computed(() => sessionTitle(this.first()));
   protected readonly imageUrl = computed(() => itemImageUrl(this.first().series?.id ?? this.first().item.id, null, 120));
@@ -206,14 +215,14 @@ export class TranscodingDialog {
       const severity = methodSeverity(session.playMethod);
       const reasons = transcoding ? transcoding.reasons.map((reason) => capitalized(transcodeReasonLabel(reason))) : [];
       const notice = direct
-        ? { tone: NOTICE_TONES.success, icon: 'ti ti-circle-check', titles: ['Lecture directe'] }
+        ? { tone: NOTICE_TONES.success, icon: 'ti ti-circle-check', titles: [$localize`Lecture directe`] }
         : transcoding
           ? {
               tone: severity === 'warn' ? NOTICE_TONES.warn : NOTICE_TONES.info,
               icon: severity === 'warn' ? 'ti ti-alert-triangle' : 'ti ti-info-circle',
-              titles: reasons.length > 0 ? reasons : ['Raison non précisée par Jellyfin'],
+              titles: reasons.length > 0 ? reasons : [$localize`Raison non précisée par Jellyfin`],
             }
-          : { tone: NOTICE_TONES.secondary, icon: 'ti ti-info-circle', titles: ["Jellyfin n'a pas donné la raison de cette conversion."] };
+          : { tone: NOTICE_TONES.secondary, icon: 'ti ti-info-circle', titles: [$localize`Jellyfin n'a pas donné la raison de cette conversion.`] };
       return {
         session,
         key: String(session.id),
@@ -221,11 +230,11 @@ export class TranscodingDialog {
         notice,
         method: playMethodLabel(session.playMethod),
         severity,
-        deviceName: session.device?.name ?? session.client ?? 'Appareil inconnu',
+        deviceName: session.device?.name ?? session.client ?? $localize`Appareil inconnu`,
         device: [session.device?.name, session.client ? `(${session.client})` : null].filter(Boolean).join(' '),
-        when: formatDate(session.startedAt, "dd/MM 'à' HH:mm", this.locale),
+        when: formatDate(session.startedAt, DAY_TIME_FORMAT, this.locale),
         transcoding,
-        summary: direct ? "Le fichier est envoyé tel quel au lecteur : rien n'est converti." : transcoding ? conversionSummary(transcoding) : missingDetail(session),
+        summary: direct ? $localize`Le fichier est envoyé tel quel au lecteur : rien n'est converti.` : transcoding ? conversionSummary(transcoding) : missingDetail(session),
         rows: direct ? (file ? directRows(file) : []) : transcoding ? transcodingRows(transcoding, file) : [],
       };
     });
@@ -238,7 +247,10 @@ export class TranscodingDialog {
    */
   protected readonly meta = computed(() => {
     const first = this.first();
-    if (this.tabbed()) return `${first.user.name} · ${formatDate(first.startedAt, 'EEEE d MMMM y', this.locale)} · ${this.sessions().length} lectures`;
+    if (this.tabbed()) {
+      const plays = countLabel(this.sessions().length, { one: $localize`lecture`, other: $localize`lectures` });
+      return `${first.user.name} · ${formatDate(first.startedAt, 'EEEE d MMMM y', this.locale)} · ${plays}`;
+    }
     const part = this.parts()[0];
     const shown = part?.session ?? first;
     const when = formatDate(shown.startedAt, "EEEE d MMMM y, HH:mm", this.locale);

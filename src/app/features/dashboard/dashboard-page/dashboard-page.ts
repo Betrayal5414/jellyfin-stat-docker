@@ -33,7 +33,7 @@ export const DASHBOARD_PERIOD_KEY = 'jfs-dashboard-period';
 /** Clé de mémorisation de la bibliothèque choisie sur le tableau de bord. */
 export const DASHBOARD_LIBRARY_KEY = 'jfs-dashboard-library';
 
-const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres' };
+const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: $localize`Films`, Episode: $localize`Séries`, Other: $localize`Autres` };
 
 
 /**
@@ -100,6 +100,7 @@ export class DashboardPage {
   private readonly shareMeasure = this.theme.shareMeasure;
   protected readonly watchCaption = computed(() => shareCaption(this.shareMeasure(), 'visionnage'));
   protected readonly sessionCaption = computed(() => shareCaption(this.shareMeasure(), 'lecture'));
+  protected readonly clientsCaption = computed(() => $localize`${this.sessionCaption()}:caption:, par application`);
 
   /** Films et épisodes dans les couleurs du graphique d'activité. */
   protected readonly mediaTypes = computed<ShareEntry[]>(() =>
@@ -119,7 +120,7 @@ export class DashboardPage {
     shareEntries(
       (this.overview.hasValue() ? this.overview.value().byLibrary : []).map((entry) => ({
         // « Bibliothèque inconnue » raccourci : la colonne de la carte est étroite.
-        label: entry.libraryId === null ? 'Inconnue' : entry.name,
+        label: entry.libraryId === null ? $localize`Inconnue` : entry.name,
         count: entry.watchCount,
         totalPlayMs: entry.totalPlayMs,
         ...(entry.libraryId === null ? { unknown: true } : {}),

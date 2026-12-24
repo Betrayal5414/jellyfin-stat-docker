@@ -13,13 +13,13 @@ import { Heatmap } from '../../../shared/ui/heatmap/heatmap';
 import { shareCaption, shareEntries } from '../../../shared/ui/share-list/share-entries';
 import { ShareList } from '../../../shared/ui/share-list/share-list';
 
-const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const DAYS = [$localize`Lundi`, $localize`Mardi`, $localize`Mercredi`, $localize`Jeudi`, $localize`Vendredi`, $localize`Samedi`, $localize`Dimanche`];
 /** Moments de la journée (heure locale du visionnage) : [libellé, première heure, dernière heure]. */
 const MOMENTS: [string, number, number][] = [
-  ['Nuit (0 h – 6 h)', 0, 5],
-  ['Matin (6 h – 12 h)', 6, 11],
-  ['Après-midi (12 h – 18 h)', 12, 17],
-  ['Soirée (18 h – 24 h)', 18, 23],
+  [$localize`Nuit (0 h – 6 h)`, 0, 5],
+  [$localize`Matin (6 h – 12 h)`, 6, 11],
+  [$localize`Après-midi (12 h – 18 h)`, 12, 17],
+  [$localize`Soirée (18 h – 24 h)`, 18, 23],
 ];
 
 const source = (label: string, cells: readonly HeatmapCellDto[]): ShareSource => ({

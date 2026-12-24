@@ -13,13 +13,13 @@ export async function runCli(main: () => Promise<void>, options: { keepAlive?: b
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(error.message);
-      console.error('\nVérifiez backend/.env (modèle : backend/.env.example).');
+      console.error('\nCheck backend/.env (template: backend/.env.example).');
     } else if (error instanceof Error) {
-      console.error(`Erreur : ${error.message}`);
+      console.error(`Error: ${error.message}`);
       // Toute la chaîne des causes : la dernière est souvent la vraie (refus de MariaDB, fichier absent…).
-      for (let cause = error.cause; cause instanceof Error; cause = cause.cause) console.error(`Cause : ${cause.message}`);
+      for (let cause = error.cause; cause instanceof Error; cause = cause.cause) console.error(`Cause: ${cause.message}`);
     } else {
-      console.error('Erreur inconnue', error);
+      console.error('Unknown error', error);
     }
     process.exit(1);
   }
@@ -35,7 +35,7 @@ export function hasFlag(flag: string): boolean {
  */
 export function promptHidden(question: string): Promise<string> {
   if (!stdin.isTTY) {
-    throw new Error('Cette commande doit être lancée dans un terminal interactif.');
+    throw new Error('This command must be run in an interactive terminal.');
   }
   return new Promise((resolve, reject) => {
     let value = '';
@@ -56,7 +56,7 @@ export function promptHidden(question: string): Promise<string> {
     const onData = (chunk: string) => {
       for (const char of chunk) {
         if (char === '\r' || char === '\n') return finish();
-        if (char === '\u0003') return finish(new Error('Saisie annulée.'));
+        if (char === '\u0003') return finish(new Error('Input cancelled.'));
         if (char === '\u007f' || char === '\b') value = value.slice(0, -1);
         else if (char >= ' ') value += char;
       }

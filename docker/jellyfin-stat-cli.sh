@@ -12,7 +12,7 @@ command="${1:-}"
 case "$command" in
   reset-password|sync-run|backup-restore|import-jellystat|migrate) shift ;;
   *)
-    echo "Usage : jellyfin-stat <reset-password | sync-run | backup-restore | import-jellystat | migrate> [options]" >&2
+    echo "Usage: jellyfin-stat <reset-password | sync-run | backup-restore | import-jellystat | migrate> [options]" >&2
     exit 2
     ;;
 esac

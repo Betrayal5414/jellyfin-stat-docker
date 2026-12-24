@@ -10,12 +10,12 @@ import { hasFlag, runCli } from './support.js';
 await runCli(async () => {
   const config = loadConfig();
   if (config.appEnv === 'production') {
-    throw new Error('db:reset est interdit en production.');
+    throw new Error('db:reset is not allowed in production.');
   }
   if (!hasFlag('--confirm')) {
     console.error(
-      `Cette commande supprime toutes les données de la base « ${config.db.name} ».\n` +
-        'Relancer avec confirmation : npm run db:reset -- --confirm',
+      `This command deletes all data in the database “${config.db.name}”.\n` +
+        'Run again with confirmation: npm run db:reset -- --confirm',
     );
     process.exit(1);
   }
@@ -24,7 +24,7 @@ await runCli(async () => {
   try {
     await migrateDownToEmpty(db);
     const results = await migrateToLatest(db);
-    console.log(`Base « ${config.db.name} » réinitialisée (${results.length} migrations appliquées).`);
+    console.log(`Database “${config.db.name}” reset (${results.length} migrations applied).`);
   } finally {
     await db.destroy();
   }

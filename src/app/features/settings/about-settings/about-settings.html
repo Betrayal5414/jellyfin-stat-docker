@@ -4,32 +4,32 @@
     <p-card
       role="region"
       aria-labelledby="titre-application"
-      subheader="Statistiques de lecture pour Jellyfin"
+      subheader="Statistiques de lecture pour Jellyfin" i18n-subheader
       [pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
     >
       <!-- Titre et version sur la même ligne : l'étiquette n'appartient pas au titre. -->
       <ng-template #title>
         <span id="titre-application" role="heading" aria-level="2">{{ appName }}</span>
-        <p-tag [value]="'Version ' + system.version" severity="secondary" />
+        <p-tag [value]="versionLabel(system.version)" severity="secondary" />
       </ng-template>
       <dl class="facts">
-        <div><dt>Source des données</dt><dd>{{ dataSourceLabels[system.dataSource] }}</dd></div>
-        <div><dt>Backend</dt><dd>Node.js {{ system.nodeVersion }}</dd></div>
-        <div><dt>Interface</dt><dd>Angular {{ angularVersion }}</dd></div>
-        <div><dt>Démarré le</dt><dd>{{ system.startedAt | date: 'dd/MM/yyyy HH:mm' }} (depuis {{ uptime() }})</dd></div>
+        <div><dt i18n>Source des données</dt><dd>{{ dataSourceLabels[system.dataSource] }}</dd></div>
+        <div><dt i18n>Backend</dt><dd i18n>Node.js {{ system.nodeVersion }}</dd></div>
+        <div><dt i18n>Interface</dt><dd i18n>Angular {{ angularVersion }}</dd></div>
+        <div><dt i18n>Démarré le</dt><dd i18n>{{ system.startedAt | date: 'dd/MM/yyyy HH:mm' }} (depuis {{ uptime() }})</dd></div>
       </dl>
     </p-card>
 
     <p-card
       role="region"
       aria-labelledby="titre-base"
-      [subheader]="system.database.version ?? 'Version inconnue'"
+      [subheader]="system.database.version ?? text.unknownVersion"
       [pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
     >
       <!-- Titre et état de la base sur la même ligne. -->
       <ng-template #title>
-        <span id="titre-base" role="heading" aria-level="2">Base de données</span>
-        <p-tag [value]="system.database.reachable ? 'Joignable' : 'Injoignable'" [severity]="system.database.reachable ? 'success' : 'danger'" />
+        <span i18n id="titre-base" role="heading" aria-level="2">Base de données</span>
+        <p-tag [value]="system.database.reachable ? text.reachable : text.unreachable" [severity]="system.database.reachable ? 'success' : 'danger'" />
       </ng-template>
       <!-- Compteurs rangés par sujet : une petite liste par groupe, côte à côte sur un écran assez large. -->
       <div class="groups">
@@ -51,7 +51,7 @@
   </div>
   <app-update-settings class="block mt-6" />
 } @else if (info.error()) {
-  <p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire les informations sur l’application.</p-message>
+  <p-message i18n severity="error" icon="ti ti-alert-triangle">Impossible de lire les informations sur l’application.</p-message>
 } @else {
   <p-skeleton height="16rem" />
 }

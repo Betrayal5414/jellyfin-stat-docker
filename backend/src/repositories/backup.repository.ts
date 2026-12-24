@@ -35,7 +35,7 @@ export class BackupRepository {
   }
 
   /** Sauvegardes restées « en cours » (arrêt du backend pendant l'écriture) : marquées en échec. */
-  async failRunning(at: Date, reason = 'interrompue (arrêt du backend pendant la sauvegarde)'): Promise<number> {
+  async failRunning(at: Date, reason = 'interrupted (backend stopped during the backup)'): Promise<number> {
     const result = await this.db
       .updateTable('backup_runs')
       .set({ status: 'failed', error: reason, finished_at: at })

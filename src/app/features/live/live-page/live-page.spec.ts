@@ -67,6 +67,14 @@ describe('LivePage', () => {
     expect(await axeViolations(element)).toEqual([]);
   });
 
+  it('traduit l’erreur de Jellyfin qui a arrêté le suivi, sans double point', async () => {
+    const realtime = { mode: 'idle', connected: false, lastSnapshotAt: null, detail: 'Jellyfin is unreachable.', detailKey: 'jellyfin.unreachable' } as const;
+    const { element } = await render({ realtime, sessions: [] });
+    const text = element.querySelector('p-message')?.textContent ?? '';
+    expect(text).toContain('Le suivi en temps réel est inactif : Jellyfin est injoignable. Les lectures affichées');
+    expect(text).not.toContain('..');
+  });
+
   it('prévient quand le serveur ne répond pas, sans notification', async () => {
     const { element } = await render('error');
     expect(element.querySelector('p-message')?.textContent).toContain('Impossible de joindre le serveur');

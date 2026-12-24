@@ -7,16 +7,16 @@
 	>
 		<!-- Titre et résultat du bilan sur la même ligne : l'étiquette n'appartient pas au titre. -->
 		<ng-template #title>
-			<span id="titre-bilan-jellyfin" role="heading" aria-level="2">Bilan de la connexion</span>
+			<span i18n id="titre-bilan-jellyfin" role="heading" aria-level="2">Bilan de la connexion</span>
 			@if (checks().length > 0) {
 				<p-tag [value]="summary().value" [severity]="summary().severity"/>
 			}
 		</ng-template>
 		<ng-template #subtitle>
 			@if (checkedAt(); as at) {
-				Vérifié à {{ at | date: 'HH:mm:ss' }}
+				<ng-container i18n>Vérifié à {{ at | date: 'HH:mm:ss' }}</ng-container>
 			} @else {
-				Vérification en cours…
+				<ng-container i18n>Vérification en cours…</ng-container>
 			}
 		</ng-template>
 
@@ -41,14 +41,14 @@
 			</ul>
 			@if (health.value(); as result) {
 				@if (result.ok) {
-					@for (warning of result.warnings; track warning) {
+					@for (warning of connectionWarnings(result); track warning) {
 						<p-message severity="warn" icon="ti ti-alert-circle" class="block mb-3">{{ warning }}</p-message>
 					}
 				}
 			}
-			<p-button label="Vérifier à nouveau" icon="ti ti-refresh" [text]="true" size="small" [loading]="health.isLoading()" (onClick)="recheck()"/>
+			<p-button label="Vérifier à nouveau" i18n-label icon="ti ti-refresh" [text]="true" size="small" [loading]="health.isLoading()" (onClick)="recheck()"/>
 		} @else if (settings.error()) {
-			<p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire la connexion à Jellyfin.</p-message>
+			<p-message i18n severity="error" icon="ti ti-alert-triangle">Impossible de lire la connexion à Jellyfin.</p-message>
 		} @else {
 			<p-skeleton height="16rem"/>
 		}
@@ -57,8 +57,8 @@
 	<p-card
 			role="region"
 			aria-labelledby="titre-modifier-jellyfin"
-			header="Modifier la connexion"
-			subheader="Le suivi en direct redémarre après l’enregistrement"
+			header="Modifier la connexion" i18n-header
+			subheader="Le suivi en direct redémarre après l’enregistrement" i18n-subheader
 			[pt]="{ title: { id: 'titre-modifier-jellyfin', role: 'heading', 'aria-level': 2 } }"
 	>
 		<form [formRoot]="connectionForm" class="form mt-5" aria-labelledby="titre-modifier-jellyfin">
@@ -79,14 +79,14 @@
 							[attr.aria-invalid]="showError('url')"
 							[attr.aria-describedby]="showError('url') ? 'jellyfin-adresse-erreur' : 'jellyfin-adresse-aide'"
 					/>
-					<label for="jellyfin-adresse">Adresse de Jellyfin</label>
+					<label i18n for="jellyfin-adresse">Adresse de Jellyfin</label>
 				</p-floatlabel>
 				@if (showError('url')) {
-					<p-message id="jellyfin-adresse-erreur" severity="error" size="small" variant="simple">
+					<p-message i18n id="jellyfin-adresse-erreur" severity="error" size="small" variant="simple">
 						Saisissez une adresse commençant par http:// ou https://.
 					</p-message>
 				} @else {
-					<small id="jellyfin-adresse-aide" class="text-muted-color">Exemple : http://127.0.0.1:8096/jellyfin</small>
+					<small i18n id="jellyfin-adresse-aide" class="text-muted-color">Exemple : http://127.0.0.1:8096/jellyfin</small>
 				}
 			</div>
 
@@ -102,20 +102,20 @@
 							[attr.aria-invalid]="showError('apiKey')"
 							[attr.aria-describedby]="showError('apiKey') ? 'jellyfin-cle-erreur' : 'jellyfin-cle-aide'"
 					/>
-					<label for="jellyfin-cle">Clé API</label>
+					<label i18n for="jellyfin-cle">Clé API</label>
 				</p-floatlabel>
 				@if (showError('apiKey')) {
-					<p-message id="jellyfin-cle-erreur" severity="error" size="small" variant="simple">La clé API compte au moins 16 caractères.</p-message>
+					<p-message i18n id="jellyfin-cle-erreur" severity="error" size="small" variant="simple">La clé API compte au moins 16 caractères.</p-message>
 				} @else {
 					<small id="jellyfin-cle-aide" class="text-muted-color">
-						{{ needsApiKey() ? 'Obligatoire : aucune clé n’est encore enregistrée.' : 'Laissez vide pour conserver la clé enregistrée.' }}
+						{{ needsApiKey() ? text.keyRequired : text.keyKept }}
 					</small>
 				}
 			</div>
 
 			<div class="actions">
-				<p-button type="button" label="Tester" icon="ti ti-plug-connected" severity="secondary" [loading]="testing()" (onClick)="test()"/>
-				<p-button type="submit" label="Enregistrer" icon="ti ti-device-floppy" [loading]="saving()"/>
+				<p-button type="button" label="Tester" i18n-label icon="ti ti-plug-connected" severity="secondary" [loading]="testing()" (onClick)="test()"/>
+				<p-button type="submit" label="Enregistrer" i18n-label icon="ti ti-device-floppy" [loading]="saving()"/>
 			</div>
 
 			<div aria-live="polite">
@@ -124,16 +124,15 @@
 				}
 				@if (testResult(); as result) {
 					@if (result.ok) {
-						<p-message severity="success" icon="ti ti-circle-check">
-							Connexion réussie : {{ result.server.name }} (Jellyfin {{ result.server.version }}), {{ result.userCount }}
-							{{ result.userCount > 1 ? 'utilisateurs' : 'utilisateur' }}, réponse en {{ result.latencyMs }} ms.
-							{{ result.capabilities.sessionsWebSocket ? 'Suivi en direct par WebSocket disponible.' : 'Suivi en direct par interrogation régulière.' }}
+						<p-message i18n severity="success" icon="ti ti-circle-check">
+							Connexion réussie : {{ result.server.name }} (Jellyfin {{ result.server.version }}), {{ usersLabel(result.userCount) }}, réponse en {{ result.latencyMs }} ms.
+							{{ result.capabilities.sessionsWebSocket ? text.websocket : text.polling }}
 						</p-message>
-						@for (warning of result.warnings; track warning) {
+						@for (warning of connectionWarnings(result); track warning) {
 							<p-message severity="warn" icon="ti ti-alert-circle">{{ warning }}</p-message>
 						}
 					} @else {
-						<p-message severity="error" icon="ti ti-alert-triangle">Échec du test : {{ result.error.message }}</p-message>
+						<p-message i18n severity="error" icon="ti ti-alert-triangle">Échec du test : {{ translatedMessage(result.error) }}</p-message>
 					}
 				}
 			</div>

@@ -7,8 +7,8 @@ import { PRIMARY_PALETTES, paletteColor } from './palettes';
 export const CHART_COLOR_MODE_STORAGE_KEY = 'jfs-chart-colors';
 export const DEFAULT_CHART_COLOR_MODE: ChartColorMode = 'palette';
 export const CHART_COLOR_MODES: readonly { id: ChartColorMode; name: string }[] = [
-  { id: 'palette', name: 'Palette du thème' },
-  { id: 'shades', name: 'Dégradé' },
+  { id: 'palette', name: $localize`Palette du thème` },
+  { id: 'shades', name: $localize`Dégradé` },
 ];
 
 /** Couleurs d'une palette de graphiques : 7, pour les jours de la semaine (6 groupes au plus ailleurs). */

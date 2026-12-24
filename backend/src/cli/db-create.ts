@@ -37,16 +37,16 @@ await runCli(async () => {
   if (adminPassword === null) {
     if (!isInteractive()) {
       throw new Error(
-        'Mot de passe administrateur MariaDB attendu : lancez la commande dans un terminal interactif (PowerShell, SSH), ou définissez DB_ADMIN_PASSWORD le temps de la commande.',
+        'MariaDB administrator password expected: run the command in an interactive terminal (PowerShell, SSH), or set DB_ADMIN_PASSWORD for the duration of the command.',
       );
     }
-    adminPassword = await promptHidden(`Mot de passe du compte administrateur MariaDB « ${adminUser} » : `);
+    adminPassword = await promptHidden(`Password of the MariaDB administrator account “${adminUser}”: `);
   }
 
   const testDatabase = testDatabaseOf(config);
   const databases = [config.db.name, ...(testDatabase ? [testDatabase] : [])];
-  console.log(`Serveur MariaDB : ${config.db.host}:${config.db.port} (environnement ${config.appEnv})`);
-  console.log(`Base(s) : ${databases.join(', ')} — utilisateur : ${config.db.user}@${config.provisioning.userHosts.join(', ')}`);
+  console.log(`MariaDB server: ${config.db.host}:${config.db.port} (environment ${config.appEnv})`);
+  console.log(`Database(s): ${databases.join(', ')} — user: ${config.db.user}@${config.provisioning.userHosts.join(', ')}`);
 
   const steps = await provision(
     { host: config.db.host, port: config.db.port, user: adminUser, password: adminPassword },
@@ -58,15 +58,15 @@ await runCli(async () => {
   const db = createDatabase(config.db);
   try {
     const results = await migrateToLatest(db);
-    console.log(results.length === 0 ? '\nTables : déjà à jour.' : `\nTables : ${results.length} migration(s) appliquée(s).`);
+    console.log(results.length === 0 ? '\nTables: already up to date.' : `\nTables: ${results.length} migration(s) applied.`);
     for (const result of results) console.log(`  ${result.status === 'Success' ? '✔' : '✖'} ${result.migrationName}`);
   } catch (error) {
     throw new Error(
-      `l'utilisateur ${config.db.user} ne peut pas se connecter ou créer les tables. S'il existait déjà avec un autre mot de passe, relancez avec --update-password.`,
+      `user ${config.db.user} cannot connect or create the tables. If it already existed with another password, run again with --update-password.`,
       { cause: error },
     );
   } finally {
     await db.destroy();
   }
-  if (testDatabase) console.log(`\nBase de test ${testDatabase} : ses tables sont créées par les tests d'intégration eux-mêmes.`);
+  if (testDatabase) console.log(`\nTest database ${testDatabase}: its tables are created by the integration tests themselves.`);
 });

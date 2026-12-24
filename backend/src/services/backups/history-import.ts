@@ -4,6 +4,7 @@ import type { SettingsRepository } from '../../repositories/settings.repository.
 import { STATS_SETTINGS_KEY } from '../stats/stats-settings.js';
 import type { BackupService } from './backup-service.js';
 import type { RestoreService, RestoreStatus } from './restore-service.js';
+import { MessageError } from '../../lib/message-error.js';
 
 /** Paramètre `app_settings` : la reprise d'un historique est encore proposée par l'assistant. */
 export const HISTORY_IMPORT_SETTING = 'setup.historyImport';
@@ -38,7 +39,7 @@ export class HistoryImportFlag {
 }
 
 /** Reprise refusée avant tout changement. */
-export class HistoryImportUnavailableError extends Error {}
+export class HistoryImportUnavailableError extends MessageError {}
 
 export interface HistoryImportServiceDependencies {
   flag: HistoryImportFlag;
@@ -76,9 +77,9 @@ export class HistoryImportService {
    */
   async start(body: Readable): Promise<void> {
     if (!(await this.deps.flag.pending())) {
-      throw new HistoryImportUnavailableError('La reprise d’un historique n’est possible qu’au premier lancement.');
+      throw new HistoryImportUnavailableError('historyImport.firstLaunchOnly');
     }
-    if (this.deps.restore.active) throw new HistoryImportUnavailableError('Une reprise est déjà en cours.');
+    if (this.deps.restore.active) throw new HistoryImportUnavailableError('historyImport.busy');
     const { backups, flag } = this.deps;
     const id = await backups.receiveSql(body);
     try {
@@ -87,6 +88,6 @@ export class HistoryImportService {
       await backups.remove(id);
       throw error;
     }
-    this.deps.logger.warn({ backup: id }, 'reprise de l’historique d’une autre installation lancée');
+    this.deps.logger.warn({ backup: id }, 'history import from another installation started');
   }
 }

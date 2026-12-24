@@ -11,12 +11,12 @@
 			<p-card
 					role="region"
 					aria-labelledby="titre-exclusions-utilisateurs"
-					subheader="Un utilisateur exclu ne compte plus dans les statistiques. Ses lectures restent dans l’historique."
+					subheader="Un utilisateur exclu ne compte plus dans les statistiques. Ses lectures restent dans l’historique." i18n-subheader
 					[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
 			>
 				<!-- Titre et nombre d'exclus (choix en cours, enregistrés ou non) : l'étiquette n'appartient pas au titre. -->
 				<ng-template #title>
-					<span id="titre-exclusions-utilisateurs" role="heading" aria-level="2">Utilisateurs</span>
+					<span i18n id="titre-exclusions-utilisateurs" role="heading" aria-level="2">Utilisateurs</span>
 					<p-tag [value]="userSummary().value" [severity]="userSummary().severity"/>
 				</ng-template>
 				<!-- Barre d'outils : recherche, filtre par état, retour en arrière rapide. -->
@@ -29,8 +29,8 @@
 								type="search"
 								[ngModel]="userQuery()"
 								(ngModelChange)="userQuery.set($event)"
-								placeholder="Rechercher un utilisateur"
-								aria-label="Rechercher un utilisateur"
+								placeholder="Rechercher un utilisateur" i18n-placeholder
+								aria-label="Rechercher un utilisateur" i18n-aria-label
 						/>
 					</p-iconfield>
 					<p-selectbutton appSelectionPill
@@ -43,9 +43,9 @@
 							[ngModel]="userFilter()"
 							(ngModelChange)="userFilter.set($event ?? 'all')"
 							[allowEmpty]="false"
-							aria-label="Afficher les utilisateurs"
+							aria-label="Afficher les utilisateurs" i18n-aria-label
 					/>
-					<p-button class="sm:ms-auto" label="Tout inclure" [text]="true" size="small" [disabled]="draft().excludedUserIds.size === 0" (onClick)="includeAll()"/>
+					<p-button class="sm:ms-auto" label="Tout inclure" i18n-label [text]="true" size="small" [disabled]="draft().excludedUserIds.size === 0" (onClick)="includeAll()"/>
 				</div>
 
 				<ul class="tiles">
@@ -55,7 +55,7 @@
 									[inputId]="'utilisateur-' + user.id"
 									[name]="user.name"
 									[note]="userNote(user)"
-									[switchLabel]="'Compter ' + user.name + ' dans les statistiques'"
+									[switchLabel]="countUserLabel(user.name)"
 									[checked]="isCounted(user.id)"
 									(checkedChange)="setCounted(user.id, $event)"
 							>
@@ -63,7 +63,7 @@
 							</app-exclusion-item>
 						</li>
 					} @empty {
-						<li class="py-3">{{ users().length === 0 ? 'Aucun utilisateur connu : lancez une synchronisation du catalogue.' : 'Aucun utilisateur ne correspond.' }}</li>
+						<li class="py-3">{{ users().length === 0 ? text.noUsers : text.noMatch }}</li>
 					}
 				</ul>
 			</p-card>
@@ -71,11 +71,11 @@
 			<p-card
 					role="region"
 					aria-labelledby="titre-exclusions-bibliotheques"
-					subheader="Une bibliothèque non suivie ne compte plus dans les statistiques. Ses lectures restent dans l’historique."
+					subheader="Une bibliothèque non suivie ne compte plus dans les statistiques. Ses lectures restent dans l’historique." i18n-subheader
 					[pt]="{ title: { class: 'flex flex-wrap items-center justify-between gap-3' } }"
 			>
 				<ng-template #title>
-					<span id="titre-exclusions-bibliotheques" role="heading" aria-level="2">Bibliothèques</span>
+					<span i18n id="titre-exclusions-bibliotheques" role="heading" aria-level="2">Bibliothèques</span>
 					<p-tag [value]="librarySummary().value" [severity]="librarySummary().severity"/>
 				</ng-template>
 				<ul class="mt-2 tiles tiles--libraries">
@@ -85,7 +85,7 @@
 									[inputId]="'bibliotheque-' + library.id"
 									[name]="library.name"
 									[note]="libraryNote(library)"
-									[switchLabel]="'Suivre la bibliothèque ' + library.name"
+									[switchLabel]="trackLibraryLabel(library.name)"
 									[disabled]="!library.supported"
 									[checked]="library.supported && isTracked(library.id)"
 									(checkedChange)="setTracked(library.id, $event)"
@@ -96,7 +96,7 @@
 							</app-exclusion-item>
 						</li>
 					} @empty {
-						<li class="py-3">Aucune bibliothèque connue : lancez une synchronisation du catalogue.</li>
+						<li i18n class="py-3">Aucune bibliothèque connue : lancez une synchronisation du catalogue.</li>
 					}
 				</ul>
 			</p-card>
@@ -111,7 +111,7 @@
 	</div>
 
 } @else if (exclusions.error()) {
-	<p-message severity="error" icon="ti ti-alert-triangle">Impossible de lire les exclusions.</p-message>
+	<p-message i18n severity="error" icon="ti ti-alert-triangle">Impossible de lire les exclusions.</p-message>
 } @else {
 	<p-skeleton height="16rem"/>
 }

@@ -8,7 +8,7 @@ import { itemImageUrl } from '../../../core/api/stats-query';
 import type { HistoryDay } from '../../../interfaces/history-day';
 import type { HistoryWatchRow } from '../../../interfaces/history-watch-row';
 import { formatDay, sessionSubtitle, sessionTitle } from '../../../shared/pipes/format';
-import { DurationPipe } from '../../../shared/pipes/format.pipes';
+import { DurationPipe, PercentLabelPipe } from '../../../shared/pipes/format.pipes';
 import { Poster } from '../../../shared/ui/poster/poster';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { SessionTags, sessionTags } from '../session-tags/session-tags';
@@ -21,7 +21,7 @@ import { COMPLETED_BAR, WATCHED_BAR } from '../watched-bar';
  */
 @Component({
   selector: 'app-history-list',
-  imports: [DatePipe, ProgressBar, Skeleton, Tag, DurationPipe, Poster, SessionTags, UserAvatar],
+  imports: [PercentLabelPipe, DatePipe, ProgressBar, Skeleton, Tag, DurationPipe, Poster, SessionTags, UserAvatar],
   templateUrl: './history-list.html',
   styleUrl: './history-list.css',
 })

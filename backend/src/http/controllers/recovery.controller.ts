@@ -11,7 +11,7 @@ const resetSchema = z.object({
   phrase: z.string().trim().min(1).max(500),
   newPassword: z
     .string()
-    .min(PASSWORD_MIN_LENGTH, `le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`)
+    .min(PASSWORD_MIN_LENGTH, `the password must contain at least ${PASSWORD_MIN_LENGTH} characters`)
     .max(PASSWORD_MAX_LENGTH),
 });
 
@@ -36,14 +36,14 @@ export class RecoveryController {
   /** Première étape de « Mot de passe oublié » : 204 si la phrase est la bonne, rien n'est modifié. */
   verifyPhrase = async (req: Request, res: Response): Promise<void> => {
     const input = verifySchema.parse(req.body);
-    await this.recovery.verifyPhrase({ ...input, ip: req.ip ?? 'inconnue' }).catch(rethrow);
+    await this.recovery.verifyPhrase({ ...input, ip: req.ip ?? 'unknown' }).catch(rethrow);
     res.status(204).end();
   };
 
   resetPassword = async (req: Request, res: Response): Promise<void> => {
     const input = resetSchema.parse(req.body);
     const result = await this.recovery
-      .resetPassword({ ...input, ip: req.ip ?? 'inconnue', userAgent: req.get('user-agent') ?? null })
+      .resetPassword({ ...input, ip: req.ip ?? 'unknown', userAgent: req.get('user-agent') ?? null })
       .catch(rethrow);
     this.cookie.write(res, result.token, this.auth.sessionTtlSeconds);
     const body: ResetPasswordResponse = { user: result.user, expiresAt: result.expiresAt.toISOString() };
@@ -58,7 +58,7 @@ export class RecoveryController {
 
   regenerate = async (req: Request, res: Response): Promise<void> => {
     const input = regenerateSchema.parse(req.body);
-    const result = await this.recovery.regenerate({ ...input, ip: req.ip ?? 'inconnue' }).catch(rethrow);
+    const result = await this.recovery.regenerate({ ...input, ip: req.ip ?? 'unknown' }).catch(rethrow);
     const body: RecoveryPhraseResponse = { words: result.words, createdAt: result.createdAt.toISOString() };
     res.status(201).json(body);
   };

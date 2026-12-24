@@ -11,7 +11,7 @@ import { playMethodLabel } from '../../../shared/pipes/format';
 import { mediaTypeRank, sessionSources, shareCaption, shareEntries } from '../../../shared/ui/share-list/share-entries';
 import { ShareList } from '../../../shared/ui/share-list/share-list';
 
-const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres' };
+const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: $localize`Films`, Episode: $localize`Séries`, Other: $localize`Autres` };
 
 /**
  * Onglet « Répartitions » : part de chaque utilisateur, type, bibliothèque, application et méthode
@@ -68,7 +68,7 @@ export class ReportBreakdown {
   protected readonly libraryEntries = computed<ShareEntry[]>(() =>
     shareEntries(
       (this.overview()?.byLibrary ?? []).map((item) => ({
-        label: item.libraryId === null ? 'Inconnue' : item.name,
+        label: item.libraryId === null ? $localize`Inconnue` : item.name,
         count: item.watchCount,
         totalPlayMs: item.totalPlayMs,
         ...(item.libraryId === null ? { unknown: true } : {}),

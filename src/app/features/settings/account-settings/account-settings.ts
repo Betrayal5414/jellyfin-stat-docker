@@ -19,7 +19,7 @@ const EMPTY = { currentPassword: '', newPassword: '', confirmation: '' };
 
 /** Message à afficher pour un échec du changement de mot de passe. */
 export function passwordErrorMessage(error: unknown): string {
-  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? 'Le mot de passe actuel est incorrect.' : apiErrorMessage(error);
+  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? $localize`Le mot de passe actuel est incorrect.` : apiErrorMessage(error);
 }
 
 /**
@@ -76,8 +76,8 @@ export class AccountSettings {
       this.passwordForm().reset();
       this.messages.add({
         severity: 'success',
-        summary: 'Mot de passe modifié',
-        detail: 'Les autres sessions ouvertes ont été fermées.',
+        summary: $localize`Mot de passe modifié`,
+        detail: $localize`Les autres sessions ouvertes ont été fermées.`,
         life: 5000,
       });
     } catch (error) {

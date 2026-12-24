@@ -1,5 +1,5 @@
 <div class="period">
-  <span id="periode-libelle" class="sr-only">Période</span>
+  <span i18n id="periode-libelle" class="sr-only">Période</span>
   <!--
     Téléphone : boutons sur toute la largeur, chacun selon la longueur de son texte, et un calendrier à la
     place de « Personnalisée » ; plus rien ne défile.
@@ -25,7 +25,7 @@
     </ng-template>
   </p-selectbutton>
   @if (presetValue() === 'custom') {
-    <label for="periode-dates" class="sr-only">Dates de la période</label>
+    <label i18n for="periode-dates" class="sr-only">Dates de la période</label>
     <p-datepicker
       class="max-sm:w-full"
       inputId="periode-dates"
@@ -34,7 +34,7 @@
       [readonlyInput]="true"
       [showIcon]="true"
       [maxDate]="today"
-      placeholder="Choisir les dates"
+      placeholder="Choisir les dates" i18n-placeholder
     />
   }
 </div>

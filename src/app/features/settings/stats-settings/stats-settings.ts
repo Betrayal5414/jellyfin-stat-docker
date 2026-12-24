@@ -14,6 +14,8 @@ import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
 import type { SaveState } from '../../../interfaces/save-state';
 import { SaveCard } from '../save-card/save-card';
 import { SettingsApi } from '../settings-api';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { labelled } from '../../../shared/pipes/format';
 
 /** Fuseaux horaires IANA connus du navigateur (le serveur vérifie aussi la valeur). */
 export function timeZoneOptions(current: string | null): string[] {
@@ -25,39 +27,48 @@ export function timeZoneOptions(current: string | null): string[] {
 
 /** État du calcul en une phrase. */
 export function computationLabel(state: StatsSettingsResponse['state']): string {
-  if (state.rebuildRunning) return 'Reconstruction en cours…';
-  if (state.rebuildQueued) return 'Reconstruction en attente…';
-  if (state.outdatedCount > 0) return `${state.outdatedCount.toLocaleString('fr-FR')} visionnages restent à recalculer avec les nouveaux paramètres.`;
-  return 'Statistiques à jour.';
+  if (state.rebuildRunning) return $localize`Reconstruction en cours…`;
+  if (state.rebuildQueued) return $localize`Reconstruction en attente…`;
+  if (state.outdatedCount > 0) {
+    const count = state.outdatedCount.toLocaleString(activeLocale());
+    return $localize`${count}:count: visionnages restent à recalculer avec les nouveaux paramètres.`;
+  }
+  return $localize`Statistiques à jour.`;
 }
 
 type StatsField = keyof StatsSettingsResponse['settings'] & keyof UpdateStatsSettingsRequest;
 
 /** Réglages présentés dans le détail des modifications : libellé court et unité. */
 const FIELD_LABELS: { key: StatsField; label: string; unit?: string }[] = [
-  { key: 'minPlaySeconds', label: 'Durée minimale', unit: 's' },
-  { key: 'completionPercent', label: 'Seuil « terminé »', unit: '%' },
-  { key: 'completionRemainingMinutes', label: 'Temps restant', unit: 'min' },
-  { key: 'resumeWindowHours', label: 'Fenêtre de reprise', unit: 'h' },
-  { key: 'resumeMinPercent', label: 'Départ minimal', unit: '%' },
-  { key: 'resumeMaxDays', label: 'Délai maximal', unit: 'j' },
-  { key: 'watchDate', label: 'Date d’un visionnage' },
-  { key: 'timezone', label: 'Fuseau' },
+  { key: 'minPlaySeconds', label: $localize`Durée minimale`, unit: 's' },
+  { key: 'completionPercent', label: $localize`Seuil « terminé »`, unit: '%' },
+  { key: 'completionRemainingMinutes', label: $localize`Temps restant`, unit: 'min' },
+  { key: 'resumeWindowHours', label: $localize`Fenêtre de reprise`, unit: 'h' },
+  { key: 'resumeMinPercent', label: $localize`Départ minimal`, unit: '%' },
+  { key: 'resumeMaxDays', label: $localize`Délai maximal`, unit: $localize`:unité, jours:j` },
+  { key: 'watchDate', label: $localize`Date d’un visionnage` },
+  { key: 'timezone', label: $localize`Fuseau` },
 ];
+
+/** Changement d'un réglage en clair : « Délai maximal : 30 j → 60 j ». */
+export function fieldChange(key: StatsField, before: unknown, after: unknown): string {
+  const field = FIELD_LABELS.find((item) => item.key === key)!;
+  return labelled(field.label, `${fieldText(key, before, field.unit)} → ${fieldText(key, after, field.unit)}`);
+}
 
 /** Valeur d'un réglage en clair (« 300 s », « fin »). */
 function fieldText(key: StatsField, value: unknown, unit?: string): string {
-  if (key === 'watchDate') return value === 'end' ? 'fin' : 'début';
-  if (typeof value === 'number') return `${value.toLocaleString('fr-FR')}${unit ? ` ${unit}` : ''}`;
+  if (key === 'watchDate') return value === 'end' ? $localize`fin` : $localize`début`;
+  if (typeof value === 'number') return `${value.toLocaleString(activeLocale())}${unit ? ` ${unit}` : ''}`;
   return String(value ?? '—');
 }
 
 const STATUS_TITLES: Record<SaveState, string> = {
-  ok: 'Statistiques à jour',
-  dirty: 'Modifications non enregistrées',
-  saving: 'Enregistrement…',
-  rebuild: 'Recalcul des statistiques en cours',
-  error: 'Échec de l’enregistrement',
+  ok: $localize`Statistiques à jour`,
+  dirty: $localize`Modifications non enregistrées`,
+  saving: $localize`Enregistrement…`,
+  rebuild: $localize`Recalcul des statistiques en cours`,
+  error: $localize`Échec de l’enregistrement`,
 };
 
 /**
@@ -87,8 +98,8 @@ export class StatsSettings {
     timezone: new FormControl<string | null>(null, [Validators.required]),
   });
   protected readonly watchDates = [
-    { label: 'Fin de la dernière lecture', value: 'end' },
-    { label: 'Début de la première lecture', value: 'start' },
+    { label: $localize`Fin de la dernière lecture`, value: 'end' },
+    { label: $localize`Début de la première lecture`, value: 'start' },
   ];
 
   protected readonly saving = signal(false);
@@ -105,7 +116,7 @@ export class StatsSettings {
   });
   protected readonly watchCountLabel = computed(() => {
     const count = this.state()?.watchCount;
-    return count === undefined ? null : `${count.toLocaleString('fr-FR')} visionnages calculés.`;
+    return count === undefined ? null : $localize`${count.toLocaleString(activeLocale())}:count: visionnages calculés.`;
   });
   /** Valeurs saisies, en signal (le formulaire réactif émet à chaque saisie et à chaque chargement). */
   private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -115,8 +126,8 @@ export class StatsSettings {
     const saved = this.current.value()?.settings;
     const value = this.formValue();
     if (!saved) return [];
-    return FIELD_LABELS.filter(({ key }) => value[key] !== null && value[key] !== undefined && value[key] !== saved[key]).map(
-      ({ key, label, unit }) => `${label} : ${fieldText(key, saved[key], unit)} → ${fieldText(key, value[key], unit)}`,
+    return FIELD_LABELS.filter(({ key }) => value[key] !== null && value[key] !== undefined && value[key] !== saved[key]).map(({ key }) =>
+      fieldChange(key, saved[key], value[key]),
     );
   });
 
@@ -131,15 +142,15 @@ export class StatsSettings {
   protected readonly statusDetail = computed(() => {
     switch (this.status()) {
       case 'saving':
-        return 'Envoi des nouveaux réglages.';
+        return $localize`Envoi des nouveaux réglages.`;
       case 'error':
-        return `${this.saveError()} Vos modifications sont gardées : réessayez.`;
+        return $localize`${this.saveError()}:error: Vos modifications sont gardées : réessayez.`;
       case 'dirty':
-        return `${this.changes().join(' · ')}. Enregistrez pour recalculer les statistiques.`;
+        return $localize`${this.changes().join(' · ')}:changes:. Enregistrez pour recalculer les statistiques.`;
       case 'rebuild':
-        return `${this.stateLabel()} Les pages gardent les anciens chiffres jusqu’à la fin.`;
+        return $localize`${this.stateLabel()}:state: Les pages gardent les anciens chiffres jusqu’à la fin.`;
       default:
-        return `${this.watchCountLabel() ?? ''} Recalcul complet chaque nuit.`.trim();
+        return $localize`${this.watchCountLabel() ?? ''}:count: Recalcul complet chaque nuit.`.trim();
     }
   });
 
@@ -164,8 +175,8 @@ export class StatsSettings {
       if (this.wasBusy && !busy) {
         this.messages.add({
           severity: 'success',
-          summary: 'Statistiques recalculées',
-          detail: `${state.watchCount.toLocaleString('fr-FR')} visionnages calculés avec les nouveaux réglages.`,
+          summary: $localize`Statistiques recalculées`,
+          detail: $localize`${state.watchCount.toLocaleString(activeLocale())}:count: visionnages calculés avec les nouveaux réglages.`,
           life: 5000,
         });
       }
@@ -210,8 +221,8 @@ export class StatsSettings {
       const response = await this.api.saveStats(body);
       this.messages.add({
         severity: 'success',
-        summary: 'Paramètres enregistrés',
-        detail: response.rebuildRequested ? 'Les statistiques sont en cours de reconstruction. L’historique n’est pas modifié.' : 'Aucun changement.',
+        summary: $localize`Paramètres enregistrés`,
+        detail: response.rebuildRequested ? $localize`Les statistiques sont en cours de reconstruction. L’historique n’est pas modifié.` : $localize`Aucun changement.`,
         life: 4000,
       });
       this.current.reload();

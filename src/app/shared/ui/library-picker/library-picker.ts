@@ -56,7 +56,7 @@ export class LibraryPicker {
 
   protected readonly libraries = httpResource<LibraryListResponse>(() => apiUrl('libraries'));
   protected readonly options = computed(() => [
-    { label: 'Toutes les bibliothèques', value: ALL },
+    { label: $localize`Toutes les bibliothèques`, value: ALL },
     ...selectableLibraries(this.libraries.hasValue() ? this.libraries.value().items : [], this.collectionType()).map((library) => ({ label: library.name, value: library.id })),
   ]);
   protected readonly selected = computed(() => this.libraryId() ?? ALL);

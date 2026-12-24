@@ -41,7 +41,7 @@ export interface CatalogSyncStats {
 
 export class SyncAbortedError extends Error {
   constructor() {
-    super('Synchronisation interrompue (arrêt du backend).');
+    super('Sync interrupted (backend stopped).');
     this.name = 'SyncAbortedError';
   }
 }
@@ -110,7 +110,7 @@ export class CatalogSync {
     }
     stats.placeholdersCompleted = Math.max(0, placeholdersBefore - (await this.catalog.countPlaceholders()));
     stats.sessionsLibraryFilled = await this.catalog.fillSessionLibraries();
-    this.logger.info({ stats }, `synchronisation du catalogue (${mode}) terminée`);
+    this.logger.info({ stats }, `catalogue sync (${mode}) finished`);
     return stats;
   }
 }

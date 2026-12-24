@@ -71,7 +71,7 @@ export class StatsUpdater {
     const { version } = await this.deps.settings.get();
     const { outdated } = await this.deps.repository.countWatches(version);
     if (outdated > 0) {
-      this.deps.logger.info({ outdated }, 'visionnages calculés avec d’anciens paramètres : reconstruction demandée');
+      this.deps.logger.info({ outdated }, 'watches computed with old settings: rebuild requested');
       this.deps.requestRebuild();
     }
     this.timer = setInterval(() => void this.tick(), this.options.refreshIntervalMs);
@@ -100,7 +100,7 @@ export class StatsUpdater {
         watches += written.length;
         if (batch.length < this.options.pairsPerBatch) break;
       }
-      if (pairs > 0) this.deps.logger.debug({ pairs, watches }, 'statistiques actualisées');
+      if (pairs > 0) this.deps.logger.debug({ pairs, watches }, 'statistics refreshed');
       return { pairs, watches };
     });
   }
@@ -149,7 +149,7 @@ export class StatsUpdater {
         completed: watches.filter((watch) => watch.isCounted && watch.isCompleted).length,
         durationMs: this.now() - startedAt,
       };
-      this.deps.logger.info(result, 'statistiques reconstruites');
+      this.deps.logger.info(result, 'statistics rebuilt');
       return result;
     });
   }
@@ -160,7 +160,7 @@ export class StatsUpdater {
     try {
       await this.refreshPending();
     } catch (error) {
-      this.deps.logger.error({ err: error }, 'actualisation des statistiques impossible');
+      this.deps.logger.error({ err: error }, 'statistics refresh failed');
     } finally {
       this.refreshing = false;
     }

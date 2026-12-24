@@ -8,6 +8,8 @@ import type {
   MergeableType,
   SeasonRow,
 } from '../../repositories/media-merge.repository.js';
+import { MessageError } from '../../lib/message-error.js';
+import type { ApiMessageKey } from '@contracts';
 
 /**
  * Rattachement des lectures d'une ancienne fiche à la fiche active qui la remplace.
@@ -103,12 +105,12 @@ export function uniqueByTitle(name: string, candidates: readonly MergeItemRow[])
 
 export type MergeErrorCode = 'SOURCE_NOT_FOUND' | 'TARGET_NOT_FOUND' | 'NOT_MERGEABLE';
 
-export class MergeError extends Error {
+export class MergeError extends MessageError {
   constructor(
     readonly code: MergeErrorCode,
-    message: string,
+    key: ApiMessageKey,
   ) {
-    super(message);
+    super(key);
     this.name = 'MergeError';
   }
 }
@@ -150,7 +152,7 @@ export class MediaMergeService {
       const target = pickReplacement(source, await this.repository.findReplacementCandidates(source));
       if (!target || !isMergeable(source.type)) continue;
       const result = await this.mergeItems(source, target);
-      this.logger.info({ sourceId: source.id, targetId: target.id, name: source.name, ...result }, 'média recréé par Jellyfin : lectures rattachées');
+      this.logger.info({ sourceId: source.id, targetId: target.id, name: source.name, ...result }, 'media recreated by Jellyfin: plays linked');
       merged += 1;
     }
     return merged + (await this.attachPlaceholders());
@@ -166,7 +168,7 @@ export class MediaMergeService {
         const target = uniqueByTitle(source.name, activeMovies);
         if (!target) continue;
         const result = await this.mergeItems(source, target);
-        this.logger.info({ sourceId: source.id, targetId: target.id, name: source.name, ...result }, 'film de l’import Jellystat rattaché à sa fiche actuelle');
+        this.logger.info({ sourceId: source.id, targetId: target.id, name: source.name, ...result }, 'Jellystat import movie linked to its current entry');
         attached += 1;
       }
     }
@@ -194,7 +196,7 @@ export class MediaMergeService {
         destinations: new Map([[source.id, toDestination(target, series.id, series.libraryId)]]),
         parents,
       });
-      this.logger.info({ sourceId: source.id, targetId: target.id, name: `${source.seriesName} - ${source.name}`, ...result }, 'épisode de l’import Jellystat rattaché à sa fiche actuelle');
+      this.logger.info({ sourceId: source.id, targetId: target.id, name: `${source.seriesName} - ${source.name}`, ...result }, 'Jellystat import episode linked to its current entry');
       attached += 1;
     }
     return attached;
@@ -206,16 +208,16 @@ export class MediaMergeService {
    */
   async merge(sourceId: string, targetId: string): Promise<MergeResult> {
     const [source, target] = await Promise.all([this.repository.findItem(sourceId), this.repository.findItem(targetId)]);
-    if (!source) throw new MergeError('SOURCE_NOT_FOUND', 'Média introuvable.');
-    if (!target) throw new MergeError('TARGET_NOT_FOUND', 'Média de destination introuvable.');
-    if (!isMergeable(source.type)) throw new MergeError('NOT_MERGEABLE', 'Seuls une série, un film ou un épisode peuvent être fusionnés.');
+    if (!source) throw new MergeError('SOURCE_NOT_FOUND', 'items.notFound');
+    if (!target) throw new MergeError('TARGET_NOT_FOUND', 'merge.targetNotFound');
+    if (!isMergeable(source.type)) throw new MergeError('NOT_MERGEABLE', 'merge.notMergeableType');
     if (!source.archived && !source.placeholder) {
-      throw new MergeError('NOT_MERGEABLE', 'Ce média est encore présent dans Jellyfin : seule une fiche supprimée ou importée peut être fusionnée.');
+      throw new MergeError('NOT_MERGEABLE', 'merge.stillInJellyfin');
     }
-    if (target.id === source.id || target.type !== source.type) throw new MergeError('NOT_MERGEABLE', 'La destination doit être un autre média du même type.');
-    if (target.archived || target.placeholder) throw new MergeError('NOT_MERGEABLE', 'La destination doit être un média présent dans Jellyfin.');
+    if (target.id === source.id || target.type !== source.type) throw new MergeError('NOT_MERGEABLE', 'merge.sameTypeRequired');
+    if (target.archived || target.placeholder) throw new MergeError('NOT_MERGEABLE', 'merge.targetMustExist');
     const result = await this.mergeItems(source, target);
-    this.logger.info({ sourceId, targetId, name: source.name, ...result }, 'fusion de médias demandée par l’administrateur');
+    this.logger.info({ sourceId, targetId, name: source.name, ...result }, 'media merge requested by the administrator');
     return result;
   }
 

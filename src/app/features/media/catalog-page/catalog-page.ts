@@ -24,6 +24,7 @@ import { formatDuration } from '../../../shared/pipes/format';
 import { LibraryPicker, readStoredLibrary } from '../../../shared/ui/library-picker/library-picker';
 import { MediaCard } from '../../../shared/ui/media-card/media-card';
 import { PeriodPicker, initialPeriod } from '../../../shared/ui/period-picker/period-picker';
+import { countLabel } from '../../../core/i18n/plural';
 
 /** Vignettes visées par page du catalogue ; la page compte toujours des rangées pleines. */
 export const CATALOG_PAGE_SIZE = 24;
@@ -68,13 +69,13 @@ export function topVisible(widthPx: number, remPx: number): number {
 /** Délai avant de lancer la recherche pendant la saisie. */
 export const CATALOG_SEARCH_DEBOUNCE_MS = 300;
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /** Chiffres d'une vignette : « 3 visionnages · 2 h 05 » ou « Aucun visionnage ». */
 export function catalogMeta(entry: Pick<CatalogEntryDto, 'watchCount' | 'totalPlayMs'>, unit: 'visionnage' | 'épisode vu'): string {
-  if (entry.watchCount === 0) return 'Aucun visionnage';
-  const many = unit === 'visionnage' ? 'visionnages' : 'épisodes vus';
-  return `${plural(entry.watchCount, unit, many)} · ${formatDuration(entry.totalPlayMs)}`;
+  if (entry.watchCount === 0) return $localize`Aucun visionnage`;
+  const count = unit === 'visionnage' ? plural(entry.watchCount, $localize`visionnage`, $localize`visionnages`) : plural(entry.watchCount, $localize`épisode vu`, $localize`épisodes vus`);
+  return `${count} · ${formatDuration(entry.totalPlayMs)}`;
 }
 
 /**
@@ -129,12 +130,12 @@ export class CatalogPage {
   });
 
   protected readonly sortOptions: { label: string; value: CatalogSort }[] = [
-    { label: 'Ajoutés récemment', value: 'added' },
-    { label: 'Les plus regardés', value: 'plays' },
-    { label: 'Le plus de temps', value: 'duration' },
-    { label: 'Titre', value: 'title' },
-    { label: 'Année de sortie', value: 'year' },
-    { label: 'Vus récemment', value: 'lastWatched' },
+    { label: $localize`Ajoutés récemment`, value: 'added' },
+    { label: $localize`Les plus regardés`, value: 'plays' },
+    { label: $localize`Le plus de temps`, value: 'duration' },
+    { label: $localize`Titre`, value: 'title' },
+    { label: $localize`Année de sortie`, value: 'year' },
+    { label: $localize`Vus récemment`, value: 'lastWatched' },
   ];
 
   private readonly libraryParam = computed((): Record<string, string> => {
@@ -162,7 +163,8 @@ export class CatalogPage {
     return { url: apiUrl('items'), params };
   });
 
-  protected readonly heading = computed(() => (this.isSeries() ? 'Séries' : 'Films'));
+  protected readonly heading = computed(() => (this.isSeries() ? $localize`Séries` : $localize`Films`));
+  protected readonly text = { searchShow: $localize`Rechercher une série`, searchFilm: $localize`Rechercher un film` };
   protected readonly unit = computed(() => (this.isSeries() ? 'épisode vu' : 'visionnage'));
   /** Les plus regardés, avec leur rang (lu par les lecteurs d'écran avant chaque affiche). */
   protected readonly topItems = computed(() => (this.top.hasValue() ? this.top.value().items.map((entry, index) => ({ ...entry, rank: index + 1 })) : []));
@@ -179,15 +181,15 @@ export class CatalogPage {
    * Flèches : p-carousel pose leur nom sur l'enveloppe `p-button`, pas sur le bouton lui-même ;
    * `ariaLabel` dans les options du bouton le pose sur le vrai bouton.
    */
-  protected readonly prevButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: 'Affiches précédentes' };
-  protected readonly nextButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: 'Affiches suivantes' };
+  protected readonly prevButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: $localize`Affiches précédentes` };
+  protected readonly nextButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: $localize`Affiches suivantes` };
   protected readonly items = computed(() => (this.catalog.hasValue() ? this.catalog.value().items : []));
   protected readonly total = computed(() => (this.catalog.hasValue() ? this.catalog.value().total : 0));
   protected readonly summary = computed(() => {
-    if (!this.catalog.hasValue()) return 'Chargement du catalogue…';
+    if (!this.catalog.hasValue()) return $localize`Chargement du catalogue…`;
     const total = this.total();
-    if (total === 0) return this.search() ? 'Aucun résultat' : 'Catalogue vide';
-    return this.isSeries() ? plural(total, 'série', 'séries') : plural(total, 'film', 'films');
+    if (total === 0) return this.search() ? $localize`Aucun résultat` : $localize`Catalogue vide`;
+    return this.isSeries() ? plural(total, $localize`série`, $localize`séries`) : plural(total, $localize`film`, $localize`films`);
   });
 
   constructor() {

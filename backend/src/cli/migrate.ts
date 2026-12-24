@@ -17,7 +17,7 @@ import { hasFlag, runCli } from './support.js';
 function waitSeconds(): number {
   const option = process.argv.slice(2).find((arg) => arg.startsWith('--wait-db='));
   const seconds = option ? Number(option.slice('--wait-db='.length)) : 0;
-  if (!Number.isInteger(seconds) || seconds < 0) throw new Error('--wait-db attend un nombre entier de secondes.');
+  if (!Number.isInteger(seconds) || seconds < 0) throw new Error('--wait-db expects a whole number of seconds.');
   return seconds;
 }
 
@@ -26,7 +26,7 @@ await runCli(async () => {
   const wait = waitSeconds();
   const db = createDatabase(config.db);
   try {
-    console.log(`Base : ${config.db.name} (${config.appEnv})`);
+    console.log(`Database: ${config.db.name} (${config.appEnv})`);
     await waitForDatabase(() => sql`SELECT 1`.execute(db), {
       seconds: wait,
       target: `${config.db.host}:${config.db.port}/${config.db.name}`,
@@ -38,15 +38,15 @@ await runCli(async () => {
         const file = await backupBeforeMigrations(pending, Object.keys(MIGRATIONS).length, () =>
           writeSqlBackup({ tools: config.backupTools, db: config.db }, config.backupDir, new Date()),
         );
-        if (file) console.log(`Sauvegarde avant migration : ${file}`);
+        if (file) console.log(`Backup before migration: ${file}`);
       } catch (error) {
-        throw new Error(`Sauvegarde avant migration impossible : ${error instanceof Error ? error.message : String(error)}. Rien n'a été migré.`, { cause: error });
+        throw new Error(`Backup before migration failed: ${error instanceof Error ? error.message : String(error)}. Nothing was migrated.`, { cause: error });
       }
     }
 
     const results = await migrateToLatest(db);
     if (results.length === 0) {
-      console.log('Schéma déjà à jour.');
+      console.log('Schema already up to date.');
     }
     for (const result of results) {
       console.log(`  ${result.status === 'Success' ? '✔' : '✖'} ${result.migrationName}`);

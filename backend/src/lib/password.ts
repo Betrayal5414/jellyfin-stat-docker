@@ -34,7 +34,7 @@ export async function hashPassword(
   params: ScryptParams = DEFAULT_SCRYPT_PARAMS,
 ): Promise<string> {
   if (password.length === 0) {
-    throw new RangeError('Le mot de passe ne peut pas être vide.');
+    throw new RangeError('The password cannot be empty.');
   }
   const salt = randomBytes(SALT_BYTES);
   const key = await deriveKey(password, salt, params);

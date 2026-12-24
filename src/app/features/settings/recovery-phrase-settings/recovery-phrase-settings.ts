@@ -14,7 +14,7 @@ import { RecoveryPhrase } from '../../../shared/ui/recovery-phrase/recovery-phra
 
 /** Message à afficher pour un échec de la nouvelle phrase. */
 export function regenerateErrorMessage(error: unknown): string {
-  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? 'Le mot de passe actuel est incorrect.' : apiErrorMessage(error);
+  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? $localize`Le mot de passe actuel est incorrect.` : apiErrorMessage(error);
 }
 
 /**
@@ -29,6 +29,17 @@ export function regenerateErrorMessage(error: unknown): string {
   styleUrl: './recovery-phrase-settings.css',
 })
 export class RecoveryPhraseSettings {
+  protected readonly text = {
+    replaces: $localize`Une nouvelle phrase remplace l’ancienne.`,
+    shownOnce: $localize`Elle sera affichée une seule fois.`,
+    generateNew: $localize`Générer une nouvelle phrase`,
+    generate: $localize`Générer la phrase`,
+  };
+
+  protected createdLabel(date: string | null): string {
+    return $localize`Créée le ${date ?? ''}:date:`;
+  }
+
   private readonly auth = inject(AuthService);
 
   /** État de la phrase ; `undefined` pendant le chargement. */

@@ -26,7 +26,7 @@ export interface ProvisioningPlan {
 
 export interface ProvisioningStep {
   action: string;
-  outcome: 'créé' | 'existant' | 'mis à jour' | 'accordé';
+  outcome: 'created' | 'existing' | 'updated' | 'granted';
 }
 
 export interface AdminAccount {
@@ -38,7 +38,7 @@ export interface AdminAccount {
 
 export async function provision(admin: AdminAccount, plan: ProvisioningPlan): Promise<ProvisioningStep[]> {
   for (const name of [...plan.databases, plan.user]) {
-    if (!SAFE_NAME.test(name)) throw new Error(`nom refusé : « ${name} » (lettres, chiffres et _ uniquement)`);
+    if (!SAFE_NAME.test(name)) throw new Error(`name refused: “${name}” (letters, digits and _ only)`);
   }
   const connection = await createConnection({ host: admin.host, port: admin.port, user: admin.user, password: admin.password, charset: 'utf8mb4' });
   const steps: ProvisioningStep[] = [];
@@ -46,27 +46,27 @@ export async function provision(admin: AdminAccount, plan: ProvisioningPlan): Pr
     for (const database of plan.databases) {
       const [existing] = await connection.query('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [database]);
       if ((existing as unknown[]).length > 0) {
-        steps.push({ action: `base ${database}`, outcome: 'existant' });
+        steps.push({ action: `database ${database}`, outcome: 'existing' });
       } else {
         // Nom vérifié (SAFE_NAME) : un identifiant ne peut pas être passé en paramètre.
         await connection.query(`CREATE DATABASE \`${database}\` CHARACTER SET ${CHARSET} COLLATE ${COLLATION}`);
-        steps.push({ action: `base ${database}`, outcome: 'créé' });
+        steps.push({ action: `database ${database}`, outcome: 'created' });
       }
     }
     for (const host of plan.hosts) {
       const [existing] = await connection.query('SELECT 1 FROM mysql.user WHERE User = ? AND Host = ?', [plan.user, host]);
       if ((existing as unknown[]).length === 0) {
         await connection.query('CREATE USER ?@? IDENTIFIED BY ?', [plan.user, host, plan.password]);
-        steps.push({ action: `utilisateur ${plan.user}@${host}`, outcome: 'créé' });
+        steps.push({ action: `user ${plan.user}@${host}`, outcome: 'created' });
       } else if (plan.updatePassword) {
         await connection.query('ALTER USER ?@? IDENTIFIED BY ?', [plan.user, host, plan.password]);
-        steps.push({ action: `utilisateur ${plan.user}@${host} (mot de passe)`, outcome: 'mis à jour' });
+        steps.push({ action: `user ${plan.user}@${host} (password)`, outcome: 'updated' });
       } else {
-        steps.push({ action: `utilisateur ${plan.user}@${host}`, outcome: 'existant' });
+        steps.push({ action: `user ${plan.user}@${host}`, outcome: 'existing' });
       }
       for (const database of plan.databases) {
         await connection.query(`GRANT ALL PRIVILEGES ON \`${database}\`.* TO ?@?`, [plan.user, host]);
-        steps.push({ action: `droits de ${plan.user}@${host} sur ${database}`, outcome: 'accordé' });
+        steps.push({ action: `privileges of ${plan.user}@${host} on ${database}`, outcome: 'granted' });
       }
     }
     await connection.query('FLUSH PRIVILEGES');

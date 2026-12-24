@@ -12,18 +12,18 @@
 >
   <!-- Titre et nombre de lectures masquées sur la même ligne : l'étiquette n'appartient pas au titre. -->
   <ng-template #title>
-    <span id="titre-masquees" role="heading" aria-level="2">Lectures masquées</span>
+    <span i18n id="titre-masquees" role="heading" aria-level="2">Lectures masquées</span>
     @if (hidden.hasValue()) {
       <p-tag [value]="hiddenLabel()" [severity]="hiddenTotal() > 0 ? 'warn' : 'secondary'" />
     }
   </ng-template>
   <ng-template #subtitle>
-    Une lecture masquée sort des statistiques et de l’historique, sans être supprimée.
+    <ng-container i18n>Une lecture masquée sort des statistiques et de l’historique, sans être supprimée.</ng-container>
   </ng-template>
 
   <div class="mt-4">
     <p-button
-      label="Voir les lectures masquées"
+      label="Voir les lectures masquées" i18n-label
       icon="ti ti-eye-off"
       severity="secondary"
       [disabled]="hiddenTotal() === 0"
@@ -34,11 +34,11 @@
 </p-card>
 
 <p-dialog
-  header="Lectures masquées"
+  header="Lectures masquées" i18n-header
   [visible]="hiddenOpen()"
   (visibleChange)="hiddenOpen.set($event)"
   [modal]="true"
-  closeAriaLabel="Fermer"
+  closeAriaLabel="Fermer" i18n-closeAriaLabel
   [draggable]="false"
   [style]="{ width: '60rem' }"
   [breakpoints]="{ '960px': '95vw' }"
@@ -49,13 +49,13 @@
   <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
     <p class="text-sm text-muted-color">
       @if (hiddenTotal() > hiddenRows().length) {
-        Les {{ hiddenRows().length }} plus récentes sur {{ hiddenTotal().toLocaleString('fr-FR') }}.
+        <ng-container i18n>Les {{ hiddenRows().length }} plus récentes sur {{ hiddenTotalText() }}.</ng-container>
       } @else {
-        {{ hiddenTotal().toLocaleString('fr-FR') }} {{ hiddenTotal() > 1 ? 'lectures masquées' : 'lecture masquée' }}.
+        {{ hiddenCount() }}.
       }
     </p>
     <p-button
-      [label]="hiddenTotal() > hiddenRows().length ? 'Rendre visibles ces ' + hiddenRows().length : 'Tout rendre visible'"
+      [label]="unhideAllLabel()"
       icon="ti ti-eye"
       severity="secondary"
       class="max-sm:w-full"
@@ -76,8 +76,8 @@
             @if (mediaEpisode(session); as episode) {
               <p>{{ episode }}</p>
             }
-            <p>{{ session.user.name }} · {{ session.startedAt | date: "dd/MM/yyyy 'à' HH:mm" }} · <span class="whitespace-nowrap">{{ session.playDurationMs | duration }}</span></p>
-            <p>Masquée le {{ session.hiddenAt | date: 'dd/MM/yyyy' }}</p>
+            <p>{{ session.user.name }} · {{ session.startedAt | date: dateTimeFormat }} · <span class="whitespace-nowrap">{{ session.playDurationMs | duration }}</span></p>
+            <p i18n>Masquée le {{ session.hiddenAt | date: 'dd/MM/yyyy' }}</p>
           </div>
           <p-button
             icon="ti ti-eye"
@@ -85,12 +85,12 @@
             [text]="true"
             [rounded]="true"
             [loading]="pending() === session.id"
-            [ariaLabel]="'Rendre visible la lecture de ' + mediaTitle(session) + ' par ' + session.user.name"
+            [ariaLabel]="unhideLabel(session)"
             (onClick)="unhide(session)"
           />
         </li>
       } @empty {
-        <li class="py-3">Aucune lecture masquée.</li>
+        <li i18n class="py-3">Aucune lecture masquée.</li>
       }
     </ul>
     @if (hiddenRows().length > hiddenPerPage) {
@@ -111,11 +111,11 @@
     >
       <ng-template #header>
         <tr>
-          <th scope="col">Média</th>
-          <th scope="col">Utilisateur</th>
-          <th scope="col">Lecture</th>
-          <th scope="col">Masquée le</th>
-          <th scope="col"><span class="sr-only">Action</span></th>
+          <th i18n scope="col">Média</th>
+          <th i18n scope="col">Utilisateur</th>
+          <th i18n scope="col">Lecture</th>
+          <th i18n scope="col">Masquée le</th>
+          <th scope="col"><span i18n class="sr-only">Action</span></th>
         </tr>
       </ng-template>
       <ng-template #body let-session>
@@ -136,12 +136,12 @@
           <td class="whitespace-nowrap">{{ session.hiddenAt | date: 'dd/MM/yyyy HH:mm' }}</td>
           <td>
             <p-button
-              label="Rendre visible"
+              label="Rendre visible" i18n-label
               icon="ti ti-eye"
               size="small"
               severity="secondary"
               [loading]="pending() === session.id"
-              [ariaLabel]="'Rendre visible la lecture de ' + mediaTitle(session) + ' par ' + session.user.name"
+              [ariaLabel]="unhideLabel(session)"
               (onClick)="unhide(session)"
             />
           </td>
@@ -149,7 +149,7 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="5">Aucune lecture masquée.</td>
+          <td i18n colspan="5">Aucune lecture masquée.</td>
         </tr>
       </ng-template>
     </p-table>

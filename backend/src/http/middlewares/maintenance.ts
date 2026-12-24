@@ -9,9 +9,7 @@ import { HttpError } from '../http-error.js';
 export function maintenanceGuard(isActive: () => boolean): RequestHandler {
   return (_req: Request, res: Response, next: NextFunction) => {
     if (isActive()) {
-      throw new HttpError(503, 'MAINTENANCE', 'Restauration de la base en cours : l’application revient dans un instant.', undefined, {
-        'Retry-After': '5',
-      });
+      throw new HttpError(503, 'MAINTENANCE', 'common.maintenance', { headers: { 'Retry-After': '5' } });
     }
     next();
   };

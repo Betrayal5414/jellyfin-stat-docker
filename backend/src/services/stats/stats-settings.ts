@@ -67,7 +67,7 @@ export const statsSettingsSchema = z.object({
   resumeMinPercent: z.number().min(1).max(50),
   resumeMaxDays: z.number().int().min(0).max(365),
   watchDate: z.enum(['start', 'end']),
-  timezone: z.string().trim().refine(isValidTimeZone, 'fuseau horaire IANA inconnu (exemple : Europe/Paris)'),
+  timezone: z.string().trim().refine(isValidTimeZone, 'unknown IANA time zone (example: Europe/Paris)'),
 });
 
 // Réglages enregistrés avant l'ajout de la reprise par position ou du temps restant : valeurs par défaut.
@@ -91,7 +91,7 @@ export class StatsSettingsService {
     const parsed = storedSchema.safeParse(stored);
     if (parsed.success) return parsed.data;
     // Valeur abîmée (modification manuelle de la base) : on repart des valeurs par défaut, sans bloquer.
-    this.logger.warn({ issues: parsed.error.issues.map((issue) => issue.path.join('.')) }, 'paramètres statistiques illisibles : valeurs par défaut utilisées');
+    this.logger.warn({ issues: parsed.error.issues.map((issue) => issue.path.join('.')) }, 'statistics settings unreadable: defaults used');
     const version = typeof stored === 'object' && stored !== null && 'version' in stored && typeof stored.version === 'number' ? stored.version : 1;
     return { ...DEFAULT_STATS_SETTINGS, version: Math.max(1, Math.trunc(version)) };
   }

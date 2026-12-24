@@ -115,7 +115,7 @@ describe('premier lancement', () => {
   it("indique qu'aucun compte n'existe et invite à le créer dans les journaux, sans code", async () => {
     const app = buildApp();
     await deps.setup.initialize();
-    expect(logs.join('')).toContain('ouvrez l’application pour créer le compte');
+    expect(logs.join('')).toContain('open the application to create it');
     expect(logs.join('')).not.toMatch(/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/);
 
     const status = await request(app).get('/api/v1/setup/status');

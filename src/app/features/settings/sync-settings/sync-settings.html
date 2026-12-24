@@ -15,7 +15,7 @@
 >
 	<!-- Titre et nombre de tâches actives sur la même ligne : l'étiquette n'appartient pas au titre. -->
 	<ng-template #title>
-		<span id="titre-taches" role="heading" aria-level="2">Tâches planifiées</span>
+		<span i18n id="titre-taches" role="heading" aria-level="2">Tâches planifiées</span>
 		@if (status.hasValue()) {
 			<p-tag [value]="activeCount()" severity="secondary" />
 		}
@@ -41,13 +41,13 @@
 						<i class="job__icon" [class]="stateIcon(job)" role="img" [attr.aria-label]="stateLabel(job)"></i>
 						<div class="job__name">
 							<h3 class="job__title">
-								{{ job.label }}
+								{{ jobLabels[job.name] }}
 								@if (job.running) {
-									<p-tag value="En cours" severity="info" />
+									<p-tag i18n-value value="En cours" severity="info" />
 								} @else if (job.queued) {
-									<p-tag value="En attente" severity="secondary" />
+									<p-tag i18n-value value="En attente" severity="secondary" />
 								} @else if (!job.enabled) {
-									<p-tag value="Suspendue" severity="warn" />
+									<p-tag i18n-value value="Suspendue" severity="warn" />
 								} @else if (job.lastStatus === 'failed' || job.lastStatus === 'interrupted') {
 									<p-tag [value]="runStatus[job.lastStatus].label" [severity]="runStatus[job.lastStatus].severity" />
 								}
@@ -55,9 +55,9 @@
 							<p class="text-sm text-muted-color">{{ descriptions[job.name] }}</p>
 						</div>
 						<dl class="job__when">
-							<dt>Dernière</dt>
-							<dd>{{ job.lastRunAt ? (job.lastRunAt | date: 'dd/MM HH:mm') : 'jamais' }}</dd>
-							<dt>Prochaine</dt>
+							<dt i18n>Dernière</dt>
+							<dd>{{ job.lastRunAt ? (job.lastRunAt | date: 'dd/MM HH:mm') : neverText }}</dd>
+							<dt i18n>Prochaine</dt>
 							<dd>{{ job.enabled && job.nextRunAt ? (job.nextRunAt | date: 'dd/MM HH:mm') : '—' }}</dd>
 						</dl>
 
@@ -71,7 +71,7 @@
 									(ngModelChange)="update(job, { dailyHour: $event })"
 									[pt]="selectPt"
 									[disabled]="pending() === job.name"
-									[ariaLabel]="'Heure de la tâche « ' + job.label + ' »'"
+									[ariaLabel]="jobTimeLabel(jobLabels[job.name])"
 								/>
 							} @else {
 								<p-select
@@ -82,7 +82,7 @@
 									(ngModelChange)="update(job, { intervalMinutes: $event })"
 									[pt]="selectPt"
 									[disabled]="pending() === job.name"
-									[ariaLabel]="'Rythme de la tâche « ' + job.label + ' »'"
+									[ariaLabel]="jobRhythmLabel(jobLabels[job.name])"
 								/>
 							}
 							<div class="job__switch">
@@ -92,15 +92,15 @@
 									(ngModelChange)="update(job, { enabled: $event })"
 									[disabled]="pending() === job.name"
 								/>
-								<label [for]="'active-' + job.name">Active</label>
+								<label i18n [for]="'active-' + job.name">Active</label>
 							</div>
 							<p-button
 								icon="ti ti-player-play"
 								severity="secondary"
 								[loading]="pending() === job.name"
 								[disabled]="job.running || job.queued"
-								[ariaLabel]="'Lancer maintenant la tâche « ' + job.label + ' »'"
-								pTooltip="Exécuter maintenant"
+								[ariaLabel]="runNowLabel(jobLabels[job.name])"
+								pTooltip="Exécuter maintenant" i18n-pTooltip
 								tooltipPosition="top"
 								(onClick)="run(job)"
 							/>
@@ -109,7 +109,7 @@
 				}
 			</ul>
 		} @else if (status.error()) {
-			<p-message severity="error" icon="ti ti-alert-triangle"
+			<p-message i18n severity="error" icon="ti ti-alert-triangle"
 				>Impossible de lire l’état des tâches.</p-message
 			>
 		} @else {
@@ -122,19 +122,19 @@
 		<p-button
 			[link]="true"
 			icon="ti ti-history"
-			label="Journal des exécutions"
+			label="Journal des exécutions" i18n-label
 			(onClick)="journalOpen.set(true)"
 		/>
 	</div>
 </p-card>
 
 <p-dialog
-	header="Journal des exécutions"
+	header="Journal des exécutions" i18n-header
 	[visible]="journalOpen()"
 	(visibleChange)="journalOpen.set($event)"
 	[modal]="true"
 	[dismissableMask]="true"
-	closeAriaLabel="Fermer"
+	closeAriaLabel="Fermer" i18n-closeAriaLabel
 	[draggable]="false"
 	[style]="{ width: '68rem' }"
 	[breakpoints]="{ '1100px': '95vw' }"
@@ -147,13 +147,13 @@
 			[ngModel]="runFilter()"
 			(ngModelChange)="runFilter.set($event)"
 			[showClear]="true"
-			placeholder="Toutes les tâches"
-			ariaLabel="Filtrer le journal par tâche"
+			placeholder="Toutes les tâches" i18n-placeholder
+			ariaLabel="Filtrer le journal par tâche" i18n-ariaLabel
 			class="max-sm:flex-1 max-sm:min-w-0"
 		/>
 		<p-button
-			[label]="phone() ? undefined : 'Actualiser'"
-			ariaLabel="Actualiser"
+			[label]="phone() ? undefined : refreshLabel"
+			ariaLabel="Actualiser" i18n-ariaLabel
 			icon="ti ti-refresh"
 			[text]="true"
 			[size]="phone() ? undefined : 'small'"
@@ -186,12 +186,12 @@
 		>
 			<ng-template #header>
 				<tr>
-					<th scope="col"><span class="sr-only">Détail</span></th>
-					<th scope="col">Tâche</th>
-					<th scope="col">Début</th>
-					<th scope="col">Durée</th>
-					<th scope="col">Déclenchement</th>
-					<th scope="col">Résultat</th>
+					<th scope="col"><span i18n class="sr-only">Détail</span></th>
+					<th i18n scope="col">Tâche</th>
+					<th i18n scope="col">Début</th>
+					<th i18n scope="col">Durée</th>
+					<th i18n scope="col">Déclenchement</th>
+					<th i18n scope="col">Résultat</th>
 				</tr>
 			</ng-template>
 			<ng-template #body let-run let-expanded="expanded">
@@ -205,11 +205,7 @@
 								[text]="true"
 								[rounded]="true"
 								[attr.aria-expanded]="expanded"
-								[attr.aria-label]="
-									(expanded ? 'Masquer' : 'Afficher') +
-									' le détail de l’exécution du ' +
-									(run.startedAt | date: 'dd/MM/yyyy HH:mm')
-								"
+								[attr.aria-label]="runDetailLabel(expanded, run.startedAt | date: 'dd/MM/yyyy HH:mm')"
 							>
 								<i
 									[class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'"
@@ -237,9 +233,7 @@
 								class="payload"
 								role="region"
 								tabindex="0"
-								[attr.aria-label]="
-									'Compteurs de l’exécution du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')
-								"
+								[attr.aria-label]="runCountersLabel(run.startedAt | date: 'dd/MM/yyyy HH:mm')"
 								>{{ run.stats | json }}</pre>
 						}
 					</td>
@@ -247,7 +241,7 @@
 			</ng-template>
 			<ng-template #emptymessage>
 				<tr>
-					<td colspan="6">Aucune exécution enregistrée.</td>
+					<td i18n colspan="6">Aucune exécution enregistrée.</td>
 				</tr>
 			</ng-template>
 		</p-table>

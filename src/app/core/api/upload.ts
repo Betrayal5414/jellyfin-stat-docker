@@ -37,7 +37,7 @@ export function uploadWithProgress<T>(url: string, body: Blob, options: UploadOp
       if (xhr.status === 401) options.onUnauthorized?.();
       reject(new HttpErrorResponse({ status: xhr.status, statusText: xhr.statusText, error: data, url }));
     };
-    xhr.onerror = () => reject(new HttpErrorResponse({ status: 0, statusText: 'Erreur réseau', url }));
+    xhr.onerror = () => reject(new HttpErrorResponse({ status: 0, statusText: $localize`Erreur réseau`, url }));
     xhr.send(body);
   });
 }

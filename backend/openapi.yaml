@@ -305,7 +305,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: INVALID_CREDENTIALS, message: Identifiant ou mot de passe incorrect. } }
+              example: { error: { code: INVALID_CREDENTIALS, key: auth.invalidCredentials, message: Incorrect username or password. } }
         '403': { $ref: '#/components/responses/CsrfMissing' }
         '409':
           description: '`SETUP_REQUIRED` : aucun compte n''existe encore (suivre l''assistant de premier lancement).'
@@ -321,7 +321,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: TOO_MANY_ATTEMPTS, message: Trop de tentatives. Réessayez dans 15 minute(s). } }
+              example: { error: { code: TOO_MANY_ATTEMPTS, key: auth.tooManyAttempts, params: { minutes: 15 }, message: Too many attempts. Try again in 15 minutes. } }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /auth/logout:
@@ -382,7 +382,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: INVALID_CURRENT_PASSWORD, message: Le mot de passe actuel est incorrect. } }
+              example: { error: { code: INVALID_CURRENT_PASSWORD, key: auth.invalidCurrentPassword, message: The current password is incorrect. } }
         '429':
           description: '`TOO_MANY_ATTEMPTS` : trop d''échecs (en-tête `Retry-After`).'
           content:
@@ -427,7 +427,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: RECOVERY_PHRASE_INVALID, message: Phrase de secours incorrecte. } }
+              example: { error: { code: RECOVERY_PHRASE_INVALID, key: auth.recoveryPhraseInvalid, message: Incorrect recovery phrase. } }
         '409':
           description: '`SETUP_REQUIRED` : aucun compte n''existe encore.'
           content:
@@ -652,7 +652,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: RESTORE_INCOMPATIBLE, message: Ce fichier ne contient pas de sauvegarde de Jellyfin Stat. } }
+              example: { error: { code: RESTORE_INCOMPATIBLE, key: restore.notJellyfinStat, message: This file does not contain a Jellyfin Stat backup. } }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /setup/history-import/skip:
@@ -748,7 +748,7 @@ paths:
                 reussi:
                   value: { ok: true, latencyMs: 42, server: { id: 9a99873fede54d4fbb1d1bd53dae96e5, name: mon-serveur, version: 12.4.0 }, userCount: 6, capabilities: { supported: true, sessionsWebSocket: true }, warnings: [] }
                 echec:
-                  value: { ok: false, error: { code: JELLYFIN_INVALID_API_KEY, message: Clé API refusée par Jellyfin. } }
+                  value: { ok: false, error: { code: JELLYFIN_INVALID_API_KEY, key: jellyfinTest.invalidApiKey, message: API key rejected by Jellyfin. } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/CsrfMissing' }
@@ -1243,8 +1243,8 @@ paths:
               schema: { $ref: '#/components/schemas/SyncStatusResponse' }
               example:
                 jobs:
-                  - { name: catalog_recent, label: 'Catalogue : nouveautés et modifications', enabled: true, schedule: interval, intervalMinutes: 60, intervalBounds: { min: 5, max: 1440 }, dailyHour: null, lastRunAt: '2026-11-23T09:00:00.000Z', nextRunAt: '2026-11-23T10:00:00.000Z', lastStatus: success, running: false, queued: false }
-                  - { name: stats_rebuild, label: Reconstruction des statistiques, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 4, lastRunAt: '2026-11-23T03:00:00.000Z', nextRunAt: '2026-11-24T03:00:00.000Z', lastStatus: success, running: false, queued: false }
+                  - { name: catalog_recent, label: 'Catalogue: new and changed items', enabled: true, schedule: interval, intervalMinutes: 60, intervalBounds: { min: 5, max: 1440 }, dailyHour: null, lastRunAt: '2026-11-23T09:00:00.000Z', nextRunAt: '2026-11-23T10:00:00.000Z', lastStatus: success, running: false, queued: false }
+                  - { name: stats_rebuild, label: Statistics rebuild, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 4, lastRunAt: '2026-11-23T03:00:00.000Z', nextRunAt: '2026-11-24T03:00:00.000Z', lastStatus: success, running: false, queued: false }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -1340,7 +1340,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: CONFLICT, message: Cette tâche est déjà en cours ou en attente. } }
+              example: { error: { code: CONFLICT, key: sync.jobBusy, message: This task is already running or queued. } }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /backups:
@@ -1363,7 +1363,7 @@ paths:
               schema: { $ref: '#/components/schemas/BackupListResponse' }
               example:
                 settings: { frequency: daily, retention: 5 }
-                job: { name: backup, label: Sauvegarde de la base, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 3, lastRunAt: '2026-11-24T02:00:05.000Z', nextRunAt: '2026-11-25T02:00:00.000Z', lastStatus: success, running: false, queued: false }
+                job: { name: backup, label: Database backup, enabled: true, schedule: daily, intervalMinutes: 1440, intervalBounds: { min: 5, max: 10080 }, dailyHour: 3, lastRunAt: '2026-11-24T02:00:05.000Z', nextRunAt: '2026-11-25T02:00:00.000Z', lastStatus: success, running: false, queued: false }
                 items:
                   - id: jellyfin-stat-jellyfin_stat-20261124-020000
                     createdAt: '2026-11-24T02:00:00.000Z'
@@ -1398,7 +1398,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: CONFLICT, message: Une sauvegarde est déjà en cours ou en attente. } }
+              example: { error: { code: CONFLICT, key: backups.busy, message: A backup is already running or queued. } }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /backups/{id}/download:
@@ -1476,7 +1476,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: RESTORE_CONFIRMATION_INVALID, message: 'Le nom recopié ne correspond pas au nom de la base : rien n’a été modifié.' } }
+              example: { error: { code: RESTORE_CONFIRMATION_INVALID, key: restore.confirmationMismatch, message: 'The name typed does not match the database name: nothing was changed.' } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/CsrfMissing' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1485,7 +1485,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-              example: { error: { code: RESTORE_INCOMPATIBLE, message: 'Ce fichier ne contient pas de sauvegarde de Jellyfin Stat.' } }
+              example: { error: { code: RESTORE_INCOMPATIBLE, key: restore.notJellyfinStat, message: 'This file does not contain a Jellyfin Stat backup.' } }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /backups/{id}:
@@ -1735,7 +1735,7 @@ paths:
                 byLibrary:
                   - { libraryId: a1b2c3d4e5f60718293a4b5c6d7e8f90, name: Films, watchCount: 2, totalPlayMs: 12060000 }
                   - { libraryId: b2c3d4e5f60718293a4b5c6d7e8f90a1, name: Séries, watchCount: 2, totalPlayMs: 4500000 }
-                  - { libraryId: null, name: Bibliothèque inconnue, watchCount: 1, totalPlayMs: 3600000 }
+                  - { libraryId: null, name: Unknown library, watchCount: 1, totalPlayMs: 3600000 }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -2472,37 +2472,37 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: JELLYFIN_UNAVAILABLE, message: 'Image indisponible : Jellyfin ne répond pas correctement.' } }
+          example: { error: { code: JELLYFIN_UNAVAILABLE, key: images.jellyfinUnavailable, message: 'Image unavailable: Jellyfin is not responding correctly.' } }
     ValidationError:
       description: '`VALIDATION_ERROR` (paramètre ou corps invalide, `details` liste les champs) ou `INVALID_JSON`.'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: VALIDATION_ERROR, message: Données invalides., details: [{ path: from, message: « from » doit précéder « to » }] } }
+          example: { error: { code: VALIDATION_ERROR, key: common.invalidData, message: Invalid data., details: [{ path: from, message: '“from” must come before “to”.' }] } }
     Unauthenticated:
       description: '`UNAUTHENTICATED` : aucune session valide.'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: UNAUTHENTICATED, message: Authentification requise. } }
+          example: { error: { code: UNAUTHENTICATED, key: common.unauthenticated, message: Authentication required. } }
     CsrfMissing:
       description: '`CSRF_HEADER_MISSING` : en-tête `X-Requested-With: jellyfin-stat` absent.'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: CSRF_HEADER_MISSING, message: En-tête de sécurité manquant. } }
+          example: { error: { code: CSRF_HEADER_MISSING, key: common.csrfHeaderMissing, message: Security header missing. } }
     NotFound:
       description: '`NOT_FOUND` : élément inconnu.'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: NOT_FOUND, message: Utilisateur introuvable. } }
+          example: { error: { code: NOT_FOUND, key: users.notFound, message: User not found. } }
     InternalError:
       description: '`INTERNAL_ERROR` : erreur inattendue (aucun détail technique renvoyé).'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
-          example: { error: { code: INTERNAL_ERROR, message: Erreur interne du serveur. } }
+          example: { error: { code: INTERNAL_ERROR, key: common.internalError, message: Internal server error. } }
 
   examples:
     PlaybackSession:
@@ -2598,10 +2598,139 @@ components:
           required: [code, message]
           properties:
             code: { $ref: '#/components/schemas/ApiErrorCode' }
-            message: { type: string }
+            key: { $ref: '#/components/schemas/ApiMessageKey' }
+            params: { $ref: '#/components/schemas/ApiMessageParams' }
+            message: { type: string, description: 'Texte en anglais. L''interface affiche plutôt la traduction de `key` (avec `params`) ; sans `key` (erreur technique), ce texte tel quel.' }
             details:
               description: 'Pour `VALIDATION_ERROR` : liste `{ path, message }` des champs refusés.'
 
+    ApiMessageKey:
+      type: string
+      description: >-
+        Clé d'un message connu (`domaine.nom`), présente sur toute erreur prévue. L'interface la traduit dans sa
+        langue ; le champ `message` qui l'accompagne en donne le texte anglais.
+      enum:
+        - common.invalidData
+        - common.invalidJson
+        - common.payloadTooLarge
+        - common.internalError
+        - common.notFound
+        - common.unauthenticated
+        - common.csrfHeaderMissing
+        - common.maintenance
+        - common.emptyFile
+        - auth.tooManyAttempts
+        - auth.invalidCredentials
+        - auth.invalidCurrentPassword
+        - auth.recoveryPhraseInvalid
+        - auth.setupRequired
+        - setup.alreadyDone
+        - backups.busy
+        - backups.fileNotFound
+        - backups.notFound
+        - backups.writing
+        - backups.tooLarge
+        - backups.receiveFailed
+        - restore.busy
+        - restore.confirmationMismatch
+        - restore.notFound
+        - restore.importRunning
+        - restore.backupRunning
+        - restore.unreadable
+        - restore.notJellyfinStat
+        - restore.newerVersion
+        - restore.safetyBackupFailed
+        - restore.rollbackFailed
+        - historyImport.firstLaunchOnly
+        - historyImport.busy
+        - exclusions.unknownIds
+        - history.sessionNotFound
+        - history.sessionPlaying
+        - images.jellyfinUnavailable
+        - images.notFound
+        - imports.busy
+        - imports.uploadTooLarge
+        - imports.exportTooLarge
+        - imports.wrongContentType
+        - imports.notFound
+        - imports.unreadable
+        - imports.simulationUnavailable
+        - items.notFound
+        - items.seriesNotFound
+        - merge.targetNotFound
+        - merge.notMergeableType
+        - merge.stillInJellyfin
+        - merge.sameTypeRequired
+        - merge.targetMustExist
+        - jellyfin.notConfigured
+        - jellyfin.apiKeyMissing
+        - jellyfin.apiKeyRequired
+        - jellyfin.apiKeyUnreadable
+        - jellyfin.unreachable
+        - jellyfin.httpError
+        - jellyfin.apiKeyRejected
+        - jellyfin.notFound
+        - jellyfin.unexpectedStatus
+        - jellyfin.unreadableResponse
+        - jellyfin.unexpectedFormat
+        - jellyfin.imageTooLarge
+        - jellyfinTest.invalidApiKey
+        - jellyfinTest.unavailable
+        - jellyfinTest.unexpectedResponse
+        - stats.tooManyPeriods
+        - stats.fromAfterTo
+        - stats.sinceAfterEnd
+        - stats.previousFromAfterPreviousTo
+        - users.notFound
+        - libraries.notFound
+        - sync.jobBusy
+        - sync.unknownJob
+        - sync.dailyJobInterval
+        - sync.intervalOutOfRange
+        - sync.intervalJobHour
+        - sync.hourOutOfRange
+        - updates.dockerNoSettings
+        - updates.invalidRepository
+        - updates.notConfigured
+        - updates.tokenUnreadable
+        - updates.unknownRepository
+        - updates.unavailable
+        - updates.busy
+        - updates.noUpdate
+        - updates.notInstallable
+        - github.unauthorized
+        - github.rateLimited
+        - github.notFound
+        - github.unexpectedStatus
+        - github.unreachable
+        - github.noTag
+        - github.invalidRedirect
+        - github.assetTooLarge
+        - github.archiveTooLarge
+        - install.done
+        - install.alreadyRunning
+        - install.versionPresent
+        - install.archiveMismatch
+        - install.nodeMissing
+        - install.sharedEnvMissing
+        - install.nodeVersionMissing
+        - install.rolledBack
+        - install.failedWithCode
+        - install.badSignature
+        - install.checksumUnreadable
+        - install.checksumMismatch
+        - install.failed
+        - install.timeout
+        - jellyfinTest.unsupportedVersion
+        - realtime.stopped
+        - realtime.demo
+        - realtime.websocket
+        - realtime.pollingNoWebsocket
+        - realtime.pollingAfterFailures
+    ApiMessageParams:
+      type: object
+      description: 'Valeurs à insérer dans le message de `key` (par exemple `{ minutes: 15 }`).'
+      additionalProperties: { type: [string, number] }
     HealthResponse:
       type: object
       required: [status]
@@ -2719,7 +2848,10 @@ components:
         version: { type: string }
         startedAt: { type: string, format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }
-        message: { type: [string, 'null'], description: Explication en cas d'échec. }
+        message: { type: [string, 'null'], description: "Explication en cas d'échec (en anglais)." }
+        messageKey: { $ref: '#/components/schemas/ApiMessageKey' }
+        messageParams: { $ref: '#/components/schemas/ApiMessageParams' }
+        exitCode: { type: integer, description: "Code de sortie du script d'installation, s'il s'est terminé." }
         logTail: { type: array, items: { type: string }, description: Dernières lignes du journal de l'installation (échec seulement). }
     UpdateStatusResponse:
       type: object
@@ -2735,7 +2867,9 @@ components:
         repositoryDetected: { type: boolean, description: "Dépôt inscrit par GitHub dans l'archive de la version installée (sinon, saisi)." }
         hasToken: { type: boolean }
         lastCheckAt: { type: [string, 'null'], format: date-time }
-        lastError: { type: [string, 'null'] }
+        lastError: { type: [string, 'null'], description: 'Dernière erreur de la vérification (en anglais).' }
+        lastErrorKey: { $ref: '#/components/schemas/ApiMessageKey', description: 'Clé de cette erreur ; absente pour une erreur technique.' }
+        lastErrorParams: { $ref: '#/components/schemas/ApiMessageParams' }
         latest:
           oneOf:
             - type: 'null'
@@ -2842,7 +2976,16 @@ components:
               properties:
                 supported: { type: boolean, description: Version 10.10 ou plus récente. }
                 sessionsWebSocket: { type: boolean, description: WebSocket des sessions disponible (10.11 ou plus récente). }
-            warnings: { type: array, items: { type: string } }
+            warnings: { type: array, items: { type: string }, description: 'Avertissements en anglais.' }
+            warningDetails:
+              type: array
+              description: Clé de chaque avertissement, dans l'ordre de `warnings`.
+              items:
+                type: object
+                required: [key]
+                properties:
+                  key: { $ref: '#/components/schemas/ApiMessageKey' }
+                  params: { $ref: '#/components/schemas/ApiMessageParams' }
         - type: object
           required: [ok, error]
           properties:
@@ -2854,7 +2997,8 @@ components:
                 code:
                   type: string
                   enum: [JELLYFIN_INVALID_API_KEY, JELLYFIN_UNAVAILABLE, JELLYFIN_UNEXPECTED_RESPONSE, JELLYFIN_NOT_CONFIGURED, JELLYFIN_API_KEY_MISSING, JELLYFIN_API_KEY_UNREADABLE]
-                message: { type: string }
+                key: { $ref: '#/components/schemas/ApiMessageKey' }
+                message: { type: string, description: En anglais. }
 
     StatsSettings:
       type: object
@@ -3050,7 +3194,9 @@ components:
             mode: { type: string, enum: [idle, websocket, polling] }
             connected: { type: boolean }
             lastSnapshotAt: { type: [string, 'null'], format: date-time }
-            detail: { type: [string, 'null'] }
+            detail: { type: [string, 'null'], description: "Explication de l'état, en anglais." }
+            detailKey: { $ref: '#/components/schemas/ApiMessageKey' }
+            detailParams: { $ref: '#/components/schemas/ApiMessageParams' }
         sessions: { type: array, items: { $ref: '#/components/schemas/LiveSession' } }
     LiveStatusResponse:
       type: object
@@ -3064,9 +3210,13 @@ components:
             connected: { type: boolean }
             activePlaybacks: { type: integer }
             lastSnapshotAt: { type: [string, 'null'], format: date-time }
-            lastError: { type: [string, 'null'] }
+            lastError: { type: [string, 'null'], description: 'Dernière erreur du suivi, en anglais.' }
+            lastErrorKey: { $ref: '#/components/schemas/ApiMessageKey', description: 'Clé de `lastError` (`jellyfin.*`) ; absente pour une erreur technique.' }
+            lastErrorParams: { $ref: '#/components/schemas/ApiMessageParams' }
             websocketFailures: { type: integer }
-            detail: { type: [string, 'null'] }
+            detail: { type: [string, 'null'], description: "Explication de l'état, en anglais." }
+            detailKey: { $ref: '#/components/schemas/ApiMessageKey', description: 'Clé de `detail` (`realtime.*`), que l''interface traduit.' }
+            detailParams: { $ref: '#/components/schemas/ApiMessageParams' }
         events:
           type: object
           required: [received, inserted, duplicates, rejected, pending, dropped, failedWrites, lastInsertedAt, lastError]
@@ -3285,7 +3435,7 @@ components:
       required: [name, label, enabled, schedule, intervalMinutes, intervalBounds, dailyHour, lastRunAt, nextRunAt, lastStatus, running, queued]
       properties:
         name: { $ref: '#/components/schemas/SyncJobName' }
-        label: { type: string }
+        label: { type: string, description: "En anglais ; l'interface affiche son propre libellé d'après `name`." }
         enabled: { type: boolean, description: 'false : suspendue (lancement manuel toujours possible).' }
         schedule: { type: string, enum: [interval, daily], description: '`interval` : fin + intervalle ; `daily` : chaque jour à `dailyHour`.' }
         intervalMinutes: { type: integer }
@@ -3368,7 +3518,9 @@ components:
         - type: object
           required: [error, safetyBackupId]
           properties:
-            error: { type: [string, 'null'] }
+            error: { type: [string, 'null'], description: 'Cause de l''échec, en anglais.' }
+            errorKey: { $ref: '#/components/schemas/ApiMessageKey', description: 'Clé de `error` (`restore.*`) ; absente pour une erreur technique.' }
+            errorParams: { $ref: '#/components/schemas/ApiMessageParams' }
             safetyBackupId: { type: [string, 'null'], description: 'Sauvegarde de sécurité prise avant la restauration.' }
     HistoryImportStatus:
       type: object
@@ -3525,9 +3677,10 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [mode, fileName, linesRead, totalLines, startedAt]
+              required: [mode, sha256, fileName, linesRead, totalLines, startedAt]
               properties:
                 mode: { type: string, enum: [dry_run, apply] }
+                sha256: { type: string, description: 'Empreinte SHA-256 du fichier, celle renvoyée par POST /imports.' }
                 fileName: { type: string }
                 linesRead: { type: integer }
                 totalLines: { type: [integer, 'null'], description: 'Lignes du fichier : avancement = linesRead / totalLines.' }
@@ -3687,7 +3840,7 @@ components:
       required: [key, label, values]
       properties:
         key: { type: [string, 'null'], description: 'Bibliothèque, type ou utilisateur ; `all` sans regroupement ; null = inconnu.' }
-        label: { type: string }
+        label: { type: string, description: 'Nom de la bibliothèque ou de l''utilisateur ; libellés calculés en anglais (Total, Movies, Shows, Others, Unknown library), que l''interface traduit d''après `key`.' }
         values: { type: array, items: { $ref: '#/components/schemas/StatsCount' }, description: 'Une valeur par période, dans l''ordre de `periods`.' }
     TimeseriesResponse:
       type: object
@@ -3929,7 +4082,8 @@ components:
             required: [id, name, indexNumber, episodes]
             properties:
               id: { type: [string, 'null'] }
-              name: { type: string }
+              name: { type: string, description: 'Nom Jellyfin ; à défaut, nom calculé en anglais (« Season N », « Other episodes »).' }
+              placeholder: { type: string, enum: [season, otherEpisodes], description: 'Présent quand `name` est calculé : l''interface le traduit.' }
               indexNumber: { type: [integer, 'null'] }
               episodes: { type: array, items: { $ref: '#/components/schemas/EpisodeEntry' } }
         progress:

@@ -3,6 +3,9 @@ import type { Logger } from '../../lib/logger.js';
 import type { LocalStateSnapshot } from '../../repositories/local-state.repository.js';
 import type { BackupEntry, BackupService } from './backup-service.js';
 import { runRestore, type MariadbTarget } from './mariadb-tools.js';
+import { MessageError } from '../../lib/message-error.js';
+import { serverMessage } from '../../http/messages.js';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
 
 /**
  * Restauration d'une sauvegarde depuis l'interface, sans arrêter le backend :
@@ -38,6 +41,9 @@ export interface RestoreStatus {
   finishedAt: Date | null;
   rolledBack: boolean;
   error: string | null;
+  /** Clé de l'erreur (traduite par l'interface) ; absente pour une erreur technique. */
+  errorKey?: ApiMessageKey;
+  errorParams?: ApiMessageParams;
   safetyBackupId: string | null;
 }
 
@@ -54,7 +60,7 @@ export interface RestoreServiceDependencies {
   /** Suspend les activités qui écrivent dans la base ; renvoie la fonction qui les reprend. */
   pause: () => Promise<() => Promise<void>>;
   /** Opération incompatible en cours (sauvegarde, import) : message, sinon `null`. */
-  busyReason: () => Promise<string | null>;
+  busyReason: () => Promise<ApiMessageKey | null>;
   logger: Logger;
   now: () => Date;
   /** Rejoue un fichier SQL (substituable dans les tests). */
@@ -67,12 +73,13 @@ export interface RestoreServiceDependencies {
 }
 
 /** Refus avant tout changement : `code` indique la réponse HTTP à donner. */
-export class RestoreRefusedError extends Error {
+export class RestoreRefusedError extends MessageError {
   constructor(
     readonly code: 'not_found' | 'confirmation' | 'busy' | 'incompatible',
-    message: string,
+    key: ApiMessageKey,
+    params?: ApiMessageParams,
   ) {
-    super(message);
+    super(key, params);
     this.name = 'RestoreRefusedError';
   }
 }
@@ -108,18 +115,18 @@ export class RestoreService {
    * Refusée (`RestoreRefusedError`) sans rien modifier si la confirmation, le fichier ou le moment ne conviennent pas.
    */
   async start(id: string, confirm: string, options: RestoreOptions = {}): Promise<void> {
-    if (this.active) throw new RestoreRefusedError('busy', 'Une restauration est déjà en cours.');
+    if (this.active) throw new RestoreRefusedError('busy', 'restore.busy');
     if (confirm !== this.deps.backups.databaseName) {
-      throw new RestoreRefusedError('confirmation', 'Le nom recopié ne correspond pas au nom de la base : rien n’a été modifié.');
+      throw new RestoreRefusedError('confirmation', 'restore.confirmationMismatch');
     }
     const entry = await this.deps.backups.find(id);
     const sql = entry ? await this.deps.backups.fileOf(entry.id, 'sql') : null;
-    if (!entry || !sql) throw new RestoreRefusedError('not_found', 'Sauvegarde introuvable, ou sans fichier SQL.');
+    if (!entry || !sql) throw new RestoreRefusedError('not_found', 'restore.notFound');
     const busy = await this.deps.busyReason();
     if (busy) throw new RestoreRefusedError('busy', busy);
     await this.checkCompatible(sql.path);
     // Vérifié de nouveau : une autre demande a pu commencer pendant la lecture du fichier.
-    if (this.active) throw new RestoreRefusedError('busy', 'Une restauration est déjà en cours.');
+    if (this.active) throw new RestoreRefusedError('busy', 'restore.busy');
 
     this.current = {
       state: 'running',
@@ -132,7 +139,7 @@ export class RestoreService {
       error: null,
       safetyBackupId: null,
     };
-    this.deps.logger.warn({ backup: entry.id }, 'restauration demandée : application en maintenance');
+    this.deps.logger.warn({ backup: entry.id }, 'restore requested: application in maintenance');
     this.task = this.execute(entry, sql.path, options);
   }
 
@@ -142,15 +149,12 @@ export class RestoreService {
     try {
       migrations = await this.deps.backups.migrationsOf(file);
     } catch (error) {
-      throw new RestoreRefusedError('incompatible', `Fichier SQL illisible : ${message(error)}`);
+      throw new RestoreRefusedError('incompatible', 'restore.unreadable', { reason: message(error) });
     }
-    if (!migrations) throw new RestoreRefusedError('incompatible', 'Ce fichier ne contient pas de sauvegarde de Jellyfin Stat.');
+    if (!migrations) throw new RestoreRefusedError('incompatible', 'restore.notJellyfinStat');
     const unknown = migrations.filter((name) => !this.deps.knownMigrations.includes(name));
     if (unknown.length > 0) {
-      throw new RestoreRefusedError(
-        'incompatible',
-        `Sauvegarde faite par une version plus récente de l’application (${unknown.join(', ')}) : mettez l’application à jour avant de la restaurer.`,
-      );
+      throw new RestoreRefusedError('incompatible', 'restore.newerVersion', { migrations: unknown.join(', ') });
     }
   }
 
@@ -164,7 +168,7 @@ export class RestoreService {
         this.update({ safetyBackupId: safety });
       } catch (error) {
         // Rien n'a été modifié : la restauration est simplement abandonnée.
-        this.finish('failed', `Sauvegarde de sécurité impossible, restauration abandonnée : ${message(error)}`);
+        this.finish('failed', { key: 'restore.safetyBackupFailed', params: { reason: message(error) } });
         return;
       }
       try {
@@ -179,7 +183,7 @@ export class RestoreService {
         await this.deps.rebuildStats();
         await options.onSucceeded?.();
         this.finish('succeeded', null);
-        this.deps.logger.warn({ backup: entry.id, safety }, 'restauration terminée');
+        this.deps.logger.warn({ backup: entry.id, safety }, 'restore finished');
       } catch (error) {
         await this.rollback(safety, message(error));
       }
@@ -189,28 +193,25 @@ export class RestoreService {
       try {
         await resume?.();
       } catch (error) {
-        this.deps.logger.error({ err: error }, 'reprise des activités après la restauration impossible');
+        this.deps.logger.error({ err: error }, 'resuming activity after the restore failed');
       }
     }
   }
 
   /** Recharge la sauvegarde de sécurité après un échec. */
   private async rollback(safety: string, cause: string): Promise<void> {
-    this.deps.logger.error({ err: cause, safety }, 'restauration en échec : retour à la sauvegarde de sécurité');
+    this.deps.logger.error({ err: cause, safety }, 'restore failed: rolled back to the safety backup');
     this.update({ step: 'rollback' });
     try {
       const file = await this.deps.backups.fileOf(safety, 'sql');
-      if (!file) throw new Error('fichier de la sauvegarde de sécurité introuvable');
+      if (!file) throw new Error('safety backup file not found');
       await this.restoreSql(this.deps.target, this.deps.backups.openSql(file.path));
       await this.afterLoad();
       // `rolledBack` dit à l'interface que la base est revenue à son état d'avant.
       this.update({ rolledBack: true });
       this.finish('failed', cause);
     } catch (error) {
-      this.finish(
-        'failed',
-        `${cause}. Retour à la sauvegarde de sécurité impossible (${message(error)}) : restaurez-la en ligne de commande avec le fichier ${safety}.sql.gz.`,
-      );
+      this.finish('failed', { key: 'restore.rollbackFailed', params: { cause, reason: message(error), file: `${safety}.sql.gz` } });
     }
   }
 
@@ -221,7 +222,7 @@ export class RestoreService {
   }
 
   private localState(): NonNullable<RestoreServiceDependencies['localState']> {
-    if (!this.deps.localState) throw new Error('état local indisponible : option keepLocalState impossible');
+    if (!this.deps.localState) throw new Error('local state unavailable: keepLocalState option not possible');
     return this.deps.localState;
   }
 
@@ -229,7 +230,12 @@ export class RestoreService {
     if (this.current) this.current = { ...this.current, ...patch };
   }
 
-  private finish(state: 'succeeded' | 'failed', error: string | null): void {
-    this.update({ state, error, finishedAt: this.deps.now(), ...(state === 'succeeded' ? { step: null } : {}) });
+  /** Fin de l'opération ; une erreur connue garde sa clé, traduite par l'interface. */
+  private finish(state: 'succeeded' | 'failed', error: string | null | { key: ApiMessageKey; params: ApiMessageParams }): void {
+    const fields =
+      error === null || typeof error === 'string'
+        ? { error, errorKey: undefined, errorParams: undefined }
+        : { error: serverMessage(error.key, error.params), errorKey: error.key, errorParams: error.params };
+    this.update({ state, ...fields, finishedAt: this.deps.now(), ...(state === 'succeeded' ? { step: null } : {}) });
   }
 }

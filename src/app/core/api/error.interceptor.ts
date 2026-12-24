@@ -22,7 +22,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         } else if (error.status === 503 && apiErrorCode(error) === 'MAINTENANCE') {
           // Restauration en cours : la fenêtre de restauration informe déjà ; pas de notification par appel.
         } else if (!req.context.get(SILENT_ERRORS)) {
-          messages.add({ severity: 'error', summary: 'Erreur', detail: apiErrorMessage(error), life: 6000 });
+          messages.add({ severity: 'error', summary: $localize`Erreur`, detail: apiErrorMessage(error), life: 6000 });
         }
       }
       return throwError(() => error);

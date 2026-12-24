@@ -1,3 +1,4 @@
+import { activeLocale } from '../i18n/active-language';
 import type { StatsGranularity, StatsPeriodDto } from '@contracts';
 import type { PeriodRange } from '../../interfaces/period-range';
 import type { ReportFilters } from '../../interfaces/report-filters';
@@ -58,7 +59,13 @@ export function availableGranularities(range: PeriodRange, firstDate: string | n
 }
 
 /** Libellés du réglage « Barres ». */
-export const BAR_LABELS: Record<StatsGranularity, string> = { hour: 'Heures', day: 'Jours', week: 'Semaines', month: 'Mois', year: 'Années' };
+export const BAR_LABELS: Record<StatsGranularity, string> = {
+  hour: $localize`Heures`,
+  day: $localize`Jours`,
+  week: $localize`Semaines`,
+  month: $localize`Mois`,
+  year: $localize`Années`,
+};
 
 /** Bornes du réglage « Barres » de Rapports : découpage automatique et découpages proposés. */
 const AUTO_MAX_BARS = 50;
@@ -113,19 +120,21 @@ export function autoGranularity(range: PeriodRange, firstDate: string | null, to
   return availableGranularities(range, firstDate, today).find((granularity) => barCount(from, to, granularity) <= max(granularity)) ?? 'year';
 }
 
-const MONTHS =['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+/** Mois abrégé de la langue de l'interface (« nov. » en français, « Nov » en anglais). */
+const MONTH_LABEL = new Intl.DateTimeFormat(activeLocale(), { month: 'short' });
+const monthLabel = (month: number) => MONTH_LABEL.format(new Date(2000, month - 1, 1));
 
 /** Libellé court d'une période de série temporelle (« 13 h », « 23/11 », « S48 », « nov. 2026 », « 2026 »). */
 export function periodLabel(key: string, granularity: StatsGranularity): string {
   switch (granularity) {
     case 'hour':
-      return `${Number(key.slice(11, 13))} h`;
+      return $localize`${Number(key.slice(11, 13))}:hour: h`;
     case 'day':
       return `${key.slice(8, 10)}/${key.slice(5, 7)}`;
     case 'week':
-      return `S${Number(key.slice(6))}`;
+      return $localize`S${Number(key.slice(6))}:week:`;
     case 'month':
-      return `${MONTHS[Number(key.slice(5, 7)) - 1] ?? key.slice(5, 7)} ${key.slice(0, 4)}`;
+      return `${monthLabel(Number(key.slice(5, 7)))} ${key.slice(0, 4)}`;
     case 'year':
       return key;
   }
@@ -135,17 +144,17 @@ export function periodLabel(key: string, granularity: StatsGranularity): string 
 export function periodLongLabel(key: string, granularity: StatsGranularity): string {
   switch (granularity) {
     case 'hour':
-      return `${key.slice(8, 10)}/${key.slice(5, 7)} à ${Number(key.slice(11, 13))} h`;
+      return $localize`${key.slice(8, 10)}:day:/${key.slice(5, 7)}:month: à ${Number(key.slice(11, 13))}:hour: h`;
     case 'day':
       return `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
     case 'week':
-      return `semaine ${Number(key.slice(6))} de ${key.slice(0, 4)}`;
+      return $localize`semaine ${Number(key.slice(6))}:week: de ${key.slice(0, 4)}:year:`;
     default:
       return periodLabel(key, granularity);
   }
 }
 
-const DAY_LABEL = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const DAY_LABEL = new Intl.DateTimeFormat(activeLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Libellé de la barre touchée sur téléphone : « mar. 24 nov. » pour un jour, sinon le libellé complet. */
 export function periodTouchLabel(key: string, granularity: StatsGranularity): string {
@@ -155,12 +164,12 @@ export function periodTouchLabel(key: string, granularity: StatsGranularity): st
 
 /** Période couverte par une réponse de l'API : « Du 18/11/2026 au 17/12/2026 ». */
 export function periodRangeLabel(period: StatsPeriodDto): string {
-  if (period.since) return '24 dernières heures';
+  if (period.since) return $localize`24 dernières heures`;
   const from = period.from ? periodLongLabel(period.from, 'day') : null;
   const to = period.to ? periodLongLabel(period.to, 'day') : null;
-  if (from && to) return from === to ? `Le ${from}` : `Du ${from} au ${to}`;
-  if (from) return `Depuis le ${from}`;
-  return to ? `Jusqu’au ${to}` : 'Toute la période';
+  if (from && to) return from === to ? $localize`Le ${from}:date:` : $localize`Du ${from}:from: au ${to}:to:`;
+  if (from) return $localize`Depuis le ${from}:from:`;
+  return to ? $localize`Jusqu’au ${to}:to:` : $localize`Toute la période`;
 }
 
 /** Adresse d'une image de média relayée par le backend (`tag` absent : cache d'une heure). */

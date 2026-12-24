@@ -108,10 +108,10 @@ export function computeEventUid(event: RawPlaybackEventInput): string {
  * le JSON d'origine. Seuls un type, une source ou une date invalides rendent l'événement inexploitable.
  */
 export function normalizeEvent(event: RawPlaybackEventInput, now: Date): NormalizedPlaybackEvent | { error: string } {
-  if (!(EVENT_TYPES as readonly string[]).includes(event.type)) return { error: `type d'événement inconnu : ${String(event.type)}` };
-  if (!(EVENT_SOURCES as readonly string[]).includes(event.source)) return { error: `source inconnue : ${String(event.source)}` };
+  if (!(EVENT_TYPES as readonly string[]).includes(event.type)) return { error: `unknown event type: ${String(event.type)}` };
+  if (!(EVENT_SOURCES as readonly string[]).includes(event.source)) return { error: `unknown event source: ${String(event.source)}` };
   if (!(event.occurredAt instanceof Date) || Number.isNaN(event.occurredAt.getTime())) {
-    return { error: "date de l'événement invalide" };
+    return { error: "invalid event date" };
   }
   const position = event.positionTicks;
   return {

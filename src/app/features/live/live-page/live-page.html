@@ -1,12 +1,12 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6 min-h-[2.625rem]">
-  <h1 class="text-2xl font-semibold">En direct</h1>
+  <h1 i18n class="text-2xl font-semibold">En direct</h1>
 </div>
 
 <!-- Annonce le nombre de lectures aux lecteurs d'écran quand il change (texte invisible à l'écran). -->
-<p class="sr-only" aria-live="polite">{{ firstLoad() ? 'Chargement des lectures en cours…' : summary() }}</p>
+<p class="sr-only" aria-live="polite">{{ firstLoad() ? loadingText : summary() }}</p>
 
 @if (failed()) {
-  <p-message severity="error" icon="ti ti-plug-connected-x">
+  <p-message i18n severity="error" icon="ti ti-plug-connected-x">
     Impossible de joindre le serveur. Nouvel essai automatique dans quelques secondes.
   </p-message>
 } @else if (trackingWarning(); as warning) {
@@ -21,7 +21,7 @@
   @if (!failed()) {
     <app-empty-state
       icon="ti ti-broadcast"
-      title="Aucune lecture en cours"
+      title="Aucune lecture en cours" i18n-title
     />
   }
 } @else {

@@ -19,6 +19,7 @@ import {
   seasonSchema,
   userSchema,
 } from './schemas.js';
+import { PLACEHOLDER_NAMES } from '../../lib/placeholder-names.js';
 
 /**
  * Import d'un export JSONL Jellystat vers MariaDB.
@@ -158,7 +159,7 @@ export class JellystatImporter {
     }));
     await repo.addIssues(stored);
     await repo.finishRun(this.report.runId, status, this.report, this.now());
-    this.logger.info({ runId: this.report.runId, mode: this.report.mode, status }, 'import Jellystat terminé');
+    this.logger.info({ runId: this.report.runId, mode: this.report.mode, status }, 'Jellystat import finished');
   }
 
   private counters(table: string): TableCounters {
@@ -464,7 +465,7 @@ export class JellystatImporter {
           type: isEpisode ? 'Episode' : 'Movie',
           series_id: seriesId,
           season_id: seasonId,
-          name: text(row.NowPlayingItemName, 500) || 'Média inconnu',
+          name: text(row.NowPlayingItemName, 500) || PLACEHOLDER_NAMES.media,
           is_placeholder: 1,
           first_seen_at: startedAt,
           last_synced_at: this.importedAt,

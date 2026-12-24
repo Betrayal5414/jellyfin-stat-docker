@@ -151,6 +151,25 @@ describe('carte Sauvegardes', () => {
     expect(await axeViolations(element)).toEqual([]);
   });
 
+  it('traduit l’erreur connue d’une restauration', async () => {
+    const { element } = await render({
+      ...backupList,
+      restore: {
+        state: 'failed',
+        step: 'safety_backup',
+        backupCreatedAt: '2026-11-24T02:00:00.000Z',
+        startedAt: '2026-11-25T10:00:00.000Z',
+        finishedAt: '2026-11-25T10:00:05.000Z',
+        rolledBack: false,
+        error: 'Safety backup failed, restore abandoned: disk full',
+        errorKey: 'restore.safetyBackupFailed',
+        errorParams: { reason: 'disk full' },
+        safetyBackupId: null,
+      },
+    });
+    expect(element.textContent).toContain('Échec de la sauvegarde de sécurité, restauration abandonnée : disk full');
+  });
+
   it('enregistre la conservation et l’heure', async () => {
     const { fixture, element } = await render();
     const component = fixture.componentInstance as unknown as { form: { controls: { retention: { setValue(v: number): void; markAsDirty(): void }; hour: { setValue(v: number): void } } } };

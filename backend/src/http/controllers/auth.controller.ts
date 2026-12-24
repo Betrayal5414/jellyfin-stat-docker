@@ -16,33 +16,30 @@ const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
   newPassword: z
     .string()
-    .min(PASSWORD_MIN_LENGTH, `le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`)
+    .min(PASSWORD_MIN_LENGTH, `the password must contain at least ${PASSWORD_MIN_LENGTH} characters`)
     .max(PASSWORD_MAX_LENGTH),
 });
 
 /** Réponse 429 commune à la connexion, au changement de mot de passe et au premier lancement. */
 export function tooManyAttempts(retryAfterSeconds = 60): HttpError {
-  return new HttpError(
-    429,
-    'TOO_MANY_ATTEMPTS',
-    `Trop de tentatives. Réessayez dans ${Math.ceil(retryAfterSeconds / 60)} minute(s).`,
-    undefined,
-    { 'Retry-After': String(retryAfterSeconds) },
-  );
+  return new HttpError(429, 'TOO_MANY_ATTEMPTS', 'auth.tooManyAttempts', {
+    params: { minutes: Math.ceil(retryAfterSeconds / 60) },
+    headers: { 'Retry-After': String(retryAfterSeconds) },
+  });
 }
 
 /** Erreur HTTP d'une erreur d'authentification (connexion, mot de passe, phrase de secours). */
 export function authHttpError(error: AuthError): HttpError {
   switch (error.code) {
     case 'INVALID_CREDENTIALS':
-      return new HttpError(401, 'INVALID_CREDENTIALS', 'Identifiant ou mot de passe incorrect.');
+      return new HttpError(401, 'INVALID_CREDENTIALS', 'auth.invalidCredentials');
     case 'INVALID_CURRENT_PASSWORD':
       // 403 et non 401 : la session reste valide, seul le mot de passe saisi est faux.
-      return new HttpError(403, 'INVALID_CURRENT_PASSWORD', 'Le mot de passe actuel est incorrect.');
+      return new HttpError(403, 'INVALID_CURRENT_PASSWORD', 'auth.invalidCurrentPassword');
     case 'RECOVERY_PHRASE_INVALID':
-      return new HttpError(403, 'RECOVERY_PHRASE_INVALID', 'Phrase de secours incorrecte.');
+      return new HttpError(403, 'RECOVERY_PHRASE_INVALID', 'auth.recoveryPhraseInvalid');
     case 'SETUP_REQUIRED':
-      return new HttpError(409, 'SETUP_REQUIRED', "Aucun compte n'existe encore : suivez l'assistant de premier lancement.");
+      return new HttpError(409, 'SETUP_REQUIRED', 'auth.setupRequired');
     case 'TOO_MANY_ATTEMPTS':
       return tooManyAttempts(error.retryAfterSeconds);
   }
@@ -63,7 +60,7 @@ export class AuthController {
     try {
       const result = await this.auth.login({
         ...credentials,
-        ip: req.ip ?? 'inconnue',
+        ip: req.ip ?? 'unknown',
         userAgent: req.get('user-agent') ?? null,
       });
       this.cookie.write(res, result.token, this.auth.sessionTtlSeconds);
@@ -88,7 +85,7 @@ export class AuthController {
   changePassword = async (req: Request, res: Response): Promise<void> => {
     const input = changePasswordSchema.parse(req.body);
     try {
-      await this.auth.changePassword({ ...input, context: getAuthContext(res), ip: req.ip ?? 'inconnue' });
+      await this.auth.changePassword({ ...input, context: getAuthContext(res), ip: req.ip ?? 'unknown' });
     } catch (error) {
       throw error instanceof AuthError ? authHttpError(error) : error;
     }

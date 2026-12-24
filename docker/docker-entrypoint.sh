@@ -12,7 +12,7 @@ if [ -z "${APP_SECRET_KEY:-}" ]; then
   if [ ! -s "$KEY_FILE" ]; then
     umask 077
     node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))" > "$KEY_FILE"
-    echo "Clé de chiffrement créée dans $KEY_FILE : gardez le volume /data (sans elle, la clé API Jellyfin enregistrée devient illisible)."
+    echo "Encryption key created in $KEY_FILE: keep the /data volume (without it, the saved Jellyfin API key becomes unreadable)."
   fi
   APP_SECRET_KEY="$(cat "$KEY_FILE")"
   export APP_SECRET_KEY

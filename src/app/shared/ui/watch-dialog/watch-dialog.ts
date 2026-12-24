@@ -1,3 +1,5 @@
+import { activeLocale } from '../../../core/i18n/active-language';
+import { pluralForm } from '../../../core/i18n/plural';
 import { DatePipe, formatDate } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, LOCALE_ID, computed, inject, model, signal } from '@angular/core';
@@ -14,7 +16,7 @@ import type { KeyFigure } from '../../../interfaces/key-figure';
 import type { WatchSegment } from '../../../interfaces/watch-segment';
 import type { WatchedShare } from '../../../interfaces/watched-share';
 import { mediaRoute } from '../../media-route';
-import { TICKS_PER_MS, formatDuration, formatPosition, sessionEpisodeLabel, sessionTitle, sessionWatched } from '../../pipes/format';
+import { DATE_SHORT_TIME_FORMAT, DATE_TIME_FORMAT, SHORT_TIME_FORMAT, TICKS_PER_MS, formatDuration, formatPosition, sessionEpisodeLabel, sessionTitle, sessionWatched } from '../../pipes/format';
 import { DurationPipe } from '../../pipes/format.pipes';
 import { MethodTag } from '../method-tag/method-tag';
 import { Poster } from '../poster/poster';
@@ -113,7 +115,7 @@ export class WatchDialog {
   protected readonly subtitle = computed(() => {
     const first = this.first();
     if (!first) return '';
-    return first.series ? sessionEpisodeLabel(first) || 'Épisode' : 'Film';
+    return first.series ? sessionEpisodeLabel(first) || $localize`Épisode` : $localize`Film`;
   });
   protected readonly imageUrl = computed(() => {
     const first = this.first();
@@ -136,17 +138,19 @@ export class WatchDialog {
   protected readonly gaugeDash = computed(() => `${((this.watched()?.percent ?? 0) / 100) * GAUGE_LENGTH} ${GAUGE_LENGTH}`);
   protected readonly watchedLabel = computed(() => {
     const share = this.watched();
-    return share ? `${share.estimated ? '≈ ' : ''}${share.percent} %` : '—';
+    if (!share) return '—';
+    const percent = $localize`${share.percent}:percent: %`;
+    return share.estimated ? `≈ ${percent}` : percent;
   });
 
   /** Les chiffres autour de la part vue : temps regardé, avant elle ; lectures et pause, après. */
-  protected readonly playFigure = computed<KeyFigure>(() => ({ label: 'Temps regardé', value: formatDuration(this.watch()?.playDurationMs ?? 0) }));
+  protected readonly playFigure = computed<KeyFigure>(() => ({ label: $localize`Temps regardé`, value: formatDuration(this.watch()?.playDurationMs ?? 0) }));
   protected readonly afterFigures = computed<KeyFigure[]>(() => {
     const sessions = this.sessions();
     const pause = sessions.reduce((sum, session) => sum + session.pauseDurationMs, 0);
     return [
-      { label: sessions.length > 1 ? 'Lectures' : 'Lecture', value: sessions.length.toLocaleString('fr-FR') },
-      { label: 'En pause', value: pause > 0 ? formatDuration(pause) : null },
+      { label: pluralForm(sessions.length, { one: $localize`Lecture`, other: $localize`Lectures` }), value: sessions.length.toLocaleString(activeLocale()) },
+      { label: $localize`En pause`, value: pause > 0 ? formatDuration(pause) : null },
     ];
   });
 
@@ -156,13 +160,13 @@ export class WatchDialog {
     const last = this.last();
     if (!watch || !last) return [];
     const tags: { label: string; severity: Severity }[] = [];
-    if (last.state === 'active') tags.push({ label: 'En cours', severity: 'success' });
-    else if (last.state === 'paused') tags.push({ label: 'En pause', severity: 'warn' });
-    else if (watch.completed !== null) tags.push(watch.completed ? { label: 'Terminé', severity: 'success' } : { label: 'Non terminé', severity: 'secondary' });
-    if (watch.sessions.length > 1) tags.push({ label: `Reprise · ${watch.sessions.length} lectures`, severity: 'info' });
-    if (watch.sessions.some((session) => session.isEstimated)) tags.push({ label: 'Estimé', severity: 'info' });
-    if (watch.sessions.every((session) => session.hiddenAt !== null)) tags.push({ label: 'Masqué', severity: 'contrast' });
-    if (last.item.deleted) tags.push({ label: 'Supprimé', severity: 'danger' });
+    if (last.state === 'active') tags.push({ label: $localize`En cours`, severity: 'success' });
+    else if (last.state === 'paused') tags.push({ label: $localize`En pause`, severity: 'warn' });
+    else if (watch.completed !== null) tags.push(watch.completed ? { label: $localize`Terminé`, severity: 'success' } : { label: $localize`Non terminé`, severity: 'secondary' });
+    if (watch.sessions.length > 1) tags.push({ label: $localize`Reprise · ${watch.sessions.length}:count: lectures`, severity: 'info' });
+    if (watch.sessions.some((session) => session.isEstimated)) tags.push({ label: $localize`Estimé`, severity: 'info' });
+    if (watch.sessions.every((session) => session.hiddenAt !== null)) tags.push({ label: $localize`Masqué`, severity: 'contrast' });
+    if (last.item.deleted) tags.push({ label: $localize`Supprimé`, severity: 'danger' });
     return tags;
   });
 
@@ -197,8 +201,13 @@ export class WatchDialog {
     return Math.min(100, ((minutes * 60_000 * TICKS_PER_MS) / runtime) * 100);
   });
   protected readonly friseLabel = computed(() => {
-    const parts = this.spans().map(({ from, to, estimated }) => `${estimated ? 'environ ' : ''}${formatPosition(from)} à ${formatPosition(to)}`);
-    return `Parties regardées : ${parts.join(', puis ')}, sur ${formatPosition(this.runtime())}`;
+    const parts = this.spans().map(({ from, to, estimated }) => {
+      const start = formatPosition(from);
+      const end = formatPosition(to);
+      return estimated ? $localize`environ ${start}:start: à ${end}:end:` : $localize`${start}:start: à ${end}:end:`;
+    });
+    const list = parts.join($localize`, puis `);
+    return $localize`Parties regardées : ${list}:parts:, sur ${formatPosition(this.runtime())}:runtime:`;
   });
 
   protected readonly allHidden = computed(() => this.sessions().length > 0 && this.sessions().every((session) => session.hiddenAt !== null));
@@ -212,8 +221,18 @@ export class WatchDialog {
     return tags;
   }
 
+  protected readonly hideLabel = computed(() => (this.allHidden() ? $localize`Rendre visible` : $localize`Masquer`));
+  protected readonly sessionsHeading = computed(() => pluralForm(this.sessions().length, { one: $localize`Lecture`, other: $localize`Lectures` }));
+
+  /** « 23/11/2026, 21h05 à 22h40 », ou « …, en cours ». */
+  protected sessionTimes(session: PlaybackSessionDto): string {
+    const start = formatDate(session.startedAt, DATE_SHORT_TIME_FORMAT, this.locale);
+    if (!session.endedAt) return $localize`${start}:start:, en cours`;
+    return $localize`${start}:start: à ${formatDate(session.endedAt, SHORT_TIME_FORMAT, this.locale)}:end:`;
+  }
+
   protected detailLabel(session: PlaybackSessionDto): string {
-    return `Détail de la lecture du ${formatDate(session.startedAt, "dd/MM/yyyy 'à' HH:mm", this.locale)}`;
+    return $localize`Détail de la lecture du ${formatDate(session.startedAt, DATE_TIME_FORMAT, this.locale)}:date:`;
   }
 
   protected async toggleHidden(): Promise<void> {
@@ -222,7 +241,7 @@ export class WatchDialog {
 
   protected async remove(): Promise<void> {
     const first = this.first();
-    await this.run(() => this.actions.remove(this.sessions(), first ? `de « ${sessionTitle(first)} » (${first.user.name})` : ''));
+    await this.run(() => this.actions.remove(this.sessions(), first ? $localize`de « ${sessionTitle(first)}:title: » (${first.user.name}:user:)` : ''));
   }
 
   protected close(): void {

@@ -1,7 +1,7 @@
 <article class="card">
   <app-poster [src]="imageUrl()" [blurhash]="media().primaryBlurhash" [highlighted]="hovered()" />
   @if (deleted()) {
-    <p-tag class="card__tag" value="Supprimé" severity="secondary" title="Supprimé de Jellyfin : connu seulement par l’historique" />
+    <p-tag class="card__tag" value="Supprimé" i18n-value severity="secondary" title="Supprimé de Jellyfin : connu seulement par l’historique" i18n-title />
   }
   <h3 class="card__title">
     @if (route(); as link) {

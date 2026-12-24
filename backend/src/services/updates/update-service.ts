@@ -16,6 +16,9 @@ import type { SettingsStore } from '../settings/jellyfin-connection.js';
 import type { GithubRelease, GithubReleasesClient } from './github-releases.js';
 import { END_MARKER, INSTALL_ENTRY, type InstallLauncher } from './install-launcher.js';
 import { isNewer, stripV } from './versions.js';
+import { MessageError } from '../../lib/message-error.js';
+import { SERVER_MESSAGES, serverMessage } from '../../http/messages.js';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
 
 /** Dépôt et jeton (chiffré), saisis dans Paramètres → À propos. */
 export const UPDATES_SETTINGS_KEY = 'updates.github';
@@ -47,6 +50,9 @@ const installSchema = z.object({
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
   message: z.string().nullable(),
+  messageKey: z.string().nullable().optional(),
+  messageParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  exitCode: z.number().optional(),
   logTail: z.array(z.string()),
   log: z.string().nullable(),
 });
@@ -55,6 +61,8 @@ const stateSchema = z
   .object({
     lastCheckAt: z.string().nullable().optional(),
     lastError: z.string().nullable().optional(),
+    lastErrorKey: z.string().nullable().optional(),
+    lastErrorParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     latest: releaseSchema.nullable().optional(),
     install: installSchema.nullable().optional(),
   })
@@ -65,12 +73,12 @@ type StoredInstall = z.infer<typeof installSchema>;
 
 export type UpdateErrorCode = 'unavailable' | 'not_configured' | 'busy' | 'no_update' | 'not_installable';
 
-export class UpdateError extends Error {
+export class UpdateError extends MessageError {
   constructor(
     readonly code: UpdateErrorCode,
-    message: string,
+    key: ApiMessageKey,
   ) {
-    super(message);
+    super(key);
     this.name = 'UpdateError';
   }
 }
@@ -105,34 +113,37 @@ export interface UpdateServiceDeps {
   watchIntervalMs?: number;
 }
 
+/** Clé et valeurs d'un message enregistré, sous les noms de champ du DTO (rien si l'état est ancien, sans clé). */
+function messageFields<K extends string, P extends string>(key: string | null | undefined, params: ApiMessageParams | undefined, keyField: K, paramsField: P) {
+  if (!key || !(key in SERVER_MESSAGES)) return {};
+  return { [keyField]: key as ApiMessageKey, ...(params ? { [paramsField]: params } : {}) } as { [F in K]?: ApiMessageKey } & { [F in P]?: ApiMessageParams };
+}
+
 /** Noms des fichiers joints à une Release par GitHub Actions (deploy.yml). */
 export function releaseAssetNames(tag: string) {
   const archive = `release-${tag}.tar.gz`;
   return { archive, checksum: `${archive}.sha256`, signature: `${archive}.sha256.sig` };
 }
 
-/** Message lisible pour un code de sortie de `ssh-entry.sh` ou `install-release.sh`. */
+/** Message d'un code de sortie de `ssh-entry.sh` ou `install-release.sh` (clé traduite par l'interface). */
+export function exitMessageKey(code: number): { key: ApiMessageKey; params?: ApiMessageParams } {
+  const known: Record<number, ApiMessageKey> = {
+    0: 'install.done',
+    3: 'install.alreadyRunning',
+    4: 'install.versionPresent',
+    5: 'install.archiveMismatch',
+    10: 'install.nodeMissing',
+    11: 'install.sharedEnvMissing',
+    12: 'install.nodeVersionMissing',
+    20: 'install.rolledBack',
+  };
+  return known[code] ? { key: known[code] } : { key: 'install.failedWithCode', params: { code } };
+}
+
+/** Texte anglais d'un code de sortie (journaux). */
 export function exitMessage(code: number): string {
-  switch (code) {
-    case 0:
-      return 'Installation terminée.';
-    case 3:
-      return 'Une autre installation était déjà en cours.';
-    case 4:
-      return 'Cette version est déjà présente dans le dossier des versions (installation précédente interrompue ?).';
-    case 5:
-      return "L'archive ne correspond pas à la version attendue.";
-    case 10:
-      return 'Node introuvable sur le serveur (nvm).';
-    case 11:
-      return 'Configuration partagée (shared/.env) introuvable.';
-    case 12:
-      return 'La version de Node demandée par cette version n’est pas installée (voir le journal).';
-    case 20:
-      return 'La nouvelle version ne répondait pas : retour automatique à la version précédente.';
-    default:
-      return `L'installation a échoué (code ${code}) : voir le journal ci-dessous.`;
-  }
+  const { key, params } = exitMessageKey(code);
+  return serverMessage(key, params);
 }
 
 /**
@@ -183,12 +194,12 @@ export class UpdateService {
   }
 
   async saveSettings(input: { repository?: string; token?: string }): Promise<void> {
-    if (this.isDocker) throw new UpdateError('unavailable', 'Installation Docker : aucun réglage à saisir, le dépôt public est inscrit dans l’image.');
+    if (this.isDocker) throw new UpdateError('unavailable', 'updates.dockerNoSettings');
     const current = await this.readSettings();
     // Dépôt connu de la version installée : celui saisi n'est qu'un repli (versions sans cette information).
     const repository = input.repository ?? current?.repository ?? this.deps.detectedRepository ?? '';
     if (!this.deps.detectedRepository && !REPOSITORY_PATTERN.test(repository)) {
-      throw new UpdateError('not_configured', 'Dépôt attendu sous la forme propriétaire/dépôt.');
+      throw new UpdateError('not_configured', 'updates.invalidRepository');
     }
     const tokenEncrypted = input.token ? encryptSecret(input.token, this.deps.secretKey) : current?.tokenEncrypted;
     await this.deps.settings.set(UPDATES_SETTINGS_KEY, {
@@ -197,7 +208,7 @@ export class UpdateService {
       updatedAt: this.now().toISOString(),
     });
     // Nouveau dépôt ou nouveau jeton : la dernière vérification ne vaut plus.
-    await this.writeState({ latest: null, lastError: null, lastCheckAt: null });
+    await this.writeState({ latest: null, lastError: null, lastErrorKey: null, lastErrorParams: undefined, lastCheckAt: null });
   }
 
   private repositoryOf(settings: { repository: string } | null): string | null {
@@ -208,18 +219,18 @@ export class UpdateService {
     const settings = await this.readSettings();
     const repository = this.repositoryOf(settings);
     if (!repository || !settings?.tokenEncrypted) {
-      throw new UpdateError('not_configured', 'Dépôt GitHub ou jeton non renseigné (Paramètres → À propos).');
+      throw new UpdateError('not_configured', 'updates.notConfigured');
     }
     try {
       return { repository, token: decryptSecret(settings.tokenEncrypted, this.deps.secretKey) };
     } catch {
-      throw new UpdateError('not_configured', 'Le jeton enregistré ne peut pas être déchiffré (APP_SECRET_KEY modifiée ?) : saisissez-le à nouveau.');
+      throw new UpdateError('not_configured', 'updates.tokenUnreadable');
     }
   }
 
   /** Installation Docker : dépôt public inscrit dans l'image, lu sans jeton. */
   private publicRepository(): { repository: string; token: null } {
-    if (!this.deps.detectedRepository) throw new UpdateError('not_configured', 'Dépôt des versions inconnu : cette image n’a pas été construite par la publication officielle.');
+    if (!this.deps.detectedRepository) throw new UpdateError('not_configured', 'updates.unknownRepository');
     return { repository: this.deps.detectedRepository, token: null };
   }
 
@@ -229,14 +240,15 @@ export class UpdateService {
     const checkedAt = this.now().toISOString();
     try {
       const latest = await this.deps.client.latest(repository, token);
-      await this.writeState({ latest, lastCheckAt: checkedAt, lastError: null });
+      await this.writeState({ latest, lastCheckAt: checkedAt, lastError: null, lastErrorKey: null, lastErrorParams: undefined });
       if (latest && isNewer(latest.tag, this.deps.currentVersion)) {
-        this.deps.logger.info({ version: stripV(latest.tag) }, 'nouvelle version disponible');
+        this.deps.logger.info({ version: stripV(latest.tag) }, 'new version available');
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.deps.logger.warn({ err: error }, 'vérification des mises à jour impossible');
-      await this.writeState({ lastCheckAt: checkedAt, lastError: message });
+      this.deps.logger.warn({ err: error }, 'update check failed');
+      const keyed = error instanceof MessageError ? { lastErrorKey: error.key, lastErrorParams: error.params } : { lastErrorKey: null, lastErrorParams: undefined };
+      await this.writeState({ lastCheckAt: checkedAt, lastError: message, ...keyed });
     }
   }
 
@@ -260,6 +272,8 @@ export class UpdateService {
       startedAt: install.startedAt,
       finishedAt: install.finishedAt,
       message: install.message,
+      ...messageFields(install.messageKey, install.messageParams, 'messageKey', 'messageParams'),
+      ...(install.exitCode === undefined ? {} : { exitCode: install.exitCode }),
       logTail: install.logTail,
     };
   }
@@ -278,6 +292,7 @@ export class UpdateService {
       hasToken: Boolean(settings?.tokenEncrypted),
       lastCheckAt: state.lastCheckAt ?? null,
       lastError: state.lastError ?? null,
+      ...messageFields(state.lastErrorKey, state.lastErrorParams, 'lastErrorKey', 'lastErrorParams'),
       latest,
       updateAvailable: latest !== null && isNewer(latest.tag, this.deps.currentVersion),
       install: state.install ? this.toInstall(state.install) : null,
@@ -294,12 +309,12 @@ export class UpdateService {
    */
   async startInstall(): Promise<void> {
     const reason = this.unavailableReason();
-    if (reason) throw new UpdateError('unavailable', 'Les mises à jour depuis l’interface ne sont pas possibles sur cette installation.');
+    if (reason) throw new UpdateError('unavailable', 'updates.unavailable');
     const state = await this.readState();
-    if (this.isBusy(state.install) || this.running) throw new UpdateError('busy', 'Une mise à jour est déjà en cours.');
+    if (this.isBusy(state.install) || this.running) throw new UpdateError('busy', 'updates.busy');
     const latest = state.latest;
-    if (!latest || !isNewer(latest.tag, this.deps.currentVersion)) throw new UpdateError('no_update', 'Aucune version plus récente à installer.');
-    if (!this.toRelease(latest).installable) throw new UpdateError('not_installable', "Cette version n'a pas d'archive signée jointe : elle ne peut pas être installée depuis l'interface.");
+    if (!latest || !isNewer(latest.tag, this.deps.currentVersion)) throw new UpdateError('no_update', 'updates.noUpdate');
+    if (!this.toRelease(latest).installable) throw new UpdateError('not_installable', 'updates.notInstallable');
     const credentials = await this.credentials();
     await this.setInstall({ state: 'downloading', tag: latest.tag, startedAt: this.now().toISOString(), finishedAt: null, message: null, logTail: [], log: null });
     this.running = this.runInstall(latest, credentials).finally(() => {
@@ -307,9 +322,19 @@ export class UpdateService {
     });
   }
 
-  private async fail(install: StoredInstall, message: string, logTail: string[] = []): Promise<void> {
-    this.deps.logger.warn({ version: install.tag, message }, 'mise à jour échouée');
-    await this.setInstall({ ...install, state: 'failed', finishedAt: this.now().toISOString(), message, logTail });
+  private async fail(install: StoredInstall, failure: { key: ApiMessageKey; params?: ApiMessageParams; exitCode?: number }, logTail: string[] = []): Promise<void> {
+    const message = serverMessage(failure.key, failure.params);
+    this.deps.logger.warn({ version: install.tag, message }, 'update failed');
+    await this.setInstall({
+      ...install,
+      state: 'failed',
+      finishedAt: this.now().toISOString(),
+      message,
+      messageKey: failure.key,
+      messageParams: failure.params,
+      ...(failure.exitCode === undefined ? {} : { exitCode: failure.exitCode }),
+      logTail,
+    });
   }
 
   private async runInstall(latest: GithubRelease, { repository, token }: { repository: string; token: string }): Promise<void> {
@@ -328,12 +353,12 @@ export class UpdateService {
       install = { ...install, state: 'verifying' };
       await this.setInstall(install);
       if (!verify(null, checksum, createPublicKey(this.deps.publicKeyPem), signature)) {
-        await this.fail(install, "Signature invalide : l'archive n'a pas été publiée avec la clé de signature attendue. Rien n'a été installé.");
+        await this.fail(install, { key: 'install.badSignature' });
         return;
       }
       const expected = /^([a-f0-9]{64})\s+\*?(\S+)\s*$/m.exec(checksum.toString('utf8'));
       if (!expected || expected[2] !== names.archive) {
-        await this.fail(install, "Fichier d'empreinte illisible. Rien n'a été installé.");
+        await this.fail(install, { key: 'install.checksumUnreadable' });
         return;
       }
 
@@ -345,7 +370,7 @@ export class UpdateService {
       install = { ...install, state: 'verifying' };
       await this.setInstall(install);
       if (downloaded.sha256 !== expected[1]) {
-        await this.fail(install, "L'archive téléchargée ne correspond pas à son empreinte signée (fichier abîmé ?). Rien n'a été installé.");
+        await this.fail(install, { key: 'install.checksumMismatch' });
         return;
       }
 
@@ -353,12 +378,17 @@ export class UpdateService {
       const log = join(dir, `installation-${latest.tag}.log`);
       install = { ...install, state: 'installing', log };
       await this.setInstall(install);
-      this.deps.logger.info({ version: latest.tag }, 'mise à jour : installation lancée');
+      this.deps.logger.info({ version: latest.tag }, 'update: installation started');
       await this.deps.launcher({ entry: join(appHome, INSTALL_ENTRY), tag: latest.tag, archive: archivePath, log });
       this.watch();
     } catch (error) {
+      // Erreur connue (GitHub…) : sa clé, traduite par l'interface ; sinon le message tel quel.
+      if (error instanceof MessageError) {
+        await this.fail(install, { key: error.key, params: error.params });
+        return;
+      }
       const message = error instanceof Error ? error.message : String(error);
-      await this.fail(install, `${message} Rien n'a été installé.`);
+      await this.fail(install, { key: 'install.failed', params: { reason: message } });
     }
   }
 
@@ -371,8 +401,8 @@ export class UpdateService {
     const install = state.install;
     if (!install || install.state !== 'installing') return;
     if (stripV(install.tag) === stripV(this.deps.currentVersion)) {
-      await this.setInstall({ ...install, state: 'succeeded', finishedAt: this.now().toISOString(), message: exitMessage(0), logTail: [] });
-      this.deps.logger.info({ version: install.tag }, 'mise à jour installée');
+      await this.setInstall({ ...install, state: 'succeeded', finishedAt: this.now().toISOString(), message: exitMessage(0), messageKey: 'install.done', exitCode: 0, logTail: [] });
+      this.deps.logger.info({ version: install.tag }, 'update installed');
       await this.cleanDownloads();
       return;
     }
@@ -383,11 +413,11 @@ export class UpdateService {
     if (end) {
       const code = Number(end[1]);
       // Code 0 sans changement de version : le redémarrage est imminent, on attend la nouvelle version.
-      if (code !== 0) await this.fail(install, exitMessage(code), tail);
+      if (code !== 0) await this.fail(install, { ...exitMessageKey(code), exitCode: code }, tail);
       return;
     }
     if (this.now().getTime() - new Date(install.startedAt).getTime() > INSTALL_TIMEOUT_MS) {
-      await this.fail(install, "L'installation n'a pas abouti dans le délai prévu : voir le journal ci-dessous.", tail);
+      await this.fail(install, { key: 'install.timeout' }, tail);
     }
   }
 
@@ -407,7 +437,7 @@ export class UpdateService {
           const install = (await this.readState()).install;
           if (!install || install.state !== 'installing') this.stopWatch();
         })
-        .catch((error: unknown) => this.deps.logger.warn({ err: error }, 'suivi de la mise à jour impossible'));
+        .catch((error: unknown) => this.deps.logger.warn({ err: error }, 'following the update failed'));
     }, this.deps.watchIntervalMs ?? 5_000);
     this.watchTimer.unref();
   }
@@ -425,7 +455,7 @@ export class UpdateService {
     if (this.deps.appEnv !== 'production' || this.deps.dataSource === 'demo') return;
     const run = () =>
       void this.check().catch((error: unknown) => {
-        if (!(error instanceof UpdateError)) this.deps.logger.warn({ err: error }, 'vérification des mises à jour impossible');
+        if (!(error instanceof UpdateError)) this.deps.logger.warn({ err: error }, 'update check failed');
       });
     this.firstTimer = setTimeout(run, this.deps.firstCheckDelayMs ?? 60_000);
     this.firstTimer.unref();

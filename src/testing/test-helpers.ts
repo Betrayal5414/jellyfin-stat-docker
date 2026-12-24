@@ -1,15 +1,15 @@
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService, type Translation } from '@openng/optimus-ui/api';
 import { provideOptimus } from '@openng/optimus-ui/config';
 import axe from 'axe-core';
 import { OPTIMUS_FR } from '../app/core/i18n/optimus-fr';
 import { AppPreset } from '../app/core/theme/preset';
 
 /** Configuration d'Optimus identique à l'application (thème, textes français, notifications, confirmations). */
-export function provideTestOptimus(): (Provider | EnvironmentProviders)[] {
+export function provideTestOptimus(translation: Translation = OPTIMUS_FR): (Provider | EnvironmentProviders)[] {
   return [
-    provideOptimus({ theme: { preset: AppPreset, options: { darkModeSelector: '.app-dark' } }, translation: OPTIMUS_FR }),
+    provideOptimus({ theme: { preset: AppPreset, options: { darkModeSelector: '.app-dark' } }, translation }),
     MessageService,
     ConfirmationService,
   ];

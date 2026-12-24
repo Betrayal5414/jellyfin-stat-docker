@@ -8,6 +8,7 @@ import { RadioButton } from '@openng/optimus-ui/radiobutton';
 import { SelectButton } from '@openng/optimus-ui/selectbutton';
 import { Tooltip } from '@openng/optimus-ui/tooltip';
 import { confirmDanger } from '../../../core/confirm/confirm-danger';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { CHART_COLOR_MODES } from '../../../core/theme/chart-palettes';
 import { CHART_SHAPES } from '../../../core/theme/chart-shapes';
 import { SHARE_STYLES } from '../../../core/theme/share-styles';
@@ -28,12 +29,12 @@ import { SelectionPill } from '../../../shared/ui/selection-pill/selection-pill'
 const HOUR_MS = 3_600_000;
 /** Répartition d'exemple de l'aperçu : six bibliothèques, en heures et en visionnages. */
 const SAMPLE_LIBRARIES: readonly [string, number, number][] = [
-  ['Films', 34, 120],
-  ['Séries', 28, 210],
-  ['Animation', 14, 64],
-  ['Documentaires', 10, 22],
-  ['Concerts', 8, 9],
-  ['Sport', 6, 14],
+  [$localize`Films`, 34, 120],
+  [$localize`Séries`, 28, 210],
+  [$localize`Animation`, 14, 64],
+  [$localize`Documentaires`, 10, 22],
+  [$localize`Concerts`, 8, 9],
+  [$localize`Sport`, 6, 14],
 ];
 
 function sampleShares(measure: ShareMeasure): ShareEntry[] {
@@ -62,6 +63,8 @@ function sampleShares(measure: ShareMeasure): ShareEntry[] {
 })
 export class AppearanceSettings {
   protected readonly theme = inject(ThemeService);
+  protected readonly language = inject(LanguageService);
+  protected readonly languages = [...this.language.options];
   private readonly confirmation = inject(ConfirmationService);
   protected readonly sampleShares = computed(() => sampleShares(this.theme.shareMeasure()));
   protected readonly modes = [...THEME_MODES];
@@ -69,8 +72,8 @@ export class AppearanceSettings {
   protected readonly shapes = [...CHART_SHAPES];
   protected readonly shareStyles = [...SHARE_STYLES];
   protected readonly measures: { label: string; value: ShareMeasure }[] = [
-    { label: 'Temps', value: 'time' },
-    { label: 'Nombre', value: 'count' },
+    { label: $localize`Temps`, value: 'time' },
+    { label: $localize`Nombre`, value: 'count' },
   ];
   /** Thèmes proposés dans le menu de la barre haute (étoile allumée). */
   protected readonly menuIds = computed(() => new Set(this.theme.menuThemes()));
@@ -80,8 +83,8 @@ export class AppearanceSettings {
   protected readonly listOptions = computed(() => {
     const saved = this.theme.customThemes().length;
     return [
-      { label: `Thèmes - ${this.theme.entries().length - saved}`, value: 'all' },
-      { label: `Enregistrés - ${saved}`, value: 'saved' },
+      { label: $localize`Thèmes - ${this.theme.entries().length - saved}:count:`, value: 'all' },
+      { label: $localize`Enregistrés - ${saved}:count:`, value: 'saved' },
     ];
   });
   protected readonly shown = computed<readonly ThemeEntry[]>(() =>
@@ -90,11 +93,22 @@ export class AppearanceSettings {
 
   /** Fenêtre du nom : enregistrer les couleurs en cours, ou renommer un thème enregistré. */
   protected readonly naming = signal<{ kind: 'create' } | { kind: 'rename'; theme: UiTheme } | null>(null);
-  protected readonly namingHeader = computed(() => (this.naming()?.kind === 'rename' ? 'Renommer le thème' : 'Enregistrer comme thème'));
+  protected readonly namingHeader = computed(() => (this.naming()?.kind === 'rename' ? $localize`Renommer le thème` : $localize`Enregistrer comme thème`));
   protected readonly namingInitial = computed(() => {
     const naming = this.naming();
     return naming?.kind === 'rename' ? naming.theme.name : '';
   });
+
+  protected readonly addToMenu = $localize`Proposer dans le menu`;
+  protected readonly removeFromMenu = $localize`Retirer du menu`;
+  protected readonly renameLabel = $localize`Renommer`;
+  protected readonly saveLabel = $localize`Enregistrer`;
+  protected actionsLabel(name: string): string {
+    return $localize`Actions sur le thème ${name}:name:`;
+  }
+  protected menuLabel(name: string): string {
+    return $localize`${name}:name: dans le menu`;
+  }
 
   /** Menu ⋮ d'un thème enregistré (un seul menu pour toutes les vignettes). */
   protected readonly menuItems = signal<MenuItem[]>([]);
@@ -105,9 +119,9 @@ export class AppearanceSettings {
     const item = this.theme.customThemes().find((custom) => custom.id === entry.id);
     if (!item) return;
     this.menuItems.set([
-      { label: 'Renommer…', icon: 'ti ti-pencil', command: () => this.naming.set({ kind: 'rename', theme: item }) },
+      { label: $localize`Renommer…`, icon: 'ti ti-pencil', command: () => this.naming.set({ kind: 'rename', theme: item }) },
       { separator: true },
-      { label: 'Supprimer', icon: 'ti ti-trash', command: () => void this.remove(item) },
+      { label: $localize`Supprimer`, icon: 'ti ti-trash', command: () => void this.remove(item) },
     ]);
     this.pendingId = item.id;
     menu.toggle(event);
@@ -120,7 +134,7 @@ export class AppearanceSettings {
   }
 
   private async remove(item: UiTheme): Promise<void> {
-    const message = `Le thème « ${item.name} » sera retiré de la liste et du menu. Les couleurs affichées ne changent pas.`;
-    if (await confirmDanger(this.confirmation, 'Supprimer ce thème ?', message)) this.theme.deleteCustomTheme(item.id);
+    const message = $localize`Le thème « ${item.name}:name: » sera retiré de la liste et du menu. Les couleurs affichées ne changent pas.`;
+    if (await confirmDanger(this.confirmation, $localize`Supprimer ce thème ?`, message)) this.theme.deleteCustomTheme(item.id);
   }
 }

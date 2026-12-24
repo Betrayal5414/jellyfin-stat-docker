@@ -34,7 +34,7 @@
               <span class="text-sm text-muted-color">
                 {{ subtitle(row.first) }}
                 @if (row.watch.sessions.length > 1) {
-                  · {{ row.watch.sessions.length }} lectures
+                  <ng-container i18n>· {{ row.watch.sessions.length }} lectures</ng-container>
                 }
               </span>
               <span class="flex items-center gap-1.5 text-sm min-w-0">
@@ -61,14 +61,14 @@
                     aria-hidden="true"
                   />
                   <span class="text-right min-w-10 tabular-nums" [class.text-muted-color]="watched.estimated"
-                    >@if (watched.estimated) {<span aria-hidden="true">≈ </span><span class="sr-only">environ </span>}{{ watched.percent }} %@if (row.completed) {<span class="sr-only">, terminé</span>}</span
+                    >@if (watched.estimated) {<span aria-hidden="true">≈ </span><span i18n class="sr-only">environ </span>}{{ watched.percent | percentLabel }}@if (row.completed) {<span i18n class="sr-only">, terminé</span>}</span
                   >
                 </span>
               }
               @if (hasTags(row)) {
                 <span class="flex flex-wrap gap-1 mt-1">
                   @if (row.first.item.deleted) {
-                    <p-tag value="Supprimé" severity="danger" />
+                    <p-tag value="Supprimé" i18n-value severity="danger" />
                   }
                   <app-session-tags [session]="row.tagSource" />
                 </span>
@@ -82,6 +82,6 @@
       }
     </ul>
   } @empty {
-    <p class="py-4">Aucun visionnage ne correspond à ces filtres.</p>
+    <p i18n class="py-4">Aucun visionnage ne correspond à ces filtres.</p>
   }
 }

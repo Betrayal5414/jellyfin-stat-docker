@@ -10,8 +10,8 @@
   class="mb-6"
   role="region"
   aria-labelledby="titre-top"
-  header="Les plus regardés"
-  subheader="Sur la période choisie"
+  header="Les plus regardés" i18n-header
+  subheader="Sur la période choisie" i18n-subheader
   [pt]="{ title: { id: 'titre-top', role: 'heading', 'aria-level': 2 } }"
 >
   @if (top.isLoading()) {
@@ -22,7 +22,7 @@
       }
     </div>
   } @else if (topItems().length === 0) {
-    <p class="py-4 text-center text-muted-color">Aucun visionnage sur cette période.</p>
+    <p i18n class="py-4 text-center text-muted-color">Aucun visionnage sur cette période.</p>
   } @else {
     <!-- Autant d'affiches par page que la largeur en permet (deux au moins sur un téléphone).
          flex-grow 0 : avec moins d'affiches que la place n'en permet, chacune garde la largeur d'une
@@ -35,7 +35,7 @@
       [pt]="{ item: { style: { 'flex-grow': '0' } } }"
       [prevButtonProps]="prevButtonProps"
       [nextButtonProps]="nextButtonProps"
-      aria-label="Carrousel des plus regardés"
+      aria-label="Carrousel des plus regardés" i18n-aria-label
     >
       <ng-template #item let-entry>
         <div class="slide">
@@ -50,7 +50,7 @@
 <p-card
   role="region"
   aria-labelledby="titre-catalogue"
-  header="Catalogue"
+  header="Catalogue" i18n-header
   [pt]="{ title: { id: 'titre-catalogue', role: 'heading', 'aria-level': 2 } }"
 >
   <div class="toolbar">
@@ -62,15 +62,15 @@
         type="search"
         [ngModel]="searchText()"
         (ngModelChange)="searchText.set($event)"
-        placeholder="Rechercher un titre"
-        [attr.aria-label]="isSeries() ? 'Rechercher une série' : 'Rechercher un film'"
+        placeholder="Rechercher un titre" i18n-placeholder
+        [attr.aria-label]="isSeries() ? text.searchShow : text.searchFilm"
         maxlength="100"
       />
     </p-iconfield>
-    <p-select [options]="sortOptions" optionLabel="label" optionValue="value" [ngModel]="sort()" (ngModelChange)="sort.set($event)" ariaLabel="Trier par" />
+    <p-select [options]="sortOptions" optionLabel="label" optionValue="value" [ngModel]="sort()" (ngModelChange)="sort.set($event)" ariaLabel="Trier par" i18n-ariaLabel />
     <div class="toolbar__deleted">
       <p-toggleswitch inputId="medias-supprimes" [ngModel]="includeDeleted()" (ngModelChange)="includeDeleted.set($event)" />
-      <label for="medias-supprimes">Afficher les médias supprimés</label>
+      <label i18n for="medias-supprimes">Afficher les médias supprimés</label>
     </div>
   </div>
 

@@ -10,21 +10,21 @@
 
 <ng-template #content>
   @if (loading()) {
-    <span class="sr-only">Chargement</span>
+    <span i18n class="sr-only">Chargement</span>
   }
   <div class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[auto_1fr_1fr_1fr]">
     <div class="flex items-center gap-5 pb-4 border-b border-surface sm:col-span-3 xl:col-span-1 xl:pb-0 xl:pr-6 xl:border-b-0">
       @if (loading()) {
         <p-skeleton shape="circle" size="5.25rem" />
       } @else {
-        <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="completedPercent() + ' % des visionnages terminés'">
+        <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="ringLabel()">
           <svg class="completion-ring size-full" viewBox="0 0 64 64" aria-hidden="true">
             <circle class="completion-ring__track" cx="32" cy="32" r="26" />
             @if (completedPercent() > 0) {
               <circle class="completion-ring__value" cx="32" cy="32" r="26" [attr.stroke-dasharray]="ringDash()" />
             }
           </svg>
-          <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ completedPercent() }} %</span>
+          <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ completedPercent() | percentLabel }}</span>
         </div>
       }
       <div class="flex flex-col min-w-0 gap-1">

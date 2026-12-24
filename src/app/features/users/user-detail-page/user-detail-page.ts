@@ -40,11 +40,13 @@ import { HistoryState, defaultHistoryFilters } from '../../history/history-state
 import { USERS_LIBRARY_KEY, USERS_PERIOD_KEY } from '../users-page/users-page';
 import { UserTags } from '../user-tags/user-tags';
 import { reloadOnSessionChanges } from '../../../core/history/session-actions';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 
-const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres' };
-const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: 'Aujourd’hui', last7Days: '7 derniers jours', last30Days: '30 derniers jours', all: 'Depuis toujours' };
+const MEDIA_TYPE_LABELS: Record<string, string> = { Movie: $localize`Films`, Episode: $localize`Séries`, Other: $localize`Autres` };
+const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: $localize`Aujourd’hui`, last7Days: $localize`7 derniers jours`, last30Days: $localize`30 derniers jours`, all: $localize`Depuis toujours` };
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /**
  * Fiche d'un utilisateur (`/utilisateurs/:id`) : chiffres sur la période et rang, activité dans le
@@ -62,6 +64,10 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
   styleUrl: './user-detail-page.css',
 })
 export class UserDetailPage {
+  protected heatmapLabel(user: string): string {
+    return $localize`Visionnages de ${user}:user: par jour et par heure`;
+  }
+
   /** Identifiant Jellyfin de l'utilisateur (paramètre de l'adresse). */
   readonly id = input.required<string>();
   private readonly historyState = inject(HistoryState);
@@ -81,7 +87,7 @@ export class UserDetailPage {
   protected readonly error = computed(() => {
     const error = this.profile.error();
     if (!error) return null;
-    return 'status' in error && (error.status === 404 || error.status === 400) ? 'Cet utilisateur n’existe pas ou plus.' : apiErrorMessage(error);
+    return 'status' in error && (error.status === 404 || error.status === 400) ? $localize`Cet utilisateur n’existe pas ou plus.` : apiErrorMessage(error);
   });
 
   private readonly libraryParam = computed((): Record<string, string> => {
@@ -133,7 +139,7 @@ export class UserDetailPage {
       key: window.key,
       label: WINDOW_LABELS[window.key],
       time: formatDuration(window.totalPlayMs),
-      count: plural(window.watchCount, 'visionnage', 'visionnages'),
+      count: plural(window.watchCount, $localize`visionnage`, $localize`visionnages`),
     })),
   );
   protected readonly firstWatchedAt = computed(() => (this.profile.hasValue() ? this.profile.value().totals.firstWatchedAt : null));
@@ -149,11 +155,11 @@ export class UserDetailPage {
   protected readonly rankValue = computed(() => {
     if (!this.ranking.hasValue()) return null;
     const rank = this.entry()?.rank.duration;
-    return rank ? `${formatOrdinal(rank)} sur ${this.ranking.value().activeUserCount}` : '—';
+    return rank ? $localize`${formatOrdinal(rank)}:rank: sur ${this.ranking.value().activeUserCount}:total:` : '—';
   });
   protected readonly rankHint = computed(() => {
     const plays = this.entry()?.rank.plays;
-    return plays ? `par temps · ${formatOrdinal(plays)} en visionnages` : 'Aucun visionnage sur la période';
+    return plays ? $localize`par temps · ${formatOrdinal(plays)}:rank: en visionnages` : $localize`Aucun visionnage sur la période`;
   });
 
   /**
@@ -164,9 +170,9 @@ export class UserDetailPage {
   protected readonly keyFigures = computed<KeyFigure[]>(() => {
     const totals = this.totals();
     return [
-      { label: 'Médias regardés', value: totals?.itemCount.toLocaleString('fr-FR') ?? null, hint: 'Films et épisodes distincts' },
-      { label: 'Dernière lecture', value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : 'Jamais') : null },
-      { label: 'Classement', value: this.rankValue(), hint: this.rankHint(), loading: this.ranking.isLoading() },
+      { label: $localize`Médias regardés`, value: totals?.itemCount.toLocaleString(activeLocale()) ?? null, hint: $localize`Films et épisodes distincts` },
+      { label: $localize`Dernière lecture`, value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : $localize`Jamais`) : null },
+      { label: $localize`Classement`, value: this.rankValue(), hint: this.rankHint(), loading: this.ranking.isLoading() },
     ];
   });
 
@@ -192,7 +198,7 @@ export class UserDetailPage {
   protected readonly libraries = computed<ShareEntry[]>(() =>
     shareEntries(
       (this.overview.hasValue() ? this.overview.value().byLibrary : []).map((entry) => ({
-        label: entry.libraryId === null ? 'Inconnue' : entry.name,
+        label: entry.libraryId === null ? $localize`Inconnue` : entry.name,
         count: entry.watchCount,
         totalPlayMs: entry.totalPlayMs,
         ...(entry.libraryId === null ? { unknown: true } : {}),

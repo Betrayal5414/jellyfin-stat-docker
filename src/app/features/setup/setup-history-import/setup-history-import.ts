@@ -4,7 +4,7 @@ import { Button } from '@openng/optimus-ui/button';
 import { FileUpload, type FileUploadHandlerEvent } from '@openng/optimus-ui/fileupload';
 import { Message } from '@openng/optimus-ui/message';
 import { ProgressBar } from '@openng/optimus-ui/progressbar';
-import { apiErrorMessage } from '../../../core/api/api';
+import { apiErrorMessage, restoreErrorText } from '../../../core/api/api';
 import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
 import { SetupState } from '../../../core/setup/setup-state';
 import type { ProgressStep } from '../../../interfaces/progress-step';
@@ -12,11 +12,12 @@ import { RESTORE_POLL_MS, STEP_CLASSES } from '../../settings/restore-dialog/res
 import { Divider } from '@openng/optimus-ui/divider';
 import { Tag } from '@openng/optimus-ui/tag';
 import { ImportDialog } from '../../settings/import-dialog/import-dialog';
+import { activeLocale } from '../../../core/i18n/active-language';
 
 /** Étapes affichées pendant la reprise. */
-export const HISTORY_IMPORT_STEPS = ['Envoi du fichier', 'Vérification du fichier', 'Chargement des lectures', 'Calcul des statistiques'];
+export const HISTORY_IMPORT_STEPS = [$localize`Envoi du fichier`, $localize`Vérification du fichier`, $localize`Chargement des lectures`, $localize`Calcul des statistiques`];
 
-const STATE_TEXT: Record<ProgressStep['state'], string> = { done: 'terminé', active: 'en cours', failed: 'en échec', todo: 'à venir' };
+const STATE_TEXT: Record<ProgressStep['state'], string> = { done: $localize`terminé`, active: $localize`en cours`, failed: $localize`en échec`, todo: $localize`à venir` };
 
 /** Taille maximale acceptée par le serveur (2 Go). */
 export const MAX_HISTORY_FILE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -44,7 +45,7 @@ export function historyStepIndex(step: RestoreStatusDto['step']): number {
  * Dernière étape de l'assistant (facultative) : importer un historique, reconnu à l'extension du
  * fichier. Un export Jellystat (`.json`, `.jsonl`) ouvre la boîte d'import des paramètres
  * (simulation, récapitulatif, import) ; l'assistant se termine quand elle est fermée après un import
- * réussi. Une sauvegarde de Jellyfin Stat (SQL) reprend l'historique d'une autre installation ; le
+ * réussi. Après un rafraîchissement, la boîte se rattache d'elle-même à l'import en cours. Une sauvegarde de Jellyfin Stat (SQL) reprend l'historique d'une autre installation ; le
  * compte et la connexion Jellyfin restent ceux de l'assistant. Avancement : envoi (barre), vérification (réponse du serveur), puis les étapes
  * de la restauration lues dans `GET /maintenance`. Échec : message, et la base revient à son état
  * d'avant ; l'utilisateur peut réessayer ou passer.
@@ -88,7 +89,7 @@ export class SetupHistoryImport {
       const state = i < current ? 'done' : i === current ? (this.rollingBack() ? 'failed' : 'active') : 'todo';
       return { value: i + 1, label, state, stateText: STATE_TEXT[state] };
     });
-    if (this.rollingBack()) steps.push({ value: steps.length + 1, label: 'Retour à l’état d’avant', state: 'active', stateText: STATE_TEXT.active });
+    if (this.rollingBack()) steps.push({ value: steps.length + 1, label: $localize`Retour à l’état d’avant`, state: 'active', stateText: STATE_TEXT.active });
     return steps;
   });
   protected readonly currentStep = computed(() => this.steps().find((step) => step.state === 'active')?.label ?? '');
@@ -100,7 +101,7 @@ export class SetupHistoryImport {
   });
   protected readonly fileSize = computed(() => {
     const size = this.file()?.size ?? 0;
-    return size >= 1_048_576 ? `${(size / 1_048_576).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo` : `${Math.max(1, Math.round(size / 1024))} ko`;
+    return size >= 1_048_576 ? `${(size / 1_048_576).toLocaleString(activeLocale(), { maximumFractionDigits: 1 })} Mo` : `${Math.max(1, Math.round(size / 1024))} ko`;
   });
 
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
@@ -127,7 +128,7 @@ export class SetupHistoryImport {
     this.error.set(null);
     const kind = historyFileKind(file.name);
     if (kind === null) {
-      this.error.set('Fichier non reconnu : choisissez une sauvegarde de Jellyfin Stat (.sql.gz, .sql) ou un export Jellystat (.json).');
+      this.error.set($localize`Fichier non reconnu : choisissez une sauvegarde de Jellyfin Stat (.sql.gz, .sql) ou un export Jellystat (.json).`);
       return;
     }
     if (kind === 'jellystat') {
@@ -169,10 +170,13 @@ export class SetupHistoryImport {
     this.jellystatImported = true;
   }
 
-  /** Boîte d'import fermée : après un import réussi, l'étape est faite et l'assistant se termine. */
-  protected dialogFileChange(file: File | null): void {
-    this.jellystatFile.set(file);
-    if (!file && this.jellystatImported) void this.skip();
+  /**
+   * Boîte d'import fermée (fichier choisi, ou import repris après un rafraîchissement) : après un
+   * import réussi, l'étape est faite et l'assistant se termine.
+   */
+  protected dialogClosed(): void {
+    this.jellystatFile.set(null);
+    if (this.jellystatImported) void this.skip();
   }
 
   /** Lit l'avancement ; une erreur passagère (réseau) est ignorée, l'appel suivant reprendra. */
@@ -200,12 +204,13 @@ export class SetupHistoryImport {
   private async reportFailure(rolledBack: boolean): Promise<void> {
     let detail: string | null = null;
     try {
-      detail = (await this.setup.historyImportStatus()).restore?.error ?? null;
+      const restore = (await this.setup.historyImportStatus()).restore;
+      detail = restore ? restoreErrorText(restore) : null;
     } catch {
       // Message générique ci-dessous.
     }
-    const cause = detail ? `La reprise a échoué : ${detail}` : 'La reprise a échoué.';
-    this.fail(rolledBack ? `${cause} Rien n’a changé : vous pouvez réessayer ou passer.` : cause);
+    const cause = detail ? $localize`La reprise a échoué : ${detail}:detail:` : $localize`La reprise a échoué.`;
+    this.fail(rolledBack ? `${cause} ${$localize`Rien n’a changé : vous pouvez réessayer ou passer.`}` : cause);
   }
 
   private fail(message: string): void {

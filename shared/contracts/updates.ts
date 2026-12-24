@@ -1,3 +1,4 @@
+import type { ApiMessageKey, ApiMessageParams } from './index.js';
 // --- Mises à jour proposées par l'application (phase 27, décision D15) ----------------------
 
 /**
@@ -32,8 +33,12 @@ export interface UpdateInstallDto {
   version: string;
   startedAt: string;
   finishedAt: string | null;
-  /** Explication en cas d'échec. */
+  /** Explication en cas d'échec (en anglais) ; l'interface préfère la traduction de `messageKey`. */
   message: string | null;
+  messageKey?: ApiMessageKey;
+  messageParams?: ApiMessageParams;
+  /** Code de sortie du script d'installation, s'il s'est terminé. */
+  exitCode?: number;
   /** Dernières lignes du journal de l'installation (échec seulement). */
   logTail: string[];
 }
@@ -52,8 +57,11 @@ export interface UpdateStatusResponse {
   hasToken: boolean;
   /** Date ISO 8601 de la dernière vérification (réussie ou non). */
   lastCheckAt: string | null;
-  /** Erreur de la dernière vérification ; `null` si elle a réussi. */
+  /** Erreur de la dernière vérification (en anglais) ; `null` si elle a réussi. */
   lastError: string | null;
+  /** Clé de cette erreur, absente pour une erreur technique. */
+  lastErrorKey?: ApiMessageKey;
+  lastErrorParams?: ApiMessageParams;
   /** Dernière Release trouvée ; `null` si aucune (ou pas encore vérifié). */
   latest: UpdateReleaseDto | null;
   /** Une version plus récente que celle en service est-elle disponible ? */

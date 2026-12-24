@@ -186,6 +186,14 @@ describe('bilan de la connexion', () => {
     expect(checksSummary(checks)).toEqual({ value: '3 points à vérifier', severity: 'warn' });
   });
 
+  it('traduit la dernière erreur connue du suivi en direct', () => {
+    const checks = connectionChecks({
+      ...facts,
+      live: { ...liveStatus, realtime: { ...liveStatus.realtime, connected: false, mode: 'polling', lastError: 'Jellyfin API key rejected.', lastErrorKey: 'jellyfin.apiKeyRejected' } },
+    });
+    expect(checks.find((check) => check.label === 'Suivi en direct')?.detail).toBe('Clé API refusée par Jellyfin.');
+  });
+
   it('date le dernier événement écrit et le dernier rattrapage', () => {
     const checks = connectionChecks({ ...facts, live: { ...liveStatus, events: { ...liveStatus.events, lastInsertedAt: '2026-11-24T10:00:00.000Z' } } });
     expect(checks[3]).toMatchObject({ state: 'ok', value: dayClock('2026-11-24T10:00:00.000Z') });

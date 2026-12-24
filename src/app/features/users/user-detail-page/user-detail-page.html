@@ -1,11 +1,11 @@
 <a pButton routerLink="/utilisateurs" [text]="true" class="mb-4">
   <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
-  <span pButtonLabel>Retour aux utilisateurs</span>
+  <span i18n pButtonLabel>Retour aux utilisateurs</span>
 </a>
 
 @if (error(); as message) {
-  <h1 class="text-2xl font-semibold">Utilisateur introuvable</h1>
-  <app-empty-state icon="ti ti-user-off" title="Impossible d’afficher cet utilisateur" [message]="message" />
+  <h1 i18n class="text-2xl font-semibold">Utilisateur introuvable</h1>
+  <app-empty-state icon="ti ti-user-off" title="Impossible d’afficher cet utilisateur" i18n-title [message]="message" />
 } @else if (user(); as user) {
   <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div class="identity">
@@ -14,9 +14,9 @@
         <h1 class="text-2xl font-semibold">{{ user.name }}</h1>
         <p class="identity__meta">
           @if (firstWatchedAt(); as first) {
-            Première lecture le {{ first | date: 'd MMMM y' }} · dernière lecture {{ lastWatchedAt() | relativeTime }}
+            <ng-container i18n>Première lecture le {{ first | date: 'd MMMM y' }} · dernière lecture {{ lastWatchedAt() | relativeTime }}</ng-container>
           } @else {
-            Aucun visionnage compté pour l’instant
+            <ng-container i18n>Aucun visionnage compté pour l’instant</ng-container>
           }
         </p>
         <app-user-tags [user]="user" />
@@ -31,7 +31,7 @@
   <p-card
     class="mb-6"
     role="region"
-    aria-label="En bref"
+    aria-label="En bref" i18n-aria-label
   >
     <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
       @for (window of windows(); track window.key) {
@@ -50,8 +50,8 @@
     class="relative mb-6"
     role="region"
     aria-labelledby="titre-activite"
-    header="Activité"
-    subheader="Films et séries"
+    header="Activité" i18n-header
+    subheader="Films et séries" i18n-subheader
     [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
   >
     <app-activity-chart [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
@@ -61,18 +61,18 @@
     class="mb-6"
     role="region"
     aria-labelledby="titre-habitudes"
-    header="Habitudes"
-    subheader="Jour et heure des visionnages, cumulés sur la période"
+    header="Habitudes" i18n-header
+    subheader="Jour et heure des visionnages, cumulés sur la période" i18n-subheader
     [pt]="{ title: { id: 'titre-habitudes', role: 'heading', 'aria-level': 2 } }"
   >
-    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="'Visionnages de ' + user.name + ' par jour et par heure'" />
+    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="heatmapLabel(user.name)" />
   </p-card>
 
   <div class="grid grid-cols-1 gap-6 mb-6 last:mb-0 lg:grid-cols-2">
     <p-card
       role="region"
       aria-labelledby="titre-films"
-      header="Films préférés"
+      header="Films préférés" i18n-header
       [pt]="{ title: { id: 'titre-films', role: 'heading', 'aria-level': 2 } }"
     >
       <app-ranked-media [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
@@ -80,8 +80,8 @@
     <p-card
       role="region"
       aria-labelledby="titre-series"
-      header="Séries préférées"
-      subheader="Épisodes vus"
+      header="Séries préférées" i18n-header
+      subheader="Épisodes vus" i18n-subheader
       [pt]="{ title: { id: 'titre-series', role: 'heading', 'aria-level': 2 } }"
     >
       <app-ranked-media [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
@@ -92,36 +92,36 @@
     <p-card
       role="region"
       aria-labelledby="titre-lectures"
-      header="Dernières lectures"
-      subheader="Sur la période choisie"
+      header="Dernières lectures" i18n-header
+      subheader="Sur la période choisie" i18n-subheader
       [pt]="{ title: { id: 'titre-lectures', role: 'heading', 'aria-level': 2 } }"
     >
-      <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" [showUser]="false" emptyMessage="Aucune lecture sur cette période." />
+      <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" [showUser]="false" emptyMessage="Aucune lecture sur cette période." i18n-emptyMessage />
       <a pButton routerLink="/historique" [outlined]="true" class="mt-4" (click)="openHistory()">
         <i class="ti ti-history" pButtonIcon aria-hidden="true"></i>
-        <span pButtonLabel>Voir son historique</span>
+        <span i18n pButtonLabel>Voir son historique</span>
       </a>
     </p-card>
     <p-card
       role="region"
       aria-labelledby="titre-repartition"
-      header="Répartition"
+      header="Répartition" i18n-header
       [pt]="{ title: { id: 'titre-repartition', role: 'heading', 'aria-level': 2 } }"
     >
       <div class="mb-2 flex items-baseline justify-between gap-3">
-        <h3 class="text-sm font-semibold text-muted-color">Films et séries</h3>
+        <h3 i18n class="text-sm font-semibold text-muted-color">Films et séries</h3>
         <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
       </div>
       <app-share-list [entries]="mediaTypes()" [loading]="overview.isLoading()" />
       @if (library() === null) {
         <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
-          <h3 class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
+          <h3 i18n class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
           <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
         </div>
         <app-share-list [entries]="libraries()" [loading]="overview.isLoading()" />
       }
       <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
-        <h3 class="text-sm font-semibold text-muted-color">Applications</h3>
+        <h3 i18n class="text-sm font-semibold text-muted-color">Applications</h3>
         <span class="text-xs text-muted-color">{{ sessionCaption() }}</span>
       </div>
       <app-share-list [entries]="clientEntries()" [loading]="clients.isLoading()" />
@@ -129,7 +129,7 @@
   </div>
 } @else {
   <div class="grid grid-cols-1 gap-6" aria-live="polite">
-    <span class="sr-only">Chargement de l’utilisateur…</span>
+    <span i18n class="sr-only">Chargement de l’utilisateur…</span>
     <p-skeleton height="6rem" />
     <p-skeleton height="8rem" />
     <p-skeleton height="16rem" />

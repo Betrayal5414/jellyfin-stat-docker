@@ -158,7 +158,7 @@ async function insertWatches(
   shouldStop: () => boolean,
 ): Promise<void> {
   for (const [index, watch] of watches.entries()) {
-    if (index % 200 === 0 && shouldStop()) throw new Error('reconstruction des statistiques interrompue');
+    if (index % 200 === 0 && shouldStop()) throw new Error('statistics rebuild interrupted');
     const result = await trx
       .insertInto('stat_watches')
       .values({

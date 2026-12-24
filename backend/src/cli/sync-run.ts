@@ -13,15 +13,15 @@ import { runCli } from './support.js';
 await runCli(async () => {
   const name = process.argv[2];
   if (!name || !(JOB_NAMES as readonly string[]).includes(name)) {
-    throw new Error(`Tâche attendue : ${JOB_NAMES.join(', ')}.`);
+    throw new Error(`Task expected: ${JOB_NAMES.join(', ')}.`);
   }
   const config = loadConfig();
   const db = createDatabase(config.db);
   try {
     const pending = await getPendingMigrations(db);
-    if (pending.length > 0) throw new Error(`Migrations en attente : ${pending.join(', ')}. Lancer « npm run db:migrate ».`);
+    if (pending.length > 0) throw new Error(`Pending migrations: ${pending.join(', ')}. Run “npm run db:migrate”.`);
     const deps = buildDependencies(config, createLogger({ level: 'warn', appEnv: config.appEnv }), db);
-    console.log(`Tâche ${name} (${config.dataSource}, base ${config.db.name})…`);
+    console.log(`Task ${name} (${config.dataSource}, database ${config.db.name})…`);
     const result = await deps.scheduler.runOnce(name, 'manual');
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== 'success') process.exitCode = 1;

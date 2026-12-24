@@ -58,7 +58,7 @@ function createMigrator<DB>(db: Kysely<DB>): Migrator {
 export async function migrateToLatest<DB>(db: Kysely<DB>): Promise<readonly MigrationResult[]> {
   const { error, results = [] } = await createMigrator(db).migrateToLatest();
   if (error) {
-    throw new MigrationError('Échec des migrations', results, { cause: error });
+    throw new MigrationError('Migrations failed', results, { cause: error });
   }
   return results;
 }
@@ -67,7 +67,7 @@ export async function migrateToLatest<DB>(db: Kysely<DB>): Promise<readonly Migr
 export async function migrateDownToEmpty<DB>(db: Kysely<DB>): Promise<readonly MigrationResult[]> {
   const { error, results = [] } = await createMigrator(db).migrateTo(NO_MIGRATIONS);
   if (error) {
-    throw new MigrationError('Échec de l\'annulation des migrations', results, { cause: error });
+    throw new MigrationError('Migration rollback failed', results, { cause: error });
   }
   return results;
 }

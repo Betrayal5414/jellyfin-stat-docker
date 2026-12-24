@@ -246,7 +246,7 @@ describe('calcul des statistiques', () => {
       byLibrary: [
         { libraryId: L_MOV, name: 'Films', watchCount: 2, totalPlayMs: 201 * MINUTE },
         { libraryId: L_TV, name: 'Séries', watchCount: 2, totalPlayMs: 75 * MINUTE },
-        { libraryId: null, name: 'Bibliothèque inconnue', watchCount: 1, totalPlayMs: 60 * MINUTE },
+        { libraryId: null, name: 'Unknown library', watchCount: 1, totalPlayMs: 60 * MINUTE },
       ],
     });
   });
@@ -407,7 +407,7 @@ describe('API des statistiques', () => {
     expect((await api(`/stats/overview?libraryId=${L_TV}`)).body.byLibrary).toEqual([{ libraryId: L_TV, name: 'Séries', watchCount: 2, totalPlayMs: 75 * MINUTE }]);
     expect((await api(`/stats/overview?userId=${U1}`)).body.byLibrary).toEqual([
       { libraryId: L_MOV, name: 'Films', watchCount: 2, totalPlayMs: 201 * MINUTE },
-      { libraryId: null, name: 'Bibliothèque inconnue', watchCount: 1, totalPlayMs: 60 * MINUTE },
+      { libraryId: null, name: 'Unknown library', watchCount: 1, totalPlayMs: 60 * MINUTE },
     ]);
     expect((await api('/stats/overview?from=2026-11-01&to=2026-11-02')).body.byLibrary).toEqual([]);
   });
@@ -875,8 +875,8 @@ describe('API des statistiques', () => {
     const days = (await api('/stats/timeseries?granularity=day&from=2026-11-19&to=2026-11-23&groupBy=mediaType')).body;
     expect(days.periods).toEqual(['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23']);
     expect(days.series.map((s: { key: string; label: string; values: { watchCount: number }[] }) => [s.key, s.label, s.values.map((v) => v.watchCount)])).toEqual([
-      ['Movie', 'Films', [0, 0, 2, 0, 0]],
-      ['Episode', 'Séries', [0, 0, 0, 0, 2]],
+      ['Movie', 'Movies', [0, 0, 2, 0, 0]],
+      ['Episode', 'Shows', [0, 0, 0, 0, 2]],
     ]);
 
     const weeks = (await api('/stats/timeseries?granularity=week&from=2026-11-09&to=2026-11-23')).body;
@@ -887,7 +887,7 @@ describe('API des statistiques', () => {
     expect(byLibrary.series.map((s: { key: string | null; label: string; values: { watchCount: number }[] }) => [s.key, s.label, s.values[0]?.watchCount])).toEqual([
       [L_MOV, 'Films', 2],
       [L_TV, 'Séries', 2],
-      [null, 'Bibliothèque inconnue', 1],
+      [null, 'Unknown library', 1],
     ]);
 
     const defaults = (await api('/stats/timeseries')).body;
@@ -897,7 +897,7 @@ describe('API des statistiques', () => {
 
     const tooLong = await api('/stats/timeseries?granularity=day&from=2020-01-01&to=2026-11-23');
     expect(tooLong.status).toBe(400);
-    expect(tooLong.body.error.message).toContain('périodes');
+    expect(tooLong.body.error).toMatchObject({ key: 'stats.tooManyPeriods', params: { max: 1000 } });
   });
 
   it('compte les dernières 24 heures glissantes (filtre since) et découpe par heure locale', async () => {

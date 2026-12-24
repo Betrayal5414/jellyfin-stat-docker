@@ -11,7 +11,7 @@ export function requireAuth(auth: AuthService, cookie: SessionCookie): RequestHa
     const result = token ? await auth.authenticate(token) : null;
     if (!token || !result) {
       if (token) cookie.clear(res);
-      throw new HttpError(401, 'UNAUTHENTICATED', 'Authentification requise.');
+      throw new HttpError(401, 'UNAUTHENTICATED', 'common.unauthenticated');
     }
     if (result.renewed) cookie.write(res, token, auth.sessionTtlSeconds);
     setAuthContext(res, result.context);

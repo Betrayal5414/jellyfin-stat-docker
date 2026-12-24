@@ -3,17 +3,17 @@
   [text]="true"
   [rounded]="true"
   severity="secondary"
-  ariaLabel="Apparence"
-  pTooltip="Apparence"
+  ariaLabel="Apparence" i18n-ariaLabel
+  pTooltip="Apparence" i18n-pTooltip
   tooltipPosition="bottom"
   [pt]="{ root: { 'aria-haspopup': 'dialog', 'aria-expanded': open() } }"
   (onClick)="panel.toggle($event)"
 />
 
 <!-- p-popover ne pose pas aria-expanded sur son déclencheur (contrairement à sa doc) : suivi ici. -->
-<p-popover #panel ariaLabel="Apparence" appendTo="body" (onShow)="open.set(true)" (onHide)="open.set(false)">
+<p-popover #panel ariaLabel="Apparence" i18n-ariaLabel appendTo="body" (onShow)="open.set(true)" (onHide)="open.set(false)">
   <div class="grid w-80 gap-2">
-    <span id="menu-apparence-mode" class="text-sm text-muted-color">Mode</span>
+    <span i18n id="menu-apparence-mode" class="text-sm text-muted-color">Mode</span>
     <p-selectbutton appSelectionPill
       [options]="modes"
       optionLabel="label"
@@ -32,7 +32,7 @@
       </ng-template>
     </p-selectbutton>
 
-    <span id="menu-apparence-theme" class="mt-2 text-sm text-muted-color">Thème</span>
+    <span i18n id="menu-apparence-theme" class="mt-2 text-sm text-muted-color">Thème</span>
     <ul class="grid max-h-88 gap-0.5 overflow-y-auto" aria-labelledby="menu-apparence-theme">
       @for (item of items(); track item.id) {
         @let current = item.id === selectedId();
@@ -45,7 +45,7 @@
             }
           </button>
           @if (current && accents().length) {
-            <div class="flex flex-wrap gap-2 px-2.5 py-2.5" role="group" [attr.aria-label]="'Couleur d’accentuation de ' + item.name">
+            <div class="flex flex-wrap gap-2 px-2.5 py-2.5" role="group" [attr.aria-label]="accentGroupLabel(item.name)">
               @for (accent of accents(); track accent.id) {
                 <button
                   type="button"
@@ -67,7 +67,7 @@
     <div class="border-t border-surface pt-2">
       <a pButton routerLink="/parametres" [queryParams]="{ onglet: 'apparence' }" [text]="true" severity="secondary" [fluid]="true" (click)="panel.hide()">
         <i class="ti ti-list-check" pButtonIcon aria-hidden="true"></i>
-        <span pButtonLabel>Choisir les thèmes du menu</span>
+        <span i18n pButtonLabel>Choisir les thèmes du menu</span>
       </a>
     </div>
   </div>

@@ -33,5 +33,6 @@ tests {
   test("une confirmation fausse est refusée sans rien modifier", function() {
     expect(res.status).to.equal(400);
     expect(res.body.error.code).to.equal("RESTORE_CONFIRMATION_INVALID");
+    expect(res.body.error.key).to.equal("restore.confirmationMismatch");
   });
 }

@@ -16,12 +16,14 @@ import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { ImportReport, reportSummary } from '../import-report/import-report';
 import { SettingsApi } from '../settings-api';
+import { DATE_TIME_FORMAT } from '../../../shared/pipes/format';
+import { activeLocale } from '../../../core/i18n/active-language';
 
-export const IMPORT_MODE_LABELS: Record<ImportRunDto['mode'], string> = { dry_run: 'Simulation', apply: 'Import' };
+export const IMPORT_MODE_LABELS: Record<ImportRunDto['mode'], string> = { dry_run: $localize`Simulation`, apply: $localize`Import` };
 export const IMPORT_STATUS: Record<ImportRunDto['status'], { label: string; severity: 'info' | 'success' | 'danger' }> = {
-  running: { label: 'En cours', severity: 'info' },
-  success: { label: 'Réussi', severity: 'success' },
-  failed: { label: 'Échec', severity: 'danger' },
+  running: { label: $localize`En cours`, severity: 'info' },
+  success: { label: $localize`Réussi`, severity: 'success' },
+  failed: { label: $localize`Échec`, severity: 'danger' },
 };
 
 /**
@@ -74,6 +76,7 @@ export const MAX_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
   styleUrl: './jellystat-import.css',
 })
 export class JellystatImport {
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
   private readonly api = inject(SettingsApi);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
@@ -101,9 +104,14 @@ export class JellystatImport {
   protected readonly currentText = computed(() => {
     const current = this.current();
     if (!current) return '';
-    const lines = current.linesRead.toLocaleString('fr-FR');
-    const total = current.totalLines ? ` sur ${current.totalLines.toLocaleString('fr-FR')}` : '';
-    return `${current.mode === 'dry_run' ? 'Simulation' : 'Import'} de ${current.fileName} en cours : ${lines} lignes${total}`;
+    const lines = current.linesRead.toLocaleString(activeLocale());
+    const file = current.fileName;
+    const progress = current.totalLines
+      ? $localize`${lines}:read: lignes sur ${current.totalLines.toLocaleString(activeLocale())}:total:`
+      : $localize`${lines}:read: lignes`;
+    return current.mode === 'dry_run'
+      ? $localize`Simulation de ${file}:file: en cours : ${progress}:progress:`
+      : $localize`Import de ${file}:file: en cours : ${progress}:progress:`;
   });
 
   /** Rapports dépliés dans la liste. */
@@ -132,12 +140,31 @@ export class JellystatImport {
     this.imports.reload();
   }
 
+  /** Date et heure courtes d'un import, pour les noms d'accessibilité. */
+  private startedAt(run: ImportRunDto): string {
+    return formatDate(run.startedAt, 'dd/MM/yyyy HH:mm', this.locale);
+  }
+
+  protected reportToggleLabel(open: boolean, run: ImportRunDto): string {
+    const mode = this.modeLabel(run);
+    const date = this.startedAt(run);
+    return open ? $localize`Masquer le rapport : ${mode}:mode: du ${date}:date:` : $localize`Afficher le rapport : ${mode}:mode: du ${date}:date:`;
+  }
+
+  protected actionsLabel(run: ImportRunDto): string {
+    return $localize`Actions : ${this.modeLabel(run)}:mode: de ${run.fileName}:file: du ${this.startedAt(run)}:date:`;
+  }
+
+  protected reportLabel(run: ImportRunDto): string {
+    return $localize`Rapport : ${this.modeLabel(run)}:mode: de ${run.fileName}:file:`;
+  }
+
   protected async apply(run: ImportRunDto): Promise<void> {
     this.error.set(null);
     this.applying.set(run.id);
     try {
       await this.api.applyImport(run.id);
-      this.messages.add({ severity: 'info', summary: 'Import Jellystat', detail: 'Import lancé.', life: 4000 });
+      this.messages.add({ severity: 'info', summary: $localize`Import Jellystat`, detail: $localize`Import lancé.`, life: 4000 });
     } catch (error) {
       this.error.set(apiErrorMessage(error));
     } finally {
@@ -148,18 +175,24 @@ export class JellystatImport {
 
   /** Supprime une ligne de la liste (et les simulations qu'elle masque), après confirmation. */
   protected async remove(run: ImportRunDto): Promise<void> {
-    const when = formatDate(run.startedAt, "dd/MM/yyyy 'à' HH:mm", this.locale);
-    const what = `${IMPORT_MODE_LABELS[run.mode].toLowerCase()} de ${run.fileName} du ${when}`;
+    const when = formatDate(run.startedAt, DATE_TIME_FORMAT, this.locale);
+    const file = run.fileName;
+    const report =
+      run.mode === 'apply'
+        ? $localize`Le rapport de l’import de ${file}:file: du ${when}:date: sera retiré de la liste.`
+        : $localize`Le rapport de la simulation de ${file}:file: du ${when}:date: sera retiré de la liste.`;
     const message =
       run.mode === 'apply' && run.status === 'success'
-        ? `Le rapport de l’${what} sera retiré de la liste. Les lectures importées restent dans l’historique et les statistiques.`
-        : `Le rapport de la ${what} sera retiré de la liste${run.canApply ? ', avec le fichier envoyé : il faudra le renvoyer pour l’importer' : ''}.`;
-    if (!(await confirmDanger(this.confirmation, 'Retirer cet import de la liste ?', message, 'Retirer'))) return;
+        ? `${report} ${$localize`Les lectures importées restent dans l’historique et les statistiques.`}`
+        : run.canApply
+          ? `${report} ${$localize`Le fichier envoyé sera effacé : il faudra le renvoyer pour l’importer.`}`
+          : report;
+    if (!(await confirmDanger(this.confirmation, $localize`Retirer cet import de la liste ?`, message, $localize`Retirer`))) return;
     this.error.set(null);
     this.removing.set(run.id);
     try {
       for (const id of importRunsToDelete(run, this.imports.value()?.items ?? [])) await this.api.deleteImport(id);
-      this.messages.add({ severity: 'success', summary: 'Import Jellystat', detail: 'Import retiré de la liste.', life: 3000 });
+      this.messages.add({ severity: 'success', summary: $localize`Import Jellystat`, detail: $localize`Import retiré de la liste.`, life: 3000 });
     } catch (error) {
       this.error.set(apiErrorMessage(error));
     } finally {
@@ -179,8 +212,8 @@ export class JellystatImport {
   /** Menu ⋮ : importer (simulation encore importable), retirer de la liste. */
   protected openMenu(event: Event, run: ImportRunDto, menu: Menu): void {
     this.menuItems.set([
-      ...(run.canApply ? [{ label: 'Importer', icon: 'ti ti-database-import', command: () => void this.apply(run) }, { separator: true }] : []),
-      { label: 'Retirer de la liste', icon: 'ti ti-trash', command: () => void this.remove(run) },
+      ...(run.canApply ? [{ label: $localize`Importer`, icon: 'ti ti-database-import', command: () => void this.apply(run) }, { separator: true }] : []),
+      { label: $localize`Retirer de la liste`, icon: 'ti ti-trash', command: () => void this.remove(run) },
     ]);
     this.pendingMenu = run.id;
     menu.toggle(event);

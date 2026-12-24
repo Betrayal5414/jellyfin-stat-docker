@@ -55,31 +55,31 @@ export function createJobs(deps: JobDependencies): JobDefinition[] {
   return [
     {
       name: 'catalog_full',
-      label: 'Catalogue complet',
+      label: 'Full catalogue',
       defaultIntervalMinutes: 24 * 60,
       intervalBounds: { min: 60, max: 7 * 24 * 60 },
       run: ({ signal }) => runCatalog('full', signal),
     },
     {
       name: 'catalog_recent',
-      label: 'Catalogue : nouveautés et modifications',
+      label: 'Catalogue: new and changed items',
       defaultIntervalMinutes: 60,
       intervalBounds: { min: 5, max: 24 * 60 },
       run: ({ signal }) => runCatalog('recent', signal),
     },
     {
       name: 'activity_reconcile',
-      label: "Rattrapage par le journal d'activité",
+      label: 'Activity log catch-up',
       defaultIntervalMinutes: 15,
       intervalBounds: { min: 5, max: 24 * 60 },
       run: async () =>
         deps.dataSource === 'demo'
-          ? { skipped: "mode démonstration : pas de journal d'activité" }
+          ? { skipped: 'demo mode: no activity log' }
           : deps.reconciler.run(await deps.getMediaServer()),
     },
     {
       name: 'stats_rebuild',
-      label: 'Reconstruction des statistiques',
+      label: 'Statistics rebuild',
       defaultIntervalMinutes: 24 * 60,
       run: ({ signal }) => deps.statsUpdater.rebuildAll(signal),
       // Chaque nuit (4 h, heure locale, par défaut), et à la demande après un changement de paramètre.
@@ -88,7 +88,7 @@ export function createJobs(deps: JobDependencies): JobDefinition[] {
     },
     {
       name: 'backup',
-      label: 'Sauvegarde de la base',
+      label: 'Database backup',
       defaultIntervalMinutes: 24 * 60,
       run: ({ signal }) => deps.backups.run(signal),
       // Chaque nuit, chaque lundi ou chaque 1er du mois (réglage des sauvegardes), à 3 h par défaut.

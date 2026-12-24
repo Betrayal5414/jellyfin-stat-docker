@@ -1,5 +1,5 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-	<h1 class="text-2xl font-semibold">Utilisateurs</h1>
+	<h1 i18n class="text-2xl font-semibold">Utilisateurs</h1>
 	<div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
 		<app-library-picker [(libraryId)]="library" [storageKey]="libraryKey"/>
 		<app-period-picker [(range)]="period" [storageKey]="periodKey"/>
@@ -24,26 +24,26 @@
 		>
 			<ng-template #header>
 				<tr>
-					<th scope="col" class="rank-column">
+					<th i18n scope="col" class="rank-column">
 						Rang
-						<span class="sr-only">{{ rankByPlays() ? 'par nombre de visionnages' : 'par temps de visionnage' }}</span>
+						<span class="sr-only">{{ rankByPlays() ? text.byWatches : text.byTime }}</span>
 					</th>
-					<th scope="col" pSortableColumn="user.name">Utilisateur
+					<th scope="col" pSortableColumn="user.name"><ng-container i18n>Utilisateur</ng-container>
 						<p-sortIcon field="user.name"/>
 					</th>
-					<th scope="col" pSortableColumn="totalPlayMs">Temps
+					<th scope="col" pSortableColumn="totalPlayMs"><ng-container i18n>Temps</ng-container>
 						<p-sortIcon field="totalPlayMs"/>
 					</th>
-					<th scope="col" pSortableColumn="watchCount">Visionnages
+					<th scope="col" pSortableColumn="watchCount"><ng-container i18n>Visionnages</ng-container>
 						<p-sortIcon field="watchCount"/>
 					</th>
-					<th scope="col" pSortableColumn="completedCount">Terminés
+					<th scope="col" pSortableColumn="completedCount"><ng-container i18n>Terminés</ng-container>
 						<p-sortIcon field="completedCount"/>
 					</th>
-					<th scope="col" pSortableColumn="itemCount">Médias
+					<th scope="col" pSortableColumn="itemCount"><ng-container i18n>Médias</ng-container>
 						<p-sortIcon field="itemCount"/>
 					</th>
-					<th scope="col" pSortableColumn="lastWatchedAt">Dernière lecture
+					<th scope="col" pSortableColumn="lastWatchedAt"><ng-container i18n>Dernière lecture</ng-container>
 						<p-sortIcon field="lastWatchedAt"/>
 					</th>
 				</tr>
@@ -61,9 +61,9 @@
 						</div>
 					</td>
 					<td class="whitespace-nowrap">{{ entry.totalPlayMs | duration }}</td>
-					<td>{{ entry.watchCount.toLocaleString('fr-FR') }}</td>
-					<td>{{ entry.completedCount.toLocaleString('fr-FR') }}</td>
-					<td>{{ entry.itemCount.toLocaleString('fr-FR') }}</td>
+					<td>{{ count(entry.watchCount) }}</td>
+					<td>{{ count(entry.completedCount) }}</td>
+					<td>{{ count(entry.itemCount) }}</td>
 					<td class="whitespace-nowrap">
 						@if (entry.lastWatchedAt) {
 							<span [title]="entry.lastWatchedAt | date: 'dd/MM/yyyy HH:mm'">{{ entry.lastWatchedAt | relativeTime }}</span>
@@ -75,7 +75,7 @@
 			</ng-template>
 			<ng-template #emptymessage>
 				<tr>
-					<td colspan="7">Aucun utilisateur connu : ils apparaissent après la première synchronisation avec Jellyfin.</td>
+					<td i18n colspan="7">Aucun utilisateur connu : ils apparaissent après la première synchronisation avec Jellyfin.</td>
 				</tr>
 			</ng-template>
 		</p-table>

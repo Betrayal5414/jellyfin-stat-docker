@@ -6,11 +6,11 @@
   <main class="setup__main">
     <div class="setup__intro">
       <app-logo [size]="56" class="mx-auto" />
-      <h1 class="setup__title">Bienvenue dans {{ appName }}</h1>
+      <h1 i18n class="setup__title">Bienvenue dans {{ appName }}</h1>
     </div>
 
     @if (status(); as current) {
-      <app-progress-steps [labels]="steps" [active]="step()" label="Étapes de la configuration" />
+      <app-progress-steps [labels]="steps" [active]="step()" label="Étapes de la configuration" i18n-label />
       <p-card>
         @switch (step()) {
           @case (0) {
@@ -30,10 +30,10 @@
     } @else {
       <p-card>
         <div class="setup__error">
-          <p-message severity="error" icon="ti ti-alert-triangle">
+          <p-message i18n severity="error" icon="ti ti-alert-triangle">
             Le serveur ne répond pas. Vérifiez que le backend est démarré, puis réessayez.
           </p-message>
-          <p-button label="Réessayer" icon="ti ti-refresh" [loading]="retrying()" (onClick)="retry()" />
+          <p-button label="Réessayer" i18n-label icon="ti ti-refresh" [loading]="retrying()" (onClick)="retry()" />
         </div>
       </p-card>
     }

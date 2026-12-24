@@ -18,6 +18,7 @@ tests {
   test("saisons, épisodes et progression de la série la plus regardée", function() {
     if (res.status === 404) {
       expect(res.body.error.code).to.equal("NOT_FOUND");
+      expect(res.body.error.key).to.equal("items.seriesNotFound");
       return;
     }
     expect(res.status).to.equal(200);

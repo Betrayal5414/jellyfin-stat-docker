@@ -18,6 +18,8 @@ import { ThemeService } from '../../../core/theme/theme.service';
   styleUrl: './theme-swatches.css',
 })
 export class ThemeSwatches {
+  protected readonly accentPt = { contentContainer: { 'aria-label': $localize`Couleur d’accentuation` } };
+  protected readonly surfacePt = { contentContainer: { 'aria-label': $localize`Couleur de surface` } };
   /** Préfixe des noms des groupes de boutons radio : unique dans la page (deux instances peuvent coexister). */
   readonly name = input.required<string>();
   protected readonly theme = inject(ThemeService);

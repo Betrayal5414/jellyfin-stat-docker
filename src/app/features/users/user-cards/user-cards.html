@@ -6,12 +6,12 @@
   </div>
 } @else if (rows().length === 0) {
   <p-card>
-    <p>Aucun utilisateur connu : ils apparaissent après la première synchronisation avec Jellyfin.</p>
+    <p i18n>Aucun utilisateur connu : ils apparaissent après la première synchronisation avec Jellyfin.</p>
   </p-card>
 } @else {
   <p-card class="mb-3">
     <div class="flex items-center gap-3">
-      <label for="tri-utilisateurs" class="text-sm whitespace-nowrap text-muted-color">Trier par</label>
+      <label i18n for="tri-utilisateurs" class="text-sm whitespace-nowrap text-muted-color">Trier par</label>
       <p-select
         inputId="tri-utilisateurs"
         class="flex-1 min-w-0"
@@ -38,14 +38,14 @@
               </div>
               <p class="text-sm text-muted-color">
                 @if (entry.lastWatchedAt) {
-                  Dernière lecture {{ entry.lastWatchedAt | relativeTime }}
+                  <ng-container i18n>Dernière lecture {{ entry.lastWatchedAt | relativeTime }}</ng-container>
                 } @else {
-                  Aucune lecture sur la période
+                  <ng-container i18n>Aucune lecture sur la période</ng-container>
                 }
               </p>
             </div>
             @if (rank(entry); as position) {
-              <span class="font-semibold whitespace-nowrap text-muted-color">n° {{ position }}</span>
+              <span i18n class="font-semibold whitespace-nowrap text-muted-color">n° {{ position }}</span>
             }
           </div>
           @if (entry.watchCount > 0) {

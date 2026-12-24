@@ -5,7 +5,7 @@ import type { PlaybackEventRepository } from '../../repositories/playback-event.
 import { EVENT_TYPES } from '../../services/events/raw-event.js';
 import { toEventDto } from './history.controller.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),

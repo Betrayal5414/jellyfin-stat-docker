@@ -27,6 +27,10 @@ const CUSTOM = 'personnalise';
   styleUrl: './theme-palette.css',
 })
 export class ThemePalette {
+  protected accentGroupLabel(theme: string): string {
+    return $localize`Couleur d’accentuation de ${theme}:theme:`;
+  }
+
   protected readonly theme = inject(ThemeService);
   protected readonly modes = [...THEME_MODES];
   /** Panneau ouvert (état annoncé sur son bouton). */
@@ -41,7 +45,7 @@ export class ThemePalette {
     const currentId = this.theme.currentId();
     if (currentId && ids.has(currentId)) return items;
     const current = this.theme.entries().find((item) => item.id === currentId);
-    return [current ?? { id: CUSTOM, name: 'Personnalisé', kind: 'custom' }, ...items];
+    return [current ?? { id: CUSTOM, name: $localize`Personnalisé`, kind: 'custom' }, ...items];
   });
 
   /** Accents du thème d'éditeur en cours, dans le mode affiché. */

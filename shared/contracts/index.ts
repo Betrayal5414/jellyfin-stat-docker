@@ -33,11 +33,138 @@ export type ApiErrorCode =
   | 'UPDATES_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
+/** Clé d'un message d'erreur connu : l'interface l'affiche dans sa langue (texte anglais dans `message`). */
+export type ApiMessageKey =
+  | 'common.invalidData'
+  | 'common.invalidJson'
+  | 'common.payloadTooLarge'
+  | 'common.internalError'
+  | 'common.notFound'
+  | 'common.unauthenticated'
+  | 'common.csrfHeaderMissing'
+  | 'common.maintenance'
+  | 'common.emptyFile'
+  | 'auth.tooManyAttempts'
+  | 'auth.invalidCredentials'
+  | 'auth.invalidCurrentPassword'
+  | 'auth.recoveryPhraseInvalid'
+  | 'auth.setupRequired'
+  | 'setup.alreadyDone'
+  | 'backups.busy'
+  | 'backups.fileNotFound'
+  | 'backups.notFound'
+  | 'backups.writing'
+  | 'backups.tooLarge'
+  | 'backups.receiveFailed'
+  | 'restore.busy'
+  | 'restore.confirmationMismatch'
+  | 'restore.notFound'
+  | 'restore.importRunning'
+  | 'restore.backupRunning'
+  | 'restore.unreadable'
+  | 'restore.notJellyfinStat'
+  | 'restore.newerVersion'
+  | 'restore.safetyBackupFailed'
+  | 'restore.rollbackFailed'
+  | 'historyImport.firstLaunchOnly'
+  | 'historyImport.busy'
+  | 'exclusions.unknownIds'
+  | 'history.sessionNotFound'
+  | 'history.sessionPlaying'
+  | 'images.jellyfinUnavailable'
+  | 'images.notFound'
+  | 'imports.busy'
+  | 'imports.uploadTooLarge'
+  | 'imports.exportTooLarge'
+  | 'imports.wrongContentType'
+  | 'imports.notFound'
+  | 'imports.unreadable'
+  | 'imports.simulationUnavailable'
+  | 'items.notFound'
+  | 'items.seriesNotFound'
+  | 'merge.targetNotFound'
+  | 'merge.notMergeableType'
+  | 'merge.stillInJellyfin'
+  | 'merge.sameTypeRequired'
+  | 'merge.targetMustExist'
+  | 'jellyfin.notConfigured'
+  | 'jellyfin.apiKeyMissing'
+  | 'jellyfin.apiKeyRequired'
+  | 'jellyfin.apiKeyUnreadable'
+  | 'jellyfin.unreachable'
+  | 'jellyfin.httpError'
+  | 'jellyfin.apiKeyRejected'
+  | 'jellyfin.notFound'
+  | 'jellyfin.unexpectedStatus'
+  | 'jellyfin.unreadableResponse'
+  | 'jellyfin.unexpectedFormat'
+  | 'jellyfin.imageTooLarge'
+  | 'jellyfinTest.invalidApiKey'
+  | 'jellyfinTest.unavailable'
+  | 'jellyfinTest.unexpectedResponse'
+  | 'stats.tooManyPeriods'
+  | 'stats.fromAfterTo'
+  | 'stats.sinceAfterEnd'
+  | 'stats.previousFromAfterPreviousTo'
+  | 'users.notFound'
+  | 'libraries.notFound'
+  | 'sync.jobBusy'
+  | 'sync.unknownJob'
+  | 'sync.dailyJobInterval'
+  | 'sync.intervalOutOfRange'
+  | 'sync.intervalJobHour'
+  | 'sync.hourOutOfRange'
+  | 'updates.dockerNoSettings'
+  | 'updates.invalidRepository'
+  | 'updates.notConfigured'
+  | 'updates.tokenUnreadable'
+  | 'updates.unknownRepository'
+  | 'updates.unavailable'
+  | 'updates.busy'
+  | 'updates.noUpdate'
+  | 'updates.notInstallable'
+  | 'github.unauthorized'
+  | 'github.rateLimited'
+  | 'github.notFound'
+  | 'github.unexpectedStatus'
+  | 'github.unreachable'
+  | 'github.noTag'
+  | 'github.invalidRedirect'
+  | 'github.assetTooLarge'
+  | 'github.archiveTooLarge'
+  | 'install.done'
+  | 'install.alreadyRunning'
+  | 'install.versionPresent'
+  | 'install.archiveMismatch'
+  | 'install.nodeMissing'
+  | 'install.sharedEnvMissing'
+  | 'install.nodeVersionMissing'
+  | 'install.rolledBack'
+  | 'install.failedWithCode'
+  | 'install.badSignature'
+  | 'install.checksumUnreadable'
+  | 'install.checksumMismatch'
+  | 'install.failed'
+  | 'install.timeout'
+  | 'jellyfinTest.unsupportedVersion'
+  | 'realtime.stopped'
+  | 'realtime.demo'
+  | 'realtime.websocket'
+  | 'realtime.pollingNoWebsocket'
+  | 'realtime.pollingAfterFailures';
+
+/** Valeurs insérées dans un message d'erreur (`{ minutes: 2 }`). */
+export type ApiMessageParams = Record<string, string | number>;
+
 /** Format unique des réponses d'erreur de l'API. */
 export interface ApiErrorBody {
   error: {
     code: ApiErrorCode;
+    /** Texte en anglais ; l'interface préfère la traduction de `key` quand elle est présente. */
     message: string;
+    /** Absente pour une erreur technique imprévue. */
+    key?: ApiMessageKey;
+    params?: ApiMessageParams;
     details?: unknown;
   };
 }
@@ -455,6 +582,9 @@ export interface RestoreStatusDto {
 /** Détail réservé au compte connecté : message d'erreur et sauvegarde de sécurité. */
 export interface RestoreDetailDto extends RestoreStatusDto {
   error: string | null;
+  /** Clé de l'erreur (traduite par l'interface) ; absente pour une erreur technique, affichée telle quelle. */
+  errorKey?: ApiMessageKey;
+  errorParams?: ApiMessageParams;
   /** Sauvegarde de sécurité prise avant la restauration (`null` si elle n'a pas pu être faite). */
   safetyBackupId: string | null;
 }
@@ -587,6 +717,8 @@ export interface ImportReportDto {
 /** Import en cours, lancé depuis l'interface. */
 export interface CurrentImportDto {
   mode: 'dry_run' | 'apply';
+  /** Empreinte SHA-256 du fichier, celle renvoyée par POST /imports. */
+  sha256: string;
   fileName: string;
   linesRead: number;
   /** Lignes du fichier (avancement = linesRead / totalLines) ; `null` en tout début d'import. */
@@ -631,8 +763,14 @@ export interface LiveStatusResponse {
     activePlaybacks: number;
     lastSnapshotAt: string | null;
     lastError: string | null;
+    /** Clé de la dernière erreur (traduite par l'interface) ; absente pour une erreur technique. */
+    lastErrorKey?: ApiMessageKey;
+    lastErrorParams?: ApiMessageParams;
     websocketFailures: number;
+    /** Explication de l'état, en anglais ; l'interface préfère la traduction de `detailKey`. */
     detail: string | null;
+    detailKey?: ApiMessageKey;
+    detailParams?: ApiMessageParams;
   };
   events: {
     received: number;
@@ -699,7 +837,7 @@ export interface LiveSessionDto {
 
 export interface LiveSessionsResponse {
   /** État du suivi : sans suivi actif, la liste peut être incomplète ou périmée. */
-  realtime: Pick<LiveStatusResponse['realtime'], 'mode' | 'connected' | 'lastSnapshotAt' | 'detail'>;
+  realtime: Pick<LiveStatusResponse['realtime'], 'mode' | 'connected' | 'lastSnapshotAt' | 'detail' | 'detailKey' | 'detailParams'>;
   /** Lectures en cours, des plus récentes aux plus anciennes. */
   sessions: LiveSessionDto[];
 }
@@ -785,9 +923,11 @@ export type JellyfinTestResponse =
       server: { id: string; name: string; version: string };
       userCount: number;
       capabilities: { supported: boolean; sessionsWebSocket: boolean };
+      /** En anglais ; `warningDetails` donne la clé de chacun, dans le même ordre. */
       warnings: string[];
+      warningDetails?: { key: ApiMessageKey; params?: ApiMessageParams }[];
     }
-  | { ok: false; error: { code: JellyfinTestErrorCode; message: string } };
+  | { ok: false; error: { code: JellyfinTestErrorCode; message: string; key?: ApiMessageKey } };
 
 // --- Statistiques (phase 10) ----------------------------------------------------------------
 

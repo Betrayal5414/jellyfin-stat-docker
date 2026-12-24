@@ -8,12 +8,14 @@ import { Tag } from '@openng/optimus-ui/tag';
 import { stackedLayout } from '../../../core/responsive/media-query';
 import { DurationPipe, RelativeTimePipe, TicksPipe } from '../../../shared/pipes/format.pipes';
 import { EpisodeWatches } from '../episode-watches/episode-watches';
+import { countLabel, pluralForm } from '../../../core/i18n/plural';
 
 /** « 2 / 3 épisodes vus » d'une saison (épisodes supprimés comptés seulement s'ils ont été vus). */
 export function seasonSummary(season: SeasonEntryDto): string {
   const present = season.episodes.filter((episode) => !episode.archived && !episode.isPlaceholder);
   const watched = present.filter((episode) => episode.watchCount > 0).length;
-  return `${watched} / ${present.length} ${present.length > 1 ? 'épisodes vus' : 'épisode vu'}`;
+  const total = present.length;
+  return pluralForm(total, { one: $localize`${watched}:watched: / ${total}:total: épisode vu`, other: $localize`${watched}:watched: / ${total}:total: épisodes vus` });
 }
 
 /**
@@ -29,6 +31,16 @@ export function seasonSummary(season: SeasonEntryDto): string {
   styleUrl: './series-seasons.css',
 })
 export class SeriesSeasons {
+  protected readonly text = { never: $localize`Jamais` };
+
+  protected toggleLabel(open: boolean, episode: string): string {
+    return open ? $localize`Masquer les visionnages de « ${episode}:episode: »` : $localize`Afficher les visionnages de « ${episode}:episode: »`;
+  }
+
+  protected watchesLabel(count: number): string {
+    return countLabel(count, { one: $localize`visionnage`, other: $localize`visionnages` });
+  }
+
   readonly seasons = input.required<readonly SeasonEntryDto[]>();
   /** Série affichée : adresse des fiches de ses épisodes. */
   readonly seriesId = input.required<string>();

@@ -20,6 +20,8 @@ import type { SaveState } from '../../../interfaces/save-state';
 import { PHONE_BUTTONS_PT } from '../../../core/responsive/phone-buttons';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { libraryType } from '../../libraries/library-format';
+import { labelled } from '../../../shared/pipes/format';
+import { countLabel } from '../../../core/i18n/plural';
 import { ExclusionItem } from '../exclusion-item/exclusion-item';
 import { SaveCard } from '../save-card/save-card';
 import { SettingsApi } from '../settings-api';
@@ -47,6 +49,16 @@ const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, 
   styleUrl: './exclusion-settings.css',
 })
 export class ExclusionSettings {
+  protected readonly text = { noUsers: $localize`Aucun utilisateur connu : lancez une synchronisation du catalogue.`, noMatch: $localize`Aucun utilisateur ne correspond.` };
+
+  protected countUserLabel(user: string): string {
+    return $localize`Compter ${user}:user: dans les statistiques`;
+  }
+
+  protected trackLibraryLabel(library: string): string {
+    return $localize`Suivre la bibliothèque ${library}:library:`;
+  }
+
   private readonly api = inject(SettingsApi);
   private readonly messages = inject(MessageService);
 
@@ -64,9 +76,9 @@ export class ExclusionSettings {
     const total = this.users().length;
     const excluded = this.draft().excludedUserIds.size;
     return [
-      { label: `Tous ${total}`, value: 'all' },
-      { label: `Comptés ${total - excluded}`, value: 'counted' },
-      { label: `Exclus ${excluded}`, value: 'excluded' },
+      { label: $localize`Tous ${total}:count:`, value: 'all' },
+      { label: $localize`Comptés ${total - excluded}:count:`, value: 'counted' },
+      { label: $localize`Exclus ${excluded}:count:`, value: 'excluded' },
     ];
   });
   protected readonly shownUsers = computed(() => {
@@ -80,14 +92,16 @@ export class ExclusionSettings {
   /** Utilisateurs exclus, en étiquette dans l'en-tête de la carte (choix en cours, enregistrés ou non). */
   protected readonly userSummary = computed(() => {
     const excluded = this.draft().excludedUserIds.size;
-    const value = `${excluded} exclu${excluded > 1 ? 's' : ''} sur ${this.users().length}`;
+    const counted = countLabel(excluded, { one: $localize`:utilisateur:exclu`, other: $localize`:utilisateurs:exclus` });
+    const value = $localize`${counted}:part: sur ${this.users().length}:total:`;
     return { value, severity: excluded > 0 ? 'warn' : 'secondary' } as const;
   });
   /** Bibliothèques prises en charge et non suivies, en étiquette dans l'en-tête de la carte. */
   protected readonly librarySummary = computed(() => {
     const supported = this.libraries().filter((library) => library.supported);
     const untracked = supported.filter((library) => this.draft().untrackedLibraryIds.has(library.id)).length;
-    const value = `${untracked} non suivie${untracked > 1 ? 's' : ''} sur ${supported.length}`;
+    const counted = countLabel(untracked, { one: $localize`:bibliothèque:non suivie`, other: $localize`:bibliothèques:non suivies` });
+    const value = $localize`${counted}:part: sur ${supported.length}:total:`;
     return { value, severity: untracked > 0 ? 'warn' : 'secondary' } as const;
   });
   /** Modifications non enregistrées, en clair : « Salon : exclu », « Documentaires : non suivie ». */
@@ -97,10 +111,10 @@ export class ExclusionSettings {
     return [
       ...this.users()
         .filter((user) => draft.excludedUserIds.has(user.id) !== saved.excludedUserIds.has(user.id))
-        .map((user) => `${user.name} : ${this.isCounted(user.id) ? 'compté' : 'exclu'}`),
+        .map((user) => labelled(user.name, this.isCounted(user.id) ? $localize`compté` : $localize`exclu`)),
       ...this.libraries()
         .filter((library) => draft.untrackedLibraryIds.has(library.id) !== saved.untrackedLibraryIds.has(library.id))
-        .map((library) => `${library.name} : ${this.isTracked(library.id) ? 'suivie' : 'non suivie'}`),
+        .map((library) => labelled(library.name, this.isTracked(library.id) ? $localize`suivie` : $localize`non suivie`)),
     ];
   });
 
@@ -116,18 +130,18 @@ export class ExclusionSettings {
     const count = this.changes().length;
     switch (this.status()) {
       case 'saving':
-        return 'Enregistrement…';
+        return $localize`Enregistrement…`;
       case 'error':
-        return 'Échec de l’enregistrement';
+        return $localize`Échec de l’enregistrement`;
       case 'dirty':
-        return count > 1 ? `${count} modifications non enregistrées` : '1 modification non enregistrée';
+        return countLabel(count, { one: $localize`modification non enregistrée`, other: $localize`modifications non enregistrées` });
       default:
-        return 'Exclusions à jour';
+        return $localize`Exclusions à jour`;
     }
   });
   protected readonly statusDetail = computed(() => {
-    if (this.status() === 'error') return `${this.saveError()} Vos modifications sont gardées : réessayez.`;
-    return this.changes().join(' · ') || 'Les statistiques sont recalculées après chaque changement enregistré.';
+    if (this.status() === 'error') return $localize`${this.saveError()}:error: Vos modifications sont gardées : réessayez.`;
+    return this.changes().join(' · ') || $localize`Les statistiques sont recalculées après chaque changement enregistré.`;
   });
 
   protected readonly phone = phoneLayout();
@@ -135,15 +149,15 @@ export class ExclusionSettings {
 
   /** Sous le nom d'un utilisateur : ce qui le distingue, rien pour un utilisateur ordinaire. */
   protected userNote(user: ExclusionUserDto): string | null {
-    const notes = [user.archived ? 'Supprimé de Jellyfin' : null, user.isAdministrator ? 'Administrateur' : null].filter(Boolean);
+    const notes = [user.archived ? $localize`Supprimé de Jellyfin` : null, user.isAdministrator ? $localize`Administrateur` : null].filter(Boolean);
     if (this.isCounted(user.id)) return notes.join(' · ') || null;
     // Plus court avec une autre précision : la tuile garde sa hauteur.
-    return notes.length > 0 ? ['Exclu', ...notes].join(' · ') : 'Exclu des statistiques';
+    return notes.length > 0 ? [$localize`Exclu`, ...notes].join(' · ') : $localize`Exclu des statistiques`;
   }
 
   protected libraryNote(library: ExclusionLibraryDto): string | null {
-    if (!library.supported) return 'Non prise en charge';
-    return this.isTracked(library.id) ? null : 'Non suivie';
+    if (!library.supported) return $localize`Non prise en charge`;
+    return this.isTracked(library.id) ? null : $localize`Non suivie`;
   }
 
   protected libraryIcon(library: ExclusionLibraryDto): string {
@@ -185,8 +199,8 @@ export class ExclusionSettings {
       this.exclusions.set(response);
       this.messages.add({
         severity: 'success',
-        summary: 'Exclusions enregistrées',
-        detail: response.rebuildRequested ? 'Les statistiques sont en cours de reconstruction. L’historique n’est pas modifié.' : 'Aucun changement.',
+        summary: $localize`Exclusions enregistrées`,
+        detail: response.rebuildRequested ? $localize`Les statistiques sont en cours de reconstruction. L’historique n’est pas modifié.` : $localize`Aucun changement.`,
         life: 4000,
       });
     } catch (error) {

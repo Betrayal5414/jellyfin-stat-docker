@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Db } from '../db/database.js';
 import type { MediaItemType } from '../db/schema.js';
 import type { MediaServerNowPlaying } from '../integrations/media-server.js';
+import { PLACEHOLDER_NAMES } from '../lib/placeholder-names.js';
 
 /**
  * Fiches minimales du catalogue, créées à partir d'une lecture en cours quand l'utilisateur,
@@ -23,7 +24,7 @@ export class CatalogStubRepository {
   async ensureUser(user: { id: string; name: string | null }, now: Date): Promise<void> {
     await this.db
       .insertInto('users')
-      .values({ id: user.id, name: user.name ?? 'Utilisateur inconnu', first_seen_at: now, last_synced_at: now })
+      .values({ id: user.id, name: user.name ?? PLACEHOLDER_NAMES.user, first_seen_at: now, last_synced_at: now })
       .onDuplicateKeyUpdate({ id: sql`id` })
       .execute();
   }
@@ -57,7 +58,7 @@ export class CatalogStubRepository {
     if (item.seriesId) {
       await this.db
         .insertInto('media_items')
-        .values({ id: item.seriesId, type: 'Series', name: item.seriesName ?? 'Série inconnue', ...stub })
+        .values({ id: item.seriesId, type: 'Series', name: item.seriesName ?? PLACEHOLDER_NAMES.series, ...stub })
         .onDuplicateKeyUpdate(noChange)
         .execute();
     }
@@ -82,7 +83,7 @@ export class CatalogStubRepository {
         type: itemType(item.itemType),
         series_id: item.seriesId,
         season_id: item.seasonId,
-        name: item.name || 'Média inconnu',
+        name: item.name || PLACEHOLDER_NAMES.media,
         index_number: item.indexNumber,
         parent_index_number: item.parentIndexNumber,
         runtime_ticks: item.runtimeTicks,

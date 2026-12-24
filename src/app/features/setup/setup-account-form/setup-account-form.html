@@ -1,6 +1,6 @@
 <form [formRoot]="accountForm" class="form" aria-labelledby="titre-compte">
 	<div>
-		<h2 id="titre-compte" class="form__title">Créer le compte</h2>
+		<h2 i18n id="titre-compte" class="form__title">Créer le compte</h2>
 	</div>
 
 	@if (serverError(); as error) {
@@ -21,10 +21,10 @@
 				[attr.aria-invalid]="showError('username')"
 				[attr.aria-describedby]="showError('username') ? 'nom-compte-erreur' : null"
 			/>
-			<label for="nom-compte">Identifiant</label>
+			<label i18n for="nom-compte">Identifiant</label>
 		</p-floatlabel>
 		@if (showError('username')) {
-			<p-message id="nom-compte-erreur" severity="error" size="small" variant="simple">
+			<p-message i18n id="nom-compte-erreur" severity="error" size="small" variant="simple">
 				Saisissez un identifiant (lettres, chiffres, espaces et . _ &#64; -, 64 caractères au plus).
 			</p-message>
 		}
@@ -44,14 +44,14 @@
 					showError('password') ? 'mot-de-passe-nouveau-erreur' : 'mot-de-passe-nouveau-aide'
 				"
 			/>
-			<label for="mot-de-passe-nouveau">Mot de passe</label>
+			<label i18n for="mot-de-passe-nouveau">Mot de passe</label>
 		</p-floatlabel>
 		@if (showError('password')) {
-			<p-message id="mot-de-passe-nouveau-erreur" severity="error" size="small" variant="simple">
+			<p-message i18n id="mot-de-passe-nouveau-erreur" severity="error" size="small" variant="simple">
 				Le mot de passe compte au moins {{ passwordMinLength }} caractères.
 			</p-message>
 		} @else {
-			<small id="mot-de-passe-nouveau-aide" class="text-muted-color"
+			<small i18n id="mot-de-passe-nouveau-aide" class="text-muted-color"
 				>Au moins {{ passwordMinLength }} caractères.</small
 			>
 		}
@@ -71,10 +71,10 @@
 					showError('confirmation') ? 'mot-de-passe-confirmation-erreur' : null
 				"
 			/>
-			<label for="mot-de-passe-confirmation">Confirmation du mot de passe</label>
+			<label i18n for="mot-de-passe-confirmation">Confirmation du mot de passe</label>
 		</p-floatlabel>
 		@if (showError('confirmation')) {
-			<p-message
+			<p-message i18n
 				id="mot-de-passe-confirmation-erreur"
 				severity="error"
 				size="small"
@@ -87,7 +87,7 @@
 
 	<p-button
 		type="submit"
-		label="Créer le compte"
+		label="Créer le compte" i18n-label
 		icon="ti ti-user-plus"
 		[loading]="submitting()"
 		[fluid]="true"

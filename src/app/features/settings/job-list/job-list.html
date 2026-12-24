@@ -13,7 +13,7 @@
             <i class="text-xl shrink-0" [class]="icon(job)" aria-hidden="true"></i>
             <span class="flex flex-col flex-1 min-w-0">
               <span class="flex flex-wrap items-center font-medium gap-x-2 gap-y-1">
-                {{ job.label }}
+                {{ jobLabels[job.name] }}
                 @if (!job.running && (job.lastStatus === 'failed' || job.lastStatus === 'interrupted')) {
                   <p-tag [value]="status[job.lastStatus].label" [severity]="status[job.lastStatus].severity" />
                 }
@@ -29,7 +29,7 @@
           [rounded]="true"
           [loading]="pending() === job.name"
           [disabled]="job.running || job.queued"
-          [ariaLabel]="'Lancer maintenant la tâche « ' + job.label + ' »'"
+          [ariaLabel]="runNowLabel(jobLabels[job.name])"
           (onClick)="launched.emit(job)"
         />
       </div>
@@ -38,19 +38,19 @@
         <div class="flex flex-col gap-3 p-3 mb-3 rounded-md bg-emphasis">
           <p class="text-sm">{{ descriptions[job.name] }}</p>
           <p class="text-sm tabular-nums">
-            Dernière :
+            <ng-container i18n>Dernière :</ng-container>
             @if (job.lastRunAt) {
               <strong class="font-medium">{{ moment(job.lastRunAt) }}</strong>
               @if (job.lastStatus) {
                 ({{ status[job.lastStatus].label.toLowerCase() }})
               }
             } @else {
-              jamais
+              <ng-container i18n>jamais</ng-container>
             }
           </p>
           <div class="flex items-center justify-between gap-3">
             @if (job.schedule === 'daily') {
-              <span aria-hidden="true">Heure</span>
+              <span i18n aria-hidden="true">Heure</span>
               <p-select
                 class="flex-1 min-w-0 max-w-52"
                 [fluid]="true"
@@ -60,10 +60,10 @@
                 [ngModel]="job.dailyHour"
                 (ngModelChange)="changed.emit({ job, patch: { dailyHour: $event } })"
                 [disabled]="pending() === job.name"
-                [ariaLabel]="'Heure de la tâche « ' + job.label + ' »'"
+                [ariaLabel]="jobTimeLabel(jobLabels[job.name])"
               />
             } @else {
-              <span aria-hidden="true">Rythme</span>
+              <span i18n aria-hidden="true">Rythme</span>
               <p-select
                 class="flex-1 min-w-0 max-w-52"
                 [fluid]="true"
@@ -73,12 +73,12 @@
                 [ngModel]="job.intervalMinutes"
                 (ngModelChange)="changed.emit({ job, patch: { intervalMinutes: $event } })"
                 [disabled]="pending() === job.name"
-                [ariaLabel]="'Rythme de la tâche « ' + job.label + ' »'"
+                [ariaLabel]="jobRhythmLabel(jobLabels[job.name])"
               />
             }
           </div>
           <div class="flex items-center justify-between gap-3 min-h-11">
-            <label class="flex-1" [for]="'active-' + job.name">Active</label>
+            <label i18n class="flex-1" [for]="'active-' + job.name">Active</label>
             <p-toggleswitch
               [inputId]="'active-' + job.name"
               [ngModel]="job.enabled"

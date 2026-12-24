@@ -24,7 +24,7 @@ export class SystemController {
     const reachable = await pingDatabase(this.db);
     const overview = reachable
       ? await this.system.overview().catch((error: unknown) => {
-          this.logger.warn({ err: error }, 'informations sur la base indisponibles');
+          this.logger.warn({ err: error }, 'database information unavailable');
           return null;
         })
       : null;

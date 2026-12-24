@@ -1,7 +1,15 @@
 import { Pipe, type PipeTransform } from '@angular/core';
-import { formatDuration, formatPosition, formatRelativeTime } from './format';
+import { formatDuration, formatPercent, formatPosition, formatRelativeTime } from './format';
 
 /** `{{ totalPlayMs | duration }}` → « 1 h 05 ». */
+/** « 98 % » en français, « 98% » en anglais. */
+@Pipe({ name: 'percentLabel' })
+export class PercentLabelPipe implements PipeTransform {
+  transform(value: number | string): string {
+    return formatPercent(value);
+  }
+}
+
 @Pipe({ name: 'duration' })
 export class DurationPipe implements PipeTransform {
   transform(ms: number | null | undefined): string {

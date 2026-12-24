@@ -1,3 +1,5 @@
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import type { StatsCountDto, TimeseriesResponse } from '@contracts';
 import { ButtonDirective, ButtonIcon, ButtonLabel } from '@openng/optimus-ui/button';
@@ -11,7 +13,7 @@ import type { ChartMetric } from '../../../interfaces/chart-metric';
 import type { ChartPanel } from '../../../interfaces/chart-panel';
 import type { TrendMeasure } from '../../../interfaces/trend-measure';
 import { effectiveShape, isStackedShape, shapeDataset } from '../../../core/theme/chart-shapes';
-import { formatDuration } from '../../pipes/format';
+import { formatDuration, labelled } from '../../pipes/format';
 import { PhoneChart } from '../phone-chart/phone-chart';
 import { totalTimePanel } from '../phone-chart/total-time-panel';
 
@@ -28,7 +30,7 @@ const FIXED = {
   light: { other: '#71717a', text: '#64748b', grid: '#e2e8f0' },
   dark: { other: '#a1a1aa', text: '#a1a1aa', grid: 'rgba(255, 255, 255, 0.08)' },
 } as const;
-const MEDIA_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres médias' };
+const MEDIA_LABELS: Record<string, string> = { Movie: $localize`Films`, Episode: $localize`Séries`, Other: $localize`Autres médias` };
 /** Films, puis séries, puis autres médias : toujours dans cet ordre (films en bas de la pile, en tête de légende). */
 const MEDIA_ORDER: Record<string, number> = { Movie: 0, Episode: 1, Other: 2 };
 
@@ -54,7 +56,7 @@ export function trendSeries(data: TimeseriesResponse | undefined, metric: ChartM
     .sort((a, b) =>
       data.groupBy === 'mediaType'
         ? (MEDIA_ORDER[a.key] ?? 3) - (MEDIA_ORDER[b.key] ?? 3)
-        : total(b.values, metric) - total(a.values, metric) || a.label.localeCompare(b.label, 'fr'),
+        : total(b.values, metric) - total(a.values, metric) || a.label.localeCompare(b.label, activeLocale()),
     );
   if (series.length <= max) return series;
   const kept = series.slice(0, max - 1);
@@ -62,7 +64,7 @@ export function trendSeries(data: TimeseriesResponse | undefined, metric: ChartM
   const others = data.periods.map((_, index) =>
     rest.reduce((sum, serie) => ({ watchCount: sum.watchCount + (serie.values[index]?.watchCount ?? 0), totalPlayMs: sum.totalPlayMs + (serie.values[index]?.totalPlayMs ?? 0) }), { watchCount: 0, totalPlayMs: 0 }),
   );
-  return [...kept, { key: 'other', label: `Autres (${rest.length})`, values: others }];
+  return [...kept, { key: 'other', label: $localize`Autres (${rest.length}:count:)`, values: others }];
 }
 
 /**
@@ -87,11 +89,14 @@ export class TrendChart {
   readonly tableId = input('tableau-evolution');
   /** Nom du regroupement, quand plusieurs graphiques se suivent : il distingue leurs tableaux. */
   readonly title = input('');
-  protected readonly tableLabel = computed(() => `${this.unitLabel()} par période${this.title() ? `, ${this.title()}` : ''}`);
+  protected readonly tableLabel = computed(() =>
+    this.title() ? $localize`${this.unitLabel()}:unit: par période, ${this.title()}:title:` : $localize`${this.unitLabel()}:unit: par période`,
+  );
   private readonly theme = inject(ThemeService);
   protected readonly phone = phoneLayout();
 
   protected readonly showTable = signal(false);
+  protected readonly tableToggleLabel = computed(() => (this.showTable() ? $localize`Masquer le tableau` : $localize`Voir les données en tableau`));
   protected readonly mixed = computed(() => this.metric() === 'mixed');
   /** Forme dessinée : celle de Paramètres → Apparence, sauf en « Mélangé » ou avec moins de 5 points (barres). */
   private readonly shape = computed(() => effectiveShape(this.theme.chartShape(), this.mixed(), this.data()?.periods.length ?? 0));
@@ -104,13 +109,13 @@ export class TrendChart {
     return (data?.periods ?? []).map((_, index) => (data?.series ?? []).reduce((sum, serie) => sum + (serie.values[index]?.totalPlayMs ?? 0), 0));
   });
   protected readonly hasData = computed(() => this.series().some((serie) => serie.values.some((value) => value.watchCount > 0)));
-  protected readonly unitLabel = computed(() => (this.metric() === 'time' ? 'Temps de visionnage' : this.mixed() ? 'Visionnages et temps total' : 'Visionnages'));
+  protected readonly unitLabel = computed(() => (this.metric() === 'time' ? $localize`Temps de visionnage` : this.mixed() ? $localize`Visionnages et temps total` : $localize`Visionnages`));
 
   protected readonly rows = computed(() => {
     const data = this.data();
     if (!data) return [];
     const metric = this.barMetric();
-    const format = (value: number) => (metric === 'time' ? formatDuration(value) : value.toLocaleString('fr-FR'));
+    const format = (value: number) => (metric === 'time' ? formatDuration(value) : value.toLocaleString(activeLocale()));
     const times = this.totalTime();
     return data.periods.map((period, index) => {
       const values = this.series().map((serie) => metricOf(serie.values[index] ?? { watchCount: 0, totalPlayMs: 0 }, metric));
@@ -126,10 +131,11 @@ export class TrendChart {
   protected readonly summary = computed(() => {
     const metric = this.barMetric();
     const sum = this.series().reduce((acc, serie) => acc + total(serie.values, metric), 0);
-    const value = metric === 'time' ? formatDuration(sum) : sum.toLocaleString('fr-FR');
+    const value = metric === 'time' ? formatDuration(sum) : sum.toLocaleString(activeLocale());
     const time = this.mixed() ? `, ${formatDuration(this.totalTime().reduce((a, b) => a + b, 0))}` : '';
-    const what = this.mixed() ? 'visionnages par période, avec une courbe du temps total' : `${this.unitLabel().toLowerCase()} par période`;
-    return `Graphique en barres empilées : ${what}, ${this.series().length} groupe(s). Total : ${value}${time}. Le tableau des données suit.`;
+    const what = this.mixed() ? $localize`visionnages par période, avec une courbe du temps total` : $localize`${this.unitLabel().toLocaleLowerCase(activeLocale())}:unit: par période`;
+    const groups = countLabel(this.series().length, { one: $localize`groupe`, other: $localize`groupes` });
+    return $localize`Graphique en barres empilées : ${what}:what:, ${groups}:groups:. Total : ${value}:value:${time}:time:. Le tableau des données suit.`;
   });
 
   private colors() {
@@ -164,7 +170,7 @@ export class TrendChart {
     const shape = this.shape();
     const { colorOf, fixed } = this.colors();
     const main: ChartPanel = {
-      title: metric === 'time' ? 'Temps total' : 'Visionnages',
+      title: metric === 'time' ? $localize`Temps total` : $localize`Visionnages`,
       time: metric === 'time',
       stacked: isStackedShape(shape),
       bars: shape === 'bar',
@@ -193,7 +199,7 @@ export class TrendChart {
       ? [
           {
             type: 'line',
-            label: 'Temps total',
+            label: $localize`Temps total`,
             data: this.totalTime().map((ms) => Math.round((ms / HOUR_MS) * 100) / 100),
             borderColor: fixed.line,
             backgroundColor: fixed.line,
@@ -227,7 +233,7 @@ export class TrendChart {
         tooltip: {
           callbacks: {
             label: (context: { dataset: { label?: string; yAxisID?: string }; parsed: { y: number } }) =>
-              `${context.dataset.label ?? ''} : ${isTime(context.dataset.yAxisID) ? formatDuration(context.parsed.y * HOUR_MS) : context.parsed.y.toLocaleString('fr-FR')}`,
+              labelled(context.dataset.label ?? '', isTime(context.dataset.yAxisID) ? formatDuration(context.parsed.y * HOUR_MS) : context.parsed.y.toLocaleString(activeLocale())),
           },
         },
       },
@@ -238,7 +244,7 @@ export class TrendChart {
           beginAtZero: true,
           ticks: { color: fixed.text, precision: time ? undefined : 0, callback: (value: number | string) => (time ? hours(value) : `${value}`) },
           grid: { color: fixed.grid },
-          ...(mixed ? { title: { display: true, text: 'Visionnages', color: fixed.text } } : {}),
+          ...(mixed ? { title: { display: true, text: $localize`Visionnages`, color: fixed.text } } : {}),
         },
         ...(mixed
           ? {
@@ -247,7 +253,7 @@ export class TrendChart {
                 beginAtZero: true,
                 ticks: { color: fixed.text, callback: hours },
                 grid: { display: false },
-                title: { display: true, text: 'Temps', color: fixed.text },
+                title: { display: true, text: $localize`Temps`, color: fixed.text },
               },
             }
           : {}),

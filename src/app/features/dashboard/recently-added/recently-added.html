@@ -34,7 +34,7 @@
         </p>
         <p class="tile__meta">
           @if (item.series && item.parentIndexNumber !== null && item.indexNumber !== null) {
-            S{{ item.parentIndexNumber }} · É{{ item.indexNumber }} ·
+            <ng-container i18n>S{{ item.parentIndexNumber }} · É{{ item.indexNumber }} ·</ng-container>
           } @else if (item.productionYear) {
             {{ item.productionYear }} ·
           }

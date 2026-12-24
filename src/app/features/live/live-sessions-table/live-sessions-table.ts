@@ -12,6 +12,7 @@ import { PlayingBars } from '../playing-bars/playing-bars';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { LiveSessionDetails } from '../live-session-details/live-session-details';
 import { liveRow } from '../live-row';
+import { PercentLabelPipe } from '../../../shared/pipes/format.pipes';
 
 /**
  * Tableau des lectures en cours : une ligne par lecture (média, utilisateur, progression, méthode),
@@ -20,11 +21,12 @@ import { liveRow } from '../live-row';
  */
 @Component({
   selector: 'app-live-sessions-table',
-  imports: [RouterLink, ButtonDirective, ButtonIcon, Card, ProgressBar, TableModule, Tag, Poster, UserAvatar, LiveSessionDetails, PlayingBars],
+  imports: [PercentLabelPipe, RouterLink, ButtonDirective, ButtonIcon, Card, ProgressBar, TableModule, Tag, Poster, UserAvatar, LiveSessionDetails, PlayingBars],
   templateUrl: './live-sessions-table.html',
   styleUrl: './live-sessions-table.css',
 })
 export class LiveSessionsTable {
+  protected readonly text = { paused: $localize`En pause`, playing: $localize`Lecture` };
   readonly sessions = input.required<LiveSessionDto[]>();
 
   protected readonly rows = computed(() => this.sessions().map(liveRow));
@@ -40,6 +42,7 @@ export class LiveSessionsTable {
   protected readonly trackRow = (_index: number, row: LiveSessionRow) => row.session.jellyfinSessionId;
 
   protected toggleLabel(row: LiveSessionRow, expanded: boolean): string {
-    return `${expanded ? 'Masquer' : 'Afficher'} le détail de ${row.title}${row.session.user.name ? ` (${row.session.user.name})` : ''}`;
+    const title = row.session.user.name ? `${row.title} (${row.session.user.name})` : row.title;
+    return expanded ? $localize`Masquer le détail de ${title}:title:` : $localize`Afficher le détail de ${title}:title:`;
   }
 }

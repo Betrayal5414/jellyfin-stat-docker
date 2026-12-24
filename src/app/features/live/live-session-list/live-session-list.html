@@ -27,10 +27,10 @@
               } @else {
                 <app-playing-bars />
               }
-              <span class="sr-only">{{ row.isPaused ? 'En pause' : 'Lecture' }},</span>
+              <span class="sr-only">{{ row.isPaused ? text.paused : text.playing }},</span>
               <p-progressbar class="flex-1" [value]="row.percent ?? 0" [showValue]="false" [dt]="row.isPaused ? pausedBarTokens : barTokens" aria-hidden="true" />
               @if (row.percent !== null) {
-                <span class="text-right min-w-10 tabular-nums">{{ row.percent }} %</span>
+                <span class="text-right min-w-10 tabular-nums">{{ row.percent | percentLabel }}</span>
               }
             </span>
             <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -46,13 +46,13 @@
             <!-- Toute la ligne sert à déplier : les liens vers les fiches sont ici. -->
             @if (row.mediaRoute || row.session.user.id) {
               <div class="flex gap-2 mt-2.5 text-sm sm:gap-3">
-                <span class="w-22 shrink-0 text-muted-color sm:w-26">Fiches</span>
+                <span i18n class="w-22 shrink-0 text-muted-color sm:w-26">Fiches</span>
                 <span class="flex flex-wrap min-w-0 gap-x-4 gap-y-2">
                   @if (row.mediaRoute) {
                     <a class="font-medium text-primary wrap-anywhere hover:underline" [routerLink]="row.mediaRoute">{{ row.session.item.name }}</a>
                   }
                   @if (row.session.user.id; as userId) {
-                    <a class="font-medium text-primary wrap-anywhere hover:underline" [routerLink]="['/utilisateurs', userId]">{{ row.session.user.name ?? 'Utilisateur' }}</a>
+                    <a class="font-medium text-primary wrap-anywhere hover:underline" [routerLink]="['/utilisateurs', userId]">{{ row.session.user.name ?? text.user }}</a>
                   }
                 </span>
               </div>

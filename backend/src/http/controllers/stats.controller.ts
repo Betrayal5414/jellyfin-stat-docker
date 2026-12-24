@@ -4,8 +4,8 @@ import { isValidLocalDate } from '../../services/stats/local-time.js';
 import { StatsRangeError, type StatsQueryService } from '../../services/stats/stats-query.service.js';
 import { HttpError } from '../http-error.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
-const localDate = z.string().refine(isValidLocalDate, 'date locale attendue au format AAAA-MM-JJ');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
+const localDate = z.string().refine(isValidLocalDate, 'local date expected as YYYY-MM-DD');
 const limit = (fallback: number) => z.coerce.number().int().min(1).max(100).default(fallback);
 const sort = z.enum(['plays', 'duration']).default('plays');
 
@@ -13,7 +13,7 @@ const sort = z.enum(['plays', 'duration']).default('plays');
 const scopeShape = {
   from: localDate.optional(),
   to: localDate.optional(),
-  since: z.iso.datetime({ offset: true, error: 'instant ISO 8601 attendu (ex. 2026-11-22T20:00:00Z)' }).optional(),
+  since: z.iso.datetime({ offset: true, error: 'ISO 8601 instant expected (e.g. 2026-11-22T20:00:00Z)' }).optional(),
   userId: jellyfinId.optional(),
   /** Film, épisode, saison ou série. */
   itemId: jellyfinId.optional(),
@@ -28,7 +28,7 @@ function withRange<T extends z.ZodRawShape>(shape: T) {
       const { from, to } = value as { from?: string; to?: string };
       return from === undefined || to === undefined || from <= to;
     },
-    { message: '« from » doit précéder « to »', path: ['from'] },
+    { message: '“from” must come before “to”', path: ['from'] },
   );
 }
 
@@ -43,7 +43,7 @@ const timeseriesSchema = withRange({
 const compareSchema = z
   .object({ ...scopeShape, from: localDate, to: localDate, previousFrom: localDate.optional(), previousTo: localDate.optional() })
   .refine((value) => (value.previousFrom === undefined) === (value.previousTo === undefined), {
-    message: '« previousFrom » et « previousTo » vont ensemble',
+    message: '“previousFrom” and “previousTo” go together',
     path: ['previousFrom'],
   });
 const genresSchema = withRange({ limit: limit(20) });
@@ -59,7 +59,7 @@ async function guard<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof StatsRangeError) throw new HttpError(400, 'VALIDATION_ERROR', error.message);
+    if (error instanceof StatsRangeError) throw new HttpError(400, 'VALIDATION_ERROR', error.key, { params: error.params });
     throw error;
   }
 }
@@ -112,13 +112,13 @@ export class StatsController {
 
   user = async (req: Request, res: Response): Promise<void> => {
     const body = await this.stats.userStats(jellyfinId.parse(req.params['id']));
-    if (!body) throw new HttpError(404, 'NOT_FOUND', 'Utilisateur introuvable.');
+    if (!body) throw new HttpError(404, 'NOT_FOUND', 'users.notFound');
     res.json(body);
   };
 
   item = async (req: Request, res: Response): Promise<void> => {
     const body = await this.stats.itemStats(jellyfinId.parse(req.params['id']));
-    if (!body) throw new HttpError(404, 'NOT_FOUND', 'Média introuvable.');
+    if (!body) throw new HttpError(404, 'NOT_FOUND', 'items.notFound');
     res.json(body);
   };
 
@@ -129,7 +129,7 @@ export class StatsController {
 
   library = async (req: Request, res: Response): Promise<void> => {
     const body = await this.stats.libraryStats(jellyfinId.parse(req.params['id']));
-    if (!body) throw new HttpError(404, 'NOT_FOUND', 'Bibliothèque introuvable.');
+    if (!body) throw new HttpError(404, 'NOT_FOUND', 'libraries.notFound');
     res.json(body);
   };
 }

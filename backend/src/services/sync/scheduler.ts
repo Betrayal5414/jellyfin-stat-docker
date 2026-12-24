@@ -1,5 +1,6 @@
 import type { Logger } from '../../lib/logger.js';
 import type { SyncRepository } from '../../repositories/sync.repository.js';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
 
 /**
  * Planificateur des tâches de synchronisation, persistant :
@@ -52,7 +53,10 @@ export interface JobSettingsPatch {
   dailyHour?: number;
 }
 
-export type ConfigureOutcome = { ok: true } | { ok: false; reason: 'unknown_job' } | { ok: false; reason: 'invalid'; message: string };
+export type ConfigureOutcome =
+  | { ok: true }
+  | { ok: false; reason: 'unknown_job' }
+  | { ok: false; reason: 'invalid'; key: ApiMessageKey; params?: ApiMessageParams };
 
 export interface JobStatus {
   name: string;
@@ -119,7 +123,7 @@ export class JobScheduler {
     await this.ensureJobs();
 
     const interrupted = await this.repository.interruptRunningRuns(now);
-    if (interrupted.length > 0) this.logger.warn({ jobs: interrupted }, 'tâches interrompues par un arrêt : reprogrammées');
+    if (interrupted.length > 0) this.logger.warn({ jobs: interrupted }, 'tasks interrupted by a shutdown: rescheduled');
 
     const firstRun = new Date(now.getTime() + this.options.firstRunDelayMs);
     for (const job of await this.repository.listJobs()) {
@@ -168,7 +172,7 @@ export class JobScheduler {
   /** Exécute une tâche immédiatement et attend son résultat (ligne de commande). */
   async runOnce(name: string, trigger: JobTrigger = 'manual'): Promise<{ status: 'success' | 'failed'; stats: unknown; error: string | null }> {
     const job = this.jobs.get(name);
-    if (!job) throw new Error(`Tâche inconnue : ${name}`);
+    if (!job) throw new Error(`Unknown task: ${name}`);
     await this.ensureJobs();
     return this.execute(job, trigger, new AbortController());
   }
@@ -205,15 +209,15 @@ export class JobScheduler {
     const daily = isDaily(job);
     const bounds = job.intervalBounds ?? DEFAULT_INTERVAL_BOUNDS;
     if (patch.intervalMinutes !== undefined) {
-      if (daily) return { ok: false, reason: 'invalid', message: 'Cette tâche s’exécute chaque jour à heure fixe : modifiez son heure, pas son intervalle.' };
+      if (daily) return { ok: false, reason: 'invalid', key: 'sync.dailyJobInterval' };
       if (!Number.isInteger(patch.intervalMinutes) || patch.intervalMinutes < bounds.min || patch.intervalMinutes > bounds.max) {
-        return { ok: false, reason: 'invalid', message: `L’intervalle doit être compris entre ${bounds.min} et ${bounds.max} minutes.` };
+        return { ok: false, reason: 'invalid', key: 'sync.intervalOutOfRange', params: { min: bounds.min, max: bounds.max } };
       }
     }
     if (patch.dailyHour !== undefined) {
-      if (!daily) return { ok: false, reason: 'invalid', message: 'Cette tâche s’exécute à intervalle régulier : elle n’a pas d’heure fixe.' };
+      if (!daily) return { ok: false, reason: 'invalid', key: 'sync.intervalJobHour' };
       if (!Number.isInteger(patch.dailyHour) || patch.dailyHour < 0 || patch.dailyHour > 23) {
-        return { ok: false, reason: 'invalid', message: 'L’heure doit être comprise entre 0 et 23.' };
+        return { ok: false, reason: 'invalid', key: 'sync.hourOutOfRange' };
       }
     }
     await this.ensureJobs();
@@ -276,7 +280,7 @@ export class JobScheduler {
     // ne doit jamais bloquer la file : elle est journalisée et la tâche suivante démarre.
     const done = this.execute(job, next.trigger, controller).then(
       () => undefined,
-      (error: unknown) => this.logger.error({ job: job.name, err: error }, 'exécution d’une tâche impossible'),
+      (error: unknown) => this.logger.error({ job: job.name, err: error }, 'task run failed'),
     );
     this.running = { name: job.name, controller, done };
     await done;
@@ -298,7 +302,7 @@ export class JobScheduler {
       try {
         return await job.nextRunAt(finishedAt, row?.dailyHour ?? job.defaultDailyHour ?? null);
       } catch (error) {
-        this.logger.warn({ job: job.name, err: error }, 'heure de la prochaine exécution incalculable : intervalle appliqué');
+        this.logger.warn({ job: job.name, err: error }, 'next run time cannot be computed: interval applied');
         return nextRunAfter(finishedAt, interval);
       }
     };
@@ -314,7 +318,7 @@ export class JobScheduler {
       const status = controller.signal.aborted ? 'interrupted' : 'failed';
       await this.repository.finishRun(runId, status, finishedAt, null, message);
       await this.repository.completeJob(job.name, status, finishedAt, await nextRun(finishedAt));
-      this.logger.error({ job: job.name, err: message }, 'échec d’une tâche de synchronisation');
+      this.logger.error({ job: job.name, err: message }, 'sync task failed');
       return { status: 'failed', stats: null, error: message };
     }
   }

@@ -8,14 +8,14 @@ import { HttpError } from '../http-error.js';
 import { authHttpError } from './auth.controller.js';
 
 const settingsSchema = z.object({
-  repository: z.string().trim().regex(REPOSITORY_PATTERN, 'dépôt attendu sous la forme propriétaire/dépôt').max(200).optional(),
+  repository: z.string().trim().regex(REPOSITORY_PATTERN, 'repository expected as owner/repository').max(200).optional(),
   token: z.string().trim().min(1).max(500).optional(),
 });
 
 const installSchema = z.object({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
 
 function updateHttpError(error: UpdateError): HttpError {
-  return error.code === 'busy' ? new HttpError(409, 'CONFLICT', error.message) : new HttpError(409, 'UPDATES_UNAVAILABLE', error.message);
+  return error.code === 'busy' ? new HttpError(409, 'CONFLICT', error.key) : new HttpError(409, 'UPDATES_UNAVAILABLE', error.key);
 }
 
 function rethrow(error: unknown): never {
@@ -49,7 +49,7 @@ export class UpdatesController {
 
   install = async (req: Request, res: Response): Promise<void> => {
     const { password } = installSchema.parse(req.body);
-    await this.auth.confirmPassword(password, req.ip ?? 'inconnue').catch(rethrow);
+    await this.auth.confirmPassword(password, req.ip ?? 'unknown').catch(rethrow);
     await this.updates.startInstall().catch(rethrow);
     res.status(202).json(await this.updates.status());
   };

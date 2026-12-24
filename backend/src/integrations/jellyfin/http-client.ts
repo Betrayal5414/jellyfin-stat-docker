@@ -1,4 +1,6 @@
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
 import type { z } from 'zod';
+import { MessageError } from '../../lib/message-error.js';
 import { buildAuthorizationHeader, jellyfinUrl, type JellyfinClientIdentity } from './authorization.js';
 
 /**
@@ -9,14 +11,15 @@ import { buildAuthorizationHeader, jellyfinUrl, type JellyfinClientIdentity } fr
 
 export type JellyfinErrorKind = 'unavailable' | 'unauthorized' | 'not_found' | 'unexpected_response';
 
-export class JellyfinApiError extends Error {
+export class JellyfinApiError extends MessageError {
   constructor(
     readonly kind: JellyfinErrorKind,
-    message: string,
+    key: ApiMessageKey,
+    params?: ApiMessageParams,
     readonly status?: number,
     options?: ErrorOptions,
   ) {
-    super(message, options);
+    super(key, params, options);
     this.name = 'JellyfinApiError';
   }
 }
@@ -82,7 +85,7 @@ export class JellyfinHttpClient {
         lastError = error;
       }
     }
-    throw lastError ?? new JellyfinApiError('unavailable', 'Jellyfin est injoignable.');
+    throw lastError ?? new JellyfinApiError('unavailable', 'jellyfin.unreachable');
   }
 
   /**
@@ -95,14 +98,14 @@ export class JellyfinHttpClient {
     this.checkStatus(response, path);
     const contentType = response.headers.get('content-type') ?? '';
     const declared = Number(response.headers.get('content-length') ?? '0');
-    if (declared > maxBytes) throw new JellyfinApiError('unexpected_response', `Image Jellyfin trop volumineuse (${path}).`, response.status);
+    if (declared > maxBytes) throw new JellyfinApiError('unexpected_response', 'jellyfin.imageTooLarge', { path }, response.status);
     let data: Buffer;
     try {
       data = Buffer.from(await response.arrayBuffer());
     } catch (error) {
-      throw new JellyfinApiError('unavailable', 'Jellyfin est injoignable.', undefined, { cause: error });
+      throw new JellyfinApiError('unavailable', 'jellyfin.unreachable', undefined, undefined, { cause: error });
     }
-    if (data.length > maxBytes) throw new JellyfinApiError('unexpected_response', `Image Jellyfin trop volumineuse (${path}).`, response.status);
+    if (data.length > maxBytes) throw new JellyfinApiError('unexpected_response', 'jellyfin.imageTooLarge', { path }, response.status);
     return { contentType, data };
   }
 
@@ -118,22 +121,22 @@ export class JellyfinHttpClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
-      throw new JellyfinApiError('unavailable', 'Jellyfin est injoignable.', undefined, { cause: error });
+      throw new JellyfinApiError('unavailable', 'jellyfin.unreachable', undefined, undefined, { cause: error });
     }
   }
 
   private checkStatus(response: Response, path: string): void {
     if (response.status === 401 || response.status === 403) {
-      throw new JellyfinApiError('unauthorized', 'Clé API Jellyfin refusée.', response.status);
+      throw new JellyfinApiError('unauthorized', 'jellyfin.apiKeyRejected', undefined, response.status);
     }
     if (response.status === 404) {
-      throw new JellyfinApiError('not_found', `Ressource Jellyfin introuvable (${path}).`, 404);
+      throw new JellyfinApiError('not_found', 'jellyfin.notFound', { path }, 404);
     }
     if (response.status === 429 || response.status >= 500) {
-      throw new JellyfinApiError('unavailable', `Jellyfin indisponible (HTTP ${response.status}).`, response.status);
+      throw new JellyfinApiError('unavailable', 'jellyfin.httpError', { status: response.status }, response.status);
     }
     if (!response.ok) {
-      throw new JellyfinApiError('unexpected_response', `Réponse inattendue de Jellyfin (HTTP ${response.status}).`, response.status);
+      throw new JellyfinApiError('unexpected_response', 'jellyfin.unexpectedStatus', { status: response.status }, response.status);
     }
   }
 
@@ -145,11 +148,11 @@ export class JellyfinHttpClient {
     try {
       body = await response.json();
     } catch (error) {
-      throw new JellyfinApiError('unexpected_response', `Réponse Jellyfin illisible (${path}).`, response.status, { cause: error });
+      throw new JellyfinApiError('unexpected_response', 'jellyfin.unreadableResponse', { path }, response.status, { cause: error });
     }
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
-      throw new JellyfinApiError('unexpected_response', `Format de réponse Jellyfin inattendu (${path}).`, response.status, {
+      throw new JellyfinApiError('unexpected_response', 'jellyfin.unexpectedFormat', { path }, response.status, {
         cause: parsed.error,
       });
     }

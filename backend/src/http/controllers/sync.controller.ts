@@ -72,7 +72,7 @@ export class SyncController {
     const name = jobNameSchema.parse(req.params['name']);
     const outcome = this.scheduler.request(name, 'manual');
     if (outcome === 'already_queued') {
-      throw new HttpError(409, 'CONFLICT', 'Cette tâche est déjà en cours ou en attente.');
+      throw new HttpError(409, 'CONFLICT', 'sync.jobBusy');
     }
     const body: SyncRunRequestResponse = { accepted: true };
     res.status(202).json(body);
@@ -85,11 +85,11 @@ export class SyncController {
     const patch = Object.fromEntries(Object.entries(parsed).filter(([, value]) => value !== undefined));
     const outcome = await this.scheduler.configure(name, patch);
     if (!outcome.ok) {
-      if (outcome.reason === 'unknown_job') throw new HttpError(404, 'NOT_FOUND', 'Tâche inconnue.');
-      throw new HttpError(400, 'VALIDATION_ERROR', outcome.message);
+      if (outcome.reason === 'unknown_job') throw new HttpError(404, 'NOT_FOUND', 'sync.unknownJob');
+      throw new HttpError(400, 'VALIDATION_ERROR', outcome.key, { params: outcome.params });
     }
     const job = (await this.scheduler.getStatus()).find((entry) => entry.name === name);
-    if (!job) throw new HttpError(404, 'NOT_FOUND', 'Tâche inconnue.');
+    if (!job) throw new HttpError(404, 'NOT_FOUND', 'sync.unknownJob');
     const body: UpdateSyncJobResponse = { job: toJobDto(job) };
     res.json(body);
   };

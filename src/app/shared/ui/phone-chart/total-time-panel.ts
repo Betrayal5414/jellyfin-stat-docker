@@ -10,11 +10,11 @@ export function totalTimePanel(series: readonly { values: readonly StatsCountDto
   // valeurs, elle ne descend pas sous zéro.
   const pointRadius = points < MIN_POINTS_FOR_CURVES ? 3 : 0;
   return {
-    title: 'Temps total',
+    title: $localize`Temps total`,
     time: true,
     stacked: false,
     bars: false,
     showTotal: true,
-    series: [{ label: 'Temps total', color, values, dataset: { ...shapeDataset('overlap', color, 0), cubicInterpolationMode: 'monotone', pointRadius } }],
+    series: [{ label: $localize`Temps total`, color, values, dataset: { ...shapeDataset('overlap', color, 0), cubicInterpolationMode: 'monotone', pointRadius } }],
   };
 }

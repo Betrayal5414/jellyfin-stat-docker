@@ -11,38 +11,39 @@ import { APP_NAME } from '../../../layout/navigation';
 import { formatBytes, formatDuration } from '../../../shared/pipes/format';
 import type { AboutCountGroup } from '../../../interfaces/about-count-group';
 import { UpdateSettings } from '../update-settings/update-settings';
+import { activeLocale } from '../../../core/i18n/active-language';
 
 export const ENVIRONMENT_LABELS: Record<SystemInfoResponse['environment'], string> = {
-  development: 'Développement',
-  demo: 'Démonstration',
-  test: 'Test',
-  production: 'Production',
+  development: $localize`Développement`,
+  demo: $localize`Démonstration`,
+  test: $localize`Test`,
+  production: $localize`Production`,
 };
 
 export const DATA_SOURCE_LABELS: Record<SystemInfoResponse['dataSource'], string> = {
-  jellyfin: 'Serveur Jellyfin',
-  demo: 'Données de démonstration',
+  jellyfin: $localize`Serveur Jellyfin`,
+  demo: $localize`Données de démonstration`,
 };
 
 /** Compteurs de la base, rangés par sujet (variante B des maquettes). */
 const COUNT_GROUPS: { title: string; entries: { key: keyof SystemCountsDto; label: string }[] }[] = [
   {
-    title: 'Catalogue',
+    title: $localize`Catalogue`,
     entries: [
-      { key: 'users', label: 'Utilisateurs' },
-      { key: 'libraries', label: 'Bibliothèques' },
-      { key: 'mediaItems', label: 'Médias' },
+      { key: 'users', label: $localize`Utilisateurs` },
+      { key: 'libraries', label: $localize`Bibliothèques` },
+      { key: 'mediaItems', label: $localize`Médias` },
     ],
   },
   {
-    title: 'Lectures',
+    title: $localize`Lectures`,
     entries: [
-      { key: 'sessions', label: 'Lectures' },
-      { key: 'hiddenSessions', label: 'Masquées' },
-      { key: 'watches', label: 'Visionnages calculés' },
+      { key: 'sessions', label: $localize`Lectures` },
+      { key: 'hiddenSessions', label: $localize`Masquées` },
+      { key: 'watches', label: $localize`Visionnages calculés` },
     ],
   },
-  { title: 'Stockage', entries: [{ key: 'events', label: 'Événements bruts' }] },
+  { title: $localize`Stockage`, entries: [{ key: 'events', label: $localize`Événements bruts` }] },
 ];
 
 /**
@@ -53,11 +54,11 @@ export function countGroups(counts: SystemCountsDto | null, size: string): About
   const groups = counts
     ? COUNT_GROUPS.map(({ title, entries }) => ({
         title,
-        entries: entries.map(({ key, label }) => ({ label, value: counts[key].toLocaleString('fr-FR') })),
+        entries: entries.map(({ key, label }) => ({ label, value: counts[key].toLocaleString(activeLocale()) })),
       }))
-    : [{ title: 'Stockage', entries: [] }];
-  const storage = groups.find((group) => group.title === 'Stockage')!;
-  storage.entries.unshift({ label: 'Place occupée', value: size });
+    : [{ title: $localize`Stockage`, entries: [] }];
+  const storage = groups.find((group) => group.title === $localize`Stockage`)!;
+  storage.entries.unshift({ label: $localize`Place occupée`, value: size });
   return groups;
 }
 
@@ -69,6 +70,12 @@ export function countGroups(counts: SystemCountsDto | null, size: string): About
   styleUrl: './about-settings.css',
 })
 export class AboutSettings {
+  protected readonly text = { unknownVersion: $localize`Version inconnue`, reachable: $localize`Joignable`, unreachable: $localize`Injoignable` };
+
+  protected versionLabel(version: string): string {
+    return $localize`Version ${version}:version:`;
+  }
+
   protected readonly info = httpResource<SystemInfoResponse>(() => apiUrl('system/info'));
   protected readonly appName = APP_NAME;
   protected readonly angularVersion = VERSION.full;

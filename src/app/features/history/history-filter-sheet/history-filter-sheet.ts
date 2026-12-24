@@ -16,14 +16,14 @@ import { HistoryState, ROWS_PER_PAGE, defaultHistoryFilters } from '../history-s
 
 /** Tris proposés, sous la forme « colonne:sens » (une seule liste au lieu des en-têtes du tableau). */
 const SORT_OPTIONS: { label: string; value: `${HistorySort}:${1 | -1}` }[] = [
-  { label: 'Date, plus récent', value: 'startedAt:-1' },
-  { label: 'Date, plus ancien', value: 'startedAt:1' },
-  { label: 'Durée, plus long', value: 'playDuration:-1' },
-  { label: 'Durée, plus court', value: 'playDuration:1' },
-  { label: 'Utilisateur, de A à Z', value: 'user:1' },
-  { label: 'Utilisateur, de Z à A', value: 'user:-1' },
-  { label: 'Média, de A à Z', value: 'item:1' },
-  { label: 'Média, de Z à A', value: 'item:-1' },
+  { label: $localize`Date, plus récent`, value: 'startedAt:-1' },
+  { label: $localize`Date, plus ancien`, value: 'startedAt:1' },
+  { label: $localize`Durée, plus long`, value: 'playDuration:-1' },
+  { label: $localize`Durée, plus court`, value: 'playDuration:1' },
+  { label: $localize`Utilisateur, de A à Z`, value: 'user:1' },
+  { label: $localize`Utilisateur, de Z à A`, value: 'user:-1' },
+  { label: $localize`Média, de A à Z`, value: 'item:1' },
+  { label: $localize`Média, de Z à A`, value: 'item:-1' },
 ];
 
 /**

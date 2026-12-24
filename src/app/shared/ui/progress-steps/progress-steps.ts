@@ -2,7 +2,12 @@ import { Component, computed, input } from '@angular/core';
 import { Step, StepList, Stepper } from '@openng/optimus-ui/stepper';
 import type { ProgressStep } from '../../../interfaces/progress-step';
 
-const STATE_TEXT: Record<ProgressStep['state'], string> = { done: 'terminé', active: 'en cours', failed: 'en échec', todo: 'à venir' };
+const STATE_TEXT: Record<ProgressStep['state'], string> = {
+  done: $localize`terminé`,
+  active: $localize`en cours`,
+  failed: $localize`en échec`,
+  todo: $localize`à venir`,
+};
 
 /**
  * Avancement d'un parcours en étapes, avec le stepper d'Optimus (`p-stepper`, `p-step-list`,

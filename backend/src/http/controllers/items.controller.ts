@@ -9,8 +9,8 @@ import { isValidLocalDate } from '../../services/stats/local-time.js';
 import type { StatsQueryService } from '../../services/stats/stats-query.service.js';
 import { HttpError } from '../http-error.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
-const localDate = z.string().refine(isValidLocalDate, 'date locale attendue au format AAAA-MM-JJ');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
+const localDate = z.string().refine(isValidLocalDate, 'local date expected as YYYY-MM-DD');
 const SORTS = ['title', 'plays', 'duration', 'added', 'year', 'lastWatched'] as const;
 
 /** Catalogue : type, recherche, bibliothèque, médias supprimés, tri, page et période des chiffres. */
@@ -26,16 +26,16 @@ const catalogSchema = z
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
     from: localDate.optional(),
     to: localDate.optional(),
-    since: z.iso.datetime({ offset: true, error: 'instant ISO 8601 attendu (ex. 2026-11-22T20:00:00Z)' }).optional(),
+    since: z.iso.datetime({ offset: true, error: 'ISO 8601 instant expected (e.g. 2026-11-22T20:00:00Z)' }).optional(),
   })
-  .refine((value) => value.from === undefined || value.to === undefined || value.from <= value.to, { message: '« from » doit précéder « to »', path: ['from'] });
+  .refine((value) => value.from === undefined || value.to === undefined || value.from <= value.to, { message: '“from” must come before “to”', path: ['from'] });
 
 const mergeSchema = z.object({ targetId: jellyfinId });
 
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(12),
   type: z.enum(['Movie', 'Episode']).optional(),
-  libraryId: z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)').optional(),
+  libraryId: z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)').optional(),
 });
 
 /** Étiquette de l'affiche principale, lue dans les étiquettes d'images enregistrées (JSON). */
@@ -82,14 +82,14 @@ export class ItemsController {
   /** `GET /items/:id` : fiche d'un média. */
   detail = async (req: Request, res: Response): Promise<void> => {
     const body = await this.details.detail(jellyfinId.parse(req.params['id']));
-    if (!body) throw new HttpError(404, 'NOT_FOUND', 'Média introuvable.');
+    if (!body) throw new HttpError(404, 'NOT_FOUND', 'items.notFound');
     res.json(body);
   };
 
   /** `GET /items/:id/episodes` : saisons, épisodes et progression des utilisateurs d'une série. */
   episodes = async (req: Request, res: Response): Promise<void> => {
     const body = await this.stats.seriesEpisodes(jellyfinId.parse(req.params['id']));
-    if (!body) throw new HttpError(404, 'NOT_FOUND', 'Série introuvable.');
+    if (!body) throw new HttpError(404, 'NOT_FOUND', 'items.seriesNotFound');
     res.json(body);
   };
 
@@ -107,7 +107,7 @@ export class ItemsController {
       res.json(body);
     } catch (error) {
       if (error instanceof MergeError) {
-        throw error.code === 'SOURCE_NOT_FOUND' ? new HttpError(404, 'NOT_FOUND', error.message) : new HttpError(409, 'CONFLICT', error.message);
+        throw error.code === 'SOURCE_NOT_FOUND' ? new HttpError(404, 'NOT_FOUND', error.key) : new HttpError(409, 'CONFLICT', error.key);
       }
       throw error;
     }

@@ -49,7 +49,7 @@ export class SetupService {
   /** Au démarrage : sans compte, invite à le créer dans les journaux. */
   async initialize(): Promise<void> {
     if (!(await this.deps.accounts.exists())) {
-      this.deps.logger.warn('Premier lancement : aucun compte n’existe, ouvrez l’application pour créer le compte.');
+      this.deps.logger.warn('First launch: no account exists yet, open the application to create it.');
     }
   }
 
@@ -78,7 +78,7 @@ export class SetupService {
     const created = await accounts.create({ username, passwordHash: await hashPassword(input.password), now: this.now() });
     if (!created) throw new SetupError('SETUP_ALREADY_DONE');
     await this.deps.historyImport.offer();
-    logger.info({ ip: input.ip }, 'premier lancement : compte de l’application créé');
+    logger.info({ ip: input.ip }, 'first launch: application account created');
     const { words } = await this.deps.recovery.generatePhrase();
     const session = await this.deps.auth.openSession({ id: ACCOUNT_USER_ID, name: username }, input);
     return { ...session, recoveryPhrase: words };

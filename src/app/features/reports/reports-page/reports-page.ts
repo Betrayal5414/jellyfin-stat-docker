@@ -68,14 +68,14 @@ export class ReportsPage {
 
   protected readonly users = computed(() => this.filterValues.value()?.users ?? []);
   protected readonly mediaTypes = [
-    { label: 'Films', value: 'Movie' },
-    { label: 'Séries', value: 'Episode' },
+    { label: $localize`Films`, value: 'Movie' },
+    { label: $localize`Séries`, value: 'Episode' },
   ];
   protected readonly tabs: { value: ReportTab; label: string; icon: string }[] = [
-    { value: 'evolution', label: 'Évolution', icon: 'ti ti-chart-bar' },
-    { value: 'comparison', label: 'Comparaison', icon: 'ti ti-arrows-diff' },
-    { value: 'habits', label: 'Habitudes', icon: 'ti ti-calendar-time' },
-    { value: 'breakdown', label: 'Répartitions', icon: 'ti ti-chart-pie' },
+    { value: 'evolution', label: $localize`Évolution`, icon: 'ti ti-chart-bar' },
+    { value: 'comparison', label: $localize`Comparaison`, icon: 'ti ti-arrows-diff' },
+    { value: 'habits', label: $localize`Habitudes`, icon: 'ti ti-calendar-time' },
+    { value: 'breakdown', label: $localize`Répartitions`, icon: 'ti ti-chart-pie' },
   ];
 
   /** Premier visionnage des filtres choisis : début des graphiques de « Tout ». */

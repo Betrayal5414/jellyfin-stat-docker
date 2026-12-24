@@ -31,8 +31,9 @@ import type { HistorySort } from '../../../interfaces/history-table-state';
 import type { HistoryWatchRow } from '../../../interfaces/history-watch-row';
 import type { WatchedShare } from '../../../interfaces/watched-share';
 import { MethodTag } from '../../../shared/ui/method-tag/method-tag';
-import { formatDuration, playMethodLabel, sessionSubtitle, sessionTitle, sessionWatched } from '../../../shared/pipes/format';
-import { DurationPipe } from '../../../shared/pipes/format.pipes';
+import { countLabel } from '../../../core/i18n/plural';
+import { DATE_TIME_FORMAT, formatDuration, playMethodLabel, sessionSubtitle, sessionTitle, sessionWatched } from '../../../shared/pipes/format';
+import { DurationPipe, PercentLabelPipe } from '../../../shared/pipes/format.pipes';
 import { LibraryPicker } from '../../../shared/ui/library-picker/library-picker';
 import { Poster } from '../../../shared/ui/poster/poster';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
@@ -50,7 +51,8 @@ const SORTS = new Set<string>(['startedAt', 'playDuration', 'user', 'item'] sati
 /** Délai avant de lancer la recherche pendant la saisie. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const overlayPt = (label: string) => ({ filterOverlay: { 'aria-label': label }, filterButtonBar: { class: 'hidden' } });
+const plays = (count: number) => countLabel(count, { one: $localize`lecture`, other: $localize`lectures` });
 
 /**
  * Prépare l'affichage d'un visionnage : appareil et application communs, étiquettes résumées.
@@ -79,7 +81,7 @@ export function watchRow(watch: HistoryWatchDto): HistoryWatchRow {
       isEstimated: sessions.some((session) => session.isEstimated),
       hasGap: sessions.some((session) => session.hasGap),
     },
-    device: devices.length > 1 ? `${devices.length} appareils` : (devices[0] ?? '—'),
+    device: devices.length > 1 ? countLabel(devices.length, { one: $localize`appareil`, other: $localize`appareils` }) : (devices[0] ?? '—'),
     client: devices.length === 1 && clients.length === 1 ? clients[0]! : null,
     watched: watch.completion !== null ? { percent: Math.min(100, Math.round(watch.completion * 100)), estimated: watch.completionEstimated } : ownBest,
     completed: watch.completed === true,
@@ -129,7 +131,7 @@ const columnFilter = (value: unknown): FilterMetadata[] => [{ value, matchMode: 
  */
 @Component({
   selector: 'app-history-page',
-  imports: [
+  imports: [PercentLabelPipe, 
     DatePipe, NgTemplateOutlet, DurationPipe, FormsModule, RouterLink, Button, ButtonDirective, ButtonIcon, Checkbox, IconField, InputIcon, InputText, Menu, MultiSelect, OverlayBadge, ProgressBar, Select, TableModule, Tag,
     ToggleSwitch, Tooltip, FilterButtons, HistoryFilterSheet, HistoryList, LibraryPicker, MethodTag, Poster, SessionTags, UserAvatar, WatchDialog,
     Card
@@ -183,8 +185,8 @@ export class HistoryPage {
   protected readonly rows = computed(() => (this.history.hasValue() ? this.history.value().items.map(watchRow) : []));
   protected readonly total = computed(() => (this.history.hasValue() ? this.history.value().total : 0));
   protected readonly summary = computed(() => {
-    if (!this.history.hasValue()) return 'Chargement de l’historique…';
-    return this.total() === 0 ? 'Aucun visionnage' : plural(this.total(), 'visionnage', 'visionnages');
+    if (!this.history.hasValue()) return $localize`Chargement de l’historique…`;
+    return this.total() === 0 ? $localize`Aucun visionnage` : countLabel(this.total(), { one: $localize`visionnage`, other: $localize`visionnages` });
   });
 
   protected readonly rowsPerPage = ROWS_PER_PAGE.map((value) => ({ label: String(value), value }));
@@ -196,7 +198,7 @@ export class HistoryPage {
   protected readonly methods = computed(() => (this.filterValues.value()?.playMethods ?? []).map((method) => ({ label: playMethodLabel(method), value: method })));
   protected readonly shortHint = computed(() => {
     const seconds = this.statsSettings.value()?.settings.minPlaySeconds;
-    return seconds === undefined ? 'Non comptées dans les statistiques' : `Moins de ${formatDuration(seconds * 1000)}, non comptées dans les statistiques`;
+    return seconds === undefined ? $localize`Non comptées dans les statistiques` : $localize`Moins de ${formatDuration(seconds * 1000)}:duration:, non comptées dans les statistiques`;
   });
 
   /** Au moins un filtre ou une recherche (saisie comprise) : « Réinitialiser les filtres » est utile. */
@@ -225,7 +227,10 @@ export class HistoryPage {
   protected readonly opened = signal<HistoryWatchDto | null>(null);
   protected readonly selecting = signal(false);
   protected readonly filterCount = computed(() => activeFilterCount(this.filters()));
-  protected readonly filterLabel = computed(() => (this.filterCount() === 0 ? 'Filtres et tri' : `Filtres et tri (${plural(this.filterCount(), 'filtre actif', 'filtres actifs')})`));
+  protected readonly filterLabel = computed(() => {
+    if (this.filterCount() === 0) return $localize`Filtres et tri`;
+    return $localize`Filtres et tri (${countLabel(this.filterCount(), { one: $localize`filtre actif`, other: $localize`filtres actifs` })}:filters:)`;
+  });
   protected readonly byDate = computed(() => this.state.table().sortField === 'startedAt');
   /** Tous les visionnages de la page sont cochés. */
   protected readonly pageSelected = computed(() => {
@@ -244,13 +249,12 @@ export class HistoryPage {
     const single = this.checkedSessions().length;
     const inWatches = this.selectedSessions().length - single;
     if (watches === 0 && single === 0) return '';
-    if (watches === 0) return plural(single, 'lecture sélectionnée', 'lectures sélectionnées');
-    if (single === 0) {
-      const text = plural(watches, 'visionnage sélectionné', 'visionnages sélectionnés');
-      return inWatches > watches ? `${text} (${plural(inWatches, 'lecture', 'lectures')})` : text;
-    }
-    const part = plural(watches, 'visionnage', 'visionnages') + (inWatches > watches ? ` (${plural(inWatches, 'lecture', 'lectures')})` : '');
-    return `${part} et ${plural(single, 'lecture', 'lectures')} sélectionnés`;
+    if (watches === 0) return countLabel(single, { one: $localize`lecture sélectionnée`, other: $localize`lectures sélectionnées` });
+    const selectedWatches = countLabel(watches, { one: $localize`visionnage sélectionné`, other: $localize`visionnages sélectionnés` });
+    const watchCount = countLabel(watches, { one: $localize`visionnage`, other: $localize`visionnages` });
+    if (single === 0) return inWatches > watches ? $localize`${selectedWatches}:watches: (${plays(inWatches)}:plays:)` : selectedWatches;
+    if (inWatches > watches) return $localize`${watchCount}:watches: (${plays(inWatches)}:plays:) et ${plays(single)}:single: sélectionnés`;
+    return $localize`${watchCount}:watches: et ${plays(single)}:single: sélectionnés`;
   });
   protected readonly selectionHasHidden = computed(() => this.selectedSessions().some((session) => session.hiddenAt !== null));
   protected readonly selectionHasVisible = computed(() => this.selectedSessions().some((session) => session.hiddenAt === null));
@@ -344,7 +348,7 @@ export class HistoryPage {
   /** Menu ⋮ d'un visionnage (toutes ses lectures) ou d'une seule lecture. */
   protected openMenu(event: Event, key: string, sessions: PlaybackSessionDto[], menu: Menu): void {
     const first = sessions[0]!;
-    this.menuItems.set(this.actions.menuItems(sessions, `de « ${this.title(first)} » (${first.user.name})`));
+    this.menuItems.set(this.actions.menuItems(sessions, $localize`de « ${this.title(first)}:title: » (${first.user.name}:user:)`));
     this.pendingKey = key;
     menu.toggle(event);
   }
@@ -359,15 +363,19 @@ export class HistoryPage {
 
   protected rowMenuLabel(row: HistoryWatchRow): string {
     const count = row.watch.sessions.length;
-    return `Actions sur ${count > 1 ? `les ${count} lectures` : 'la lecture'} de ${this.title(row.first)} par ${row.first.user.name}`;
+    const title = this.title(row.first);
+    const user = row.first.user.name;
+    return count > 1
+      ? $localize`Actions sur les ${count}:count: lectures de ${title}:title: par ${user}:user:`
+      : $localize`Actions sur la lecture de ${title}:title: par ${user}:user:`;
   }
 
   protected sessionMenuLabel(session: PlaybackSessionDto): string {
-    return `Actions sur la lecture du ${formatDate(session.startedAt, "dd/MM/yyyy 'à' HH:mm", this.locale)}`;
+    return $localize`Actions sur la lecture du ${formatDate(session.startedAt, DATE_TIME_FORMAT, this.locale)}:date:`;
   }
 
   protected selectLabel(row: HistoryWatchRow): string {
-    return `Sélectionner ${this.title(row.first)}, ${row.first.user.name}, ${formatDate(row.watch.watchedAt, "dd/MM/yyyy 'à' HH:mm", this.locale)}`;
+    return $localize`Sélectionner ${this.title(row.first)}:title:, ${row.first.user.name}:user:, ${formatDate(row.watch.watchedAt, DATE_TIME_FORMAT, this.locale)}:date:`;
   }
 
   protected clearSelection(): void {
@@ -434,7 +442,7 @@ export class HistoryPage {
   }
 
   protected sessionSelectLabel(session: PlaybackSessionDto): string {
-    return `Sélectionner la lecture du ${formatDate(session.startedAt, "dd/MM/yyyy 'à' HH:mm", this.locale)}`;
+    return $localize`Sélectionner la lecture du ${formatDate(session.startedAt, DATE_TIME_FORMAT, this.locale)}:date:`;
   }
 
   /** Masque ou rend visibles les lectures cochées. */
@@ -467,7 +475,7 @@ export class HistoryPage {
 
   /** Lectures dépliées d'un visionnage : « Lecture » pour la première, « Reprise » ensuite ; ordre selon le réglage. */
   protected expandedSessions(row: HistoryWatchRow): { session: PlaybackSessionDto; label: string }[] {
-    const entries = row.watch.sessions.map((session, index) => ({ session, label: index === 0 ? 'Lecture' : 'Reprise' }));
+    const entries = row.watch.sessions.map((session, index) => ({ session, label: index === 0 ? $localize`Lecture` : $localize`Reprise` }));
     return this.newestFirst() ? entries.reverse() : entries;
   }
 
@@ -496,10 +504,26 @@ export class HistoryPage {
   /** Cellules resserrées (palier étroit) : le tableau tient sans défiler dès 1 280 px de large. */
   protected readonly tableTokens = { headerCell: { padding: '0.625rem 0.5rem' }, bodyCell: { padding: '0.625rem 0.5rem' } };
   /** Filtre « État » dans la barre d'outils : bouton avec son nom, comme ses voisins. */
-  protected readonly stateButtonProps = { filter: { label: 'État', severity: 'secondary' as const, outlined: true }, inline: undefined, popover: undefined };
+  protected readonly stateButtonProps = { filter: { label: $localize`État`, severity: 'secondary' as const, outlined: true }, inline: undefined, popover: undefined };
 
   /** Part regardée, sous la durée : barre fine, verte pour un visionnage terminé. */
   protected readonly barTokens = WATCHED_BAR;
+  protected readonly text = {
+    done: $localize`Terminer`,
+    select: $localize`Sélectionner`,
+    noneChecked: $localize`Aucun visionnage coché`,
+    uncheckAll: $localize`Tout décocher`,
+    checkAll: $localize`Tout cocher`,
+  };
+  /** Noms des entonnoirs et de leurs fenêtres (sans barre de boutons : les filtres s'appliquent par « Appliquer »). */
+  protected readonly filterPt = {
+    state: { pcColumnFilterButton: { root: { 'aria-label': $localize`État : filtrer` } }, filterOverlay: { 'aria-label': $localize`Filtrer : État` }, filterButtonBar: { class: 'hidden' } },
+    user: overlayPt($localize`Filtrer : Utilisateur`),
+    media: overlayPt($localize`Filtrer : Média`),
+    device: overlayPt($localize`Filtrer : Appareil`),
+    deviceAndMethod: overlayPt($localize`Filtrer : Appareil et méthode`),
+    method: overlayPt($localize`Filtrer : Méthode`),
+  };
   protected readonly completedBarTokens = COMPLETED_BAR;
 
   protected watched(session: PlaybackSessionDto): WatchedShare | null {
@@ -507,10 +531,17 @@ export class HistoryPage {
   }
 
   protected detailLabel(session: PlaybackSessionDto): string {
-    return `Détail de la lecture du ${formatDate(session.startedAt, "dd/MM/yyyy 'à' HH:mm", this.locale)}`;
+    return $localize`Détail de la lecture du ${formatDate(session.startedAt, DATE_TIME_FORMAT, this.locale)}:date:`;
   }
 
   protected toggleLabel(row: HistoryWatchRow, expanded: boolean): string {
-    return `${expanded ? 'Masquer' : 'Afficher'} les ${row.watch.sessions.length} lectures de ${this.title(row.first)}`;
+    return sessionsToggleLabel(expanded, row.watch.sessions.length, this.title(row.first));
   }
+}
+
+/** Nom du bouton qui déplie les lectures d'un visionnage. */
+export function sessionsToggleLabel(expanded: boolean, count: number, title: string): string {
+  return expanded
+    ? $localize`Masquer les ${count}:count: lectures de ${title}:title:`
+    : $localize`Afficher les ${count}:count: lectures de ${title}:title:`;
 }

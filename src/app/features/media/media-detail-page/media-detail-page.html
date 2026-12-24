@@ -4,18 +4,18 @@
 </a>
 
 @if (error(); as message) {
-  <h1 class="mb-4 text-2xl font-semibold">Média introuvable</h1>
-  <app-empty-state icon="ti ti-movie-off" title="Impossible d’afficher ce média" [message]="message" />
+  <h1 i18n class="mb-4 text-2xl font-semibold">Média introuvable</h1>
+  <app-empty-state icon="ti ti-movie-off" title="Impossible d’afficher ce média" i18n-title [message]="message" />
 } @else if (item(); as item) {
   <app-media-hero [detail]="item" />
   <app-media-merge [detail]="item" />
 
   @if (!isMovie() && !isSeries() && !isEpisode()) {
-    <app-empty-state icon="ti ti-movie" title="Pas de fiche pour ce type de média" message="Les fiches existent pour les films, les séries et les épisodes.">
+    <app-empty-state icon="ti ti-movie" title="Pas de fiche pour ce type de média" i18n-title i18n-message message="Les fiches existent pour les films, les séries et les épisodes.">
     </app-empty-state>
     @if (item.series; as series) {
       <a pButton [routerLink]="['/series', series.id]" [outlined]="true">
-        <span pButtonLabel>Voir la série « {{ series.name }} »</span>
+        <span i18n pButtonLabel>Voir la série « {{ series.name }} »</span>
       </a>
     }
   } @else {
@@ -26,7 +26,7 @@
     <p-card
       class="mb-6"
       role="region"
-      aria-label="En bref"
+      aria-label="En bref" i18n-aria-label
     >
       <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
         @for (window of windows(); track window.key) {
@@ -42,7 +42,7 @@
         [framed]="false"
         [totals]="totals()"
         [loading]="overview.isLoading()"
-        [watchLabel]="isSeries() ? 'Épisodes vus' : 'Visionnages'"
+        [watchLabel]="isSeries() ? text.episodesWatched : text.watches"
         [figures]="keyFigures()"
       />
     </p-card>
@@ -51,8 +51,8 @@
       class="relative mb-6"
       role="region"
       aria-labelledby="titre-activite"
-      header="Activité"
-      subheader="Temps de visionnage"
+      header="Activité" i18n-header
+      subheader="Temps de visionnage" i18n-subheader
       [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
     >
       <app-activity-chart [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
@@ -63,8 +63,8 @@
         class="mb-6"
         role="region"
         aria-labelledby="titre-saisons"
-        header="Saisons et épisodes"
-        subheader="Tous les utilisateurs, depuis toujours"
+        header="Saisons et épisodes" i18n-header
+        subheader="Tous les utilisateurs, depuis toujours" i18n-subheader
         [pt]="{ title: { id: 'titre-saisons', role: 'heading', 'aria-level': 2 } }"
       >
         @if (episodes.hasValue()) {
@@ -77,8 +77,8 @@
         class="mb-6"
         role="region"
         aria-labelledby="titre-progression"
-        header="Progression"
-        subheader="Épisodes vus par chaque utilisateur, depuis toujours"
+        header="Progression" i18n-header
+        subheader="Épisodes vus par chaque utilisateur, depuis toujours" i18n-subheader
         [pt]="{ title: { id: 'titre-progression', role: 'heading', 'aria-level': 2 } }"
       >
         @if (episodes.hasValue()) {
@@ -93,17 +93,17 @@
       <p-card
         role="region"
         aria-labelledby="titre-lectures"
-        header="Dernières lectures"
-        subheader="Sur la période choisie"
+        header="Dernières lectures" i18n-header
+        subheader="Sur la période choisie" i18n-subheader
         [pt]="{ title: { id: 'titre-lectures', role: 'heading', 'aria-level': 2 } }"
       >
-        <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" emptyMessage="Aucune lecture sur cette période." />
+        <app-recent-activity [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" emptyMessage="Aucune lecture sur cette période." i18n-emptyMessage />
       </p-card>
       <p-card
         role="region"
         aria-labelledby="titre-spectateurs"
-        header="Spectateurs"
-        subheader="Par temps de visionnage, sur la période"
+        header="Spectateurs" i18n-header
+        subheader="Par temps de visionnage, sur la période" i18n-subheader
         [pt]="{ title: { id: 'titre-spectateurs', role: 'heading', 'aria-level': 2 } }"
       >
         <app-ranked-users [items]="viewers.value()?.items ?? []" [loading]="viewers.isLoading()" />
@@ -115,7 +115,7 @@
       <p-card
         role="region"
         aria-labelledby="titre-infos"
-        [header]="(isSeries() ? 'Contenu' : 'Informations')"
+        [header]="isSeries() ? text.content : text.information"
         [pt]="{ title: { id: 'titre-infos', role: 'heading', 'aria-level': 2 } }"
       >
         <!-- Pastilles « libellé valeur » : lisibles d'un coup d'œil, comme les caractéristiques du fichier. -->
@@ -124,7 +124,7 @@
             <div class="px-2.5 py-0.5 text-sm rounded-md bg-emphasis"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
           }
           @if (item.dateCreated) {
-            <div class="px-2.5 py-0.5 text-sm rounded-md bg-emphasis"><dt>Ajouté le</dt><dd>{{ item.dateCreated | date: 'dd/MM/yyyy' }}</dd></div>
+            <div class="px-2.5 py-0.5 text-sm rounded-md bg-emphasis"><dt i18n>Ajouté le</dt><dd>{{ item.dateCreated | date: 'dd/MM/yyyy' }}</dd></div>
           }
         </dl>
       </p-card>
@@ -132,7 +132,7 @@
         <p-card
           role="region"
           aria-labelledby="titre-fichier"
-          header="Fichier"
+          header="Fichier" i18n-header
           [pt]="{ title: { id: 'titre-fichier', role: 'heading', 'aria-level': 2 } }"
         >
           <app-media-file [file]="file" />
@@ -142,7 +142,7 @@
   }
 } @else {
   <div class="grid grid-cols-1 gap-6" aria-live="polite">
-    <span class="sr-only">Chargement du média…</span>
+    <span i18n class="sr-only">Chargement du média…</span>
     <p-skeleton height="14rem" />
     <p-skeleton height="8rem" />
   </div>

@@ -28,7 +28,10 @@ describe('RecentlyAdded', () => {
 
   it('montre un film avec son année, et un épisode avec sa série et son numéro, sans violation AXE', async () => {
     const element = await render([movie, episode]);
-    const tiles = [...element.querySelectorAll('.tile')].map((tile) => tile.textContent?.replace(/\s+/g, ' ').trim());
+    // Titre et détails sont deux paragraphes : leurs textes sont réunis par une espace.
+    const tiles = [...element.querySelectorAll('.tile')].map((tile) =>
+      [...tile.querySelectorAll('p')].map((paragraph) => paragraph.textContent?.replace(/\s+/g, ' ').trim()).join(' '),
+    );
     expect(tiles[0]).toMatch(/^Nouveau film 2026 · /);
     expect(tiles[1]).toMatch(/^Nouvelle série S1 · É1 · /);
     // L'épisode montre l'affiche de sa série.

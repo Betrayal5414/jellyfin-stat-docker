@@ -14,5 +14,6 @@ tests {
   test("une route protégée répond 401 sans session", function() {
     expect(res.status).to.equal(401);
     expect(res.body.error.code).to.equal("UNAUTHENTICATED");
+    expect(res.body.error.key).to.equal("common.unauthenticated");
   });
 }

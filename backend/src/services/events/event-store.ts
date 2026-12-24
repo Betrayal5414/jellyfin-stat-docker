@@ -89,7 +89,7 @@ export class EventStore {
     const normalized = normalizeEvent(event, this.now());
     if ('error' in normalized) {
       this.stats.rejected += 1;
-      this.logger.warn({ reason: normalized.error, type: event.type, source: event.source }, 'événement brut inexploitable');
+      this.logger.warn({ reason: normalized.error, type: event.type, source: event.source }, 'unusable raw event');
       return { status: 'rejected', reason: normalized.error };
     }
 
@@ -137,7 +137,7 @@ export class EventStore {
     if (this.pending.length >= this.maxPending) {
       this.pending.shift();
       this.stats.dropped += 1;
-      this.logger.error({ maxPending: this.maxPending }, "file d'attente des événements pleine : l'événement le plus ancien est perdu");
+      this.logger.error({ maxPending: this.maxPending }, 'event queue full: the oldest event is lost');
     }
     this.pending.push(event);
   }
@@ -146,6 +146,6 @@ export class EventStore {
     this.stats.failedWrites += 1;
     const message = error instanceof Error ? error.message : String(error);
     this.stats.lastError = { message, at: this.now() };
-    this.logger.error({ err: error, pending: this.pending.length }, "échec d'écriture d'un événement brut : mis en attente");
+    this.logger.error({ err: error, pending: this.pending.length }, 'writing a raw event failed: queued');
   }
 }

@@ -45,7 +45,7 @@ export class ReportEvolution {
   private readonly useful = computed(() => usefulGranularities(this.filters().period, this.firstDate(), this.today));
   private readonly auto = computed(() => autoGranularity(this.filters().period, this.firstDate(), this.today));
   protected readonly barOptions = computed<{ label: string; value: BarsSetting }[]>(() => [
-    { label: 'Auto', value: 'auto' },
+    { label: $localize`Auto`, value: 'auto' },
     ...this.useful().map((value) => ({ label: BAR_LABELS[value], value })),
   ]);
   /** Choix affiché : « Auto » quand le découpage choisi n'est pas utile pour la période. */
@@ -61,16 +61,16 @@ export class ReportEvolution {
   protected readonly metric = storedSignal<TrendMeasure>('jfs-reports-evolution-measure', ['time', 'count', 'mixed'], 'time');
 
   protected readonly metricOptions: { label: string; value: TrendMeasure }[] = [
-    { label: 'Temps', value: 'time' },
-    { label: 'Visionnages', value: 'count' },
-    { label: 'Mélangé', value: 'mixed' },
+    { label: $localize`Temps`, value: 'time' },
+    { label: $localize`Visionnages`, value: 'count' },
+    { label: $localize`Mélangé`, value: 'mixed' },
   ];
 
   /** Les trois regroupements affichés ensemble, chacun dans sa carte. */
   protected readonly charts: { id: string; title: string; data: HttpResourceRef<TimeseriesResponse | undefined> }[] = [
-    { id: 'media', title: 'Films et séries', data: this.timeseriesBy('mediaType') },
-    { id: 'libraries', title: 'Bibliothèques', data: this.timeseriesBy('library') },
-    { id: 'users', title: 'Utilisateurs', data: this.timeseriesBy('user') },
+    { id: 'media', title: $localize`Films et séries`, data: this.timeseriesBy('mediaType') },
+    { id: 'libraries', title: $localize`Bibliothèques`, data: this.timeseriesBy('library') },
+    { id: 'users', title: $localize`Utilisateurs`, data: this.timeseriesBy('user') },
   ];
 
   private timeseriesBy(groupBy: StatsGroupBy) {

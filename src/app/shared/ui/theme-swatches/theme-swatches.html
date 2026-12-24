@@ -1,6 +1,6 @@
 @if (editorAccents().length) {
   <!-- Thème d'éditeur à accents : ses accents seulement, la surface vient du thème. -->
-  <p-fieldset legend="Couleur" [pt]="{ contentContainer: { 'aria-label': 'Couleur d’accentuation' } }">
+  <p-fieldset legend="Couleur" i18n-legend [pt]="accentPt">
     <div class="flex flex-wrap gap-2">
       @for (accent of editorAccents(); track accent.id) {
         <label class="swatch" [pTooltip]="accent.name" tooltipPosition="bottom">
@@ -19,7 +19,7 @@
     </div>
   </p-fieldset>
 } @else if (!theme.editorTheme()) {
-  <p-fieldset legend="Couleur" [pt]="{ contentContainer: { 'aria-label': 'Couleur d’accentuation' } }">
+  <p-fieldset legend="Couleur" i18n-legend [pt]="accentPt">
     <div class="flex flex-wrap gap-2">
       @for (palette of primaries; track palette.name) {
         <label class="swatch" [pTooltip]="palette.label" tooltipPosition="bottom">
@@ -38,7 +38,7 @@
     </div>
   </p-fieldset>
 
-  <p-fieldset legend="Surface" [pt]="{ contentContainer: { 'aria-label': 'Couleur de surface' } }">
+  <p-fieldset legend="Surface" i18n-legend [pt]="surfacePt">
     <div class="flex flex-wrap gap-2">
       @for (palette of surfaces; track palette.name) {
         <label class="swatch" [pTooltip]="palette.label" tooltipPosition="bottom">

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../../../src/lib/logger.js';
-import type { GithubRelease, GithubReleasesClient } from '../../../src/services/updates/github-releases.js';
+import { GithubReleasesError, type GithubRelease, type GithubReleasesClient } from '../../../src/services/updates/github-releases.js';
 import { resolveAppHome, type InstallLaunch } from '../../../src/services/updates/install-launcher.js';
 import { UPDATES_SETTINGS_KEY, UpdateError, UpdateService, releaseAssetNames, type UpdateServiceDeps } from '../../../src/services/updates/update-service.js';
 import { isNewer, parseVersion } from '../../../src/services/updates/versions.js';
@@ -203,7 +203,7 @@ describe('mises à jour proposées par l’application', () => {
     // Échec du script (retour à la version précédente) : relu dans le journal.
     writeFileSync(launches[0]!.log, 'Installation de v0.9\nÉCHEC : /api/v1/health ne répond pas\n__FIN__ 20\n');
     const status = await updates.status();
-    expect(status.install).toMatchObject({ state: 'failed', version: '0.9', message: expect.stringContaining('retour automatique') });
+    expect(status.install).toMatchObject({ state: 'failed', version: '0.9', messageKey: 'install.rolledBack', exitCode: 20, message: expect.stringContaining('rolled back') });
     expect(status.install?.logTail).toEqual(['Installation de v0.9', 'ÉCHEC : /api/v1/health ne répond pas']);
 
     // Réussite : après le redémarrage, la nouvelle version en service termine l'installation.
@@ -218,8 +218,8 @@ describe('mises à jour proposées par l’application', () => {
   it('refuse une archive signée par une autre clé, ou qui ne correspond pas à son empreinte', async () => {
     const other = generateKeyPairSync('ed25519').privateKey;
     for (const [client, message] of [
-      [release({ signWith: other }).client, 'Signature invalide'],
-      [release({ checksum: 'a'.repeat(64) }).client, 'ne correspond pas à son empreinte'],
+      [release({ signWith: other }).client, 'install.badSignature'],
+      [release({ checksum: 'a'.repeat(64) }).client, 'install.checksumMismatch'],
     ] as const) {
       launches = [];
       const { updates } = service({ client });
@@ -228,8 +228,22 @@ describe('mises à jour proposées par l’application', () => {
       await updates.startInstall();
       await updates.settled();
       expect(launches).toHaveLength(0);
-      expect((await updates.status()).install).toMatchObject({ state: 'failed', message: expect.stringContaining(message) });
+      expect((await updates.status()).install).toMatchObject({ state: 'failed', messageKey: message, message: expect.stringContaining('Nothing was installed.') });
     }
+  });
+
+  it('garde la clé d’une erreur connue survenue pendant l’installation', async () => {
+    const failing: GithubReleasesClient = {
+      ...release().client,
+      downloadAsset: vi.fn(async () => Promise.reject(new GithubReleasesError('unauthorized', 'github.unauthorized'))),
+    };
+    const { updates } = service({ client: failing });
+    await updates.saveSettings({ repository: 'proprietaire/depot', token: 'jeton' });
+    await updates.check();
+    await updates.startInstall();
+    await updates.settled();
+    expect(launches).toHaveLength(0);
+    expect((await updates.status()).install).toMatchObject({ state: 'failed', messageKey: 'github.unauthorized' });
   });
 
   it('ne propose rien quand la version en service est la dernière', async () => {

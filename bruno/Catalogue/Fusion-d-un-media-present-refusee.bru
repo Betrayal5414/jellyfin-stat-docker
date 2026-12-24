@@ -28,6 +28,7 @@ tests {
   test("un film encore présent dans Jellyfin ne peut pas être fusionné : 409 (404 sans catalogue)", function() {
     expect([404, 409]).to.include(res.status);
     expect(res.body.error.code).to.equal(res.status === 404 ? "NOT_FOUND" : "CONFLICT");
+    expect(res.body.error.key).to.equal(res.status === 404 ? "items.notFound" : "merge.stillInJellyfin");
   });
 }
 

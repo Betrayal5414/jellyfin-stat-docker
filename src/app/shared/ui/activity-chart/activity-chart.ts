@@ -1,3 +1,5 @@
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { TimeseriesResponse } from '@contracts';
@@ -11,14 +13,14 @@ import { PHONE_BUTTONS_PT } from '../../../core/responsive/phone-buttons';
 import { ThemeService } from '../../../core/theme/theme.service';
 import type { ActivityMeasure } from '../../../interfaces/activity-measure';
 import type { ChartPanel } from '../../../interfaces/chart-panel';
-import { formatDuration } from '../../pipes/format';
+import { formatDuration, labelled } from '../../pipes/format';
 import { mediaTypeRank } from '../share-list/share-entries';
 import { PhoneChart } from '../phone-chart/phone-chart';
 import { totalTimePanel } from '../phone-chart/total-time-panel';
 import { SelectionPill } from '../selection-pill/selection-pill';
 
 const HOUR_MS = 3_600_000;
-const SERIES_LABELS: Record<string, string> = { Movie: 'Films', Episode: 'Séries', Other: 'Autres' };
+const SERIES_LABELS: Record<string, string> = { Movie: $localize`Films`, Episode: $localize`Séries`, Other: $localize`Autres` };
 /**
  * Couleurs : films dans la couleur d'accentuation, épisodes en bleu ciel, courbe du temps total en
  * orange en mode « Mélangé » (ThemeService.chartColors) ; plus claires en mode sombre.
@@ -41,7 +43,7 @@ export function readStoredMeasure(): ActivityMeasure {
   }
 }
 
-const plays = (count: number) => `${count.toLocaleString('fr-FR')} visionnage${count > 1 ? 's' : ''}`;
+const plays = (count: number) => countLabel(count, { one: $localize`visionnage`, other: $localize`visionnages` });
 
 /**
  * Graphique d'activité par période, films et séries empilés, selon la mesure choisie :
@@ -68,9 +70,9 @@ export class ActivityChart {
 
   protected readonly measure = signal<ActivityMeasure>(readStoredMeasure());
   protected readonly measureOptions: { label: string; value: ActivityMeasure }[] = [
-    { label: 'Temps', value: 'time' },
-    { label: 'Visionnages', value: 'plays' },
-    { label: 'Mélangé', value: 'mixed' },
+    { label: $localize`Temps`, value: 'time' },
+    { label: $localize`Visionnages`, value: 'plays' },
+    { label: $localize`Mélangé`, value: 'mixed' },
   ];
 
   protected readonly series = computed(() =>
@@ -98,8 +100,12 @@ export class ActivityChart {
     const series = this.series();
     const time = formatDuration(series.reduce((sum, serie) => sum + serie.values.reduce((s, value) => s + value.totalPlayMs, 0), 0));
     const count = plays(series.reduce((sum, serie) => sum + serie.values.reduce((s, value) => s + value.watchCount, 0), 0));
-    const what = { time: 'du temps de visionnage', plays: 'du nombre de visionnages', mixed: 'du nombre de visionnages, avec une courbe du temps total' }[this.measure()];
-    return `Graphique en barres ${what} par période, films et séries empilés. Total : ${count}, ${time}. Détail dans le tableau qui suit.`;
+    const what = {
+      time: $localize`du temps de visionnage`,
+      plays: $localize`du nombre de visionnages`,
+      mixed: $localize`du nombre de visionnages, avec une courbe du temps total`,
+    }[this.measure()];
+    return $localize`Graphique en barres ${what}:what: par période, films et séries empilés. Total : ${count}:count:, ${time}:time:. Détail dans le tableau qui suit.`;
   });
 
   /** Forme dessinée : celle de Paramètres → Apparence, sauf en « Mélangé » ou avec moins de 5 points (barres). */
@@ -123,7 +129,7 @@ export class ActivityChart {
     const time = this.measure() === 'time';
     const shape = this.shape();
     const main: ChartPanel = {
-      title: time ? 'Temps total' : 'Visionnages',
+      title: time ? $localize`Temps total` : $localize`Visionnages`,
       time,
       stacked: isStackedShape(shape),
       bars: shape === 'bar',
@@ -154,7 +160,7 @@ export class ActivityChart {
       const periods = data?.periods ?? [];
       datasets.push({
         type: 'line',
-        label: 'Temps total',
+        label: $localize`Temps total`,
         data: periods.map((_, index) => Math.round((series.reduce((sum, serie) => sum + (serie.values[index]?.totalPlayMs ?? 0), 0) / HOUR_MS) * 100) / 100),
         borderColor: colors.line,
         backgroundColor: colors.line,
@@ -172,7 +178,7 @@ export class ActivityChart {
     const colors = this.colors();
     const measure = this.measure();
     const hours = (value: number | string) => `${value} h`;
-    const count = (value: number | string) => Number(value).toLocaleString('fr-FR');
+    const count = (value: number | string) => Number(value).toLocaleString(activeLocale());
     const isTime = (axis: string | undefined) => (measure === 'time' && axis === 'y') || axis === 'y2';
     const shape = this.shape();
     const scales: Record<string, unknown> = {
@@ -182,7 +188,7 @@ export class ActivityChart {
         beginAtZero: true,
         ticks: { color: colors.text, precision: 0, callback: measure === 'time' ? hours : count },
         grid: { color: colors.grid },
-        ...(measure === 'mixed' ? { title: { display: true, text: 'Visionnages', color: colors.text } } : {}),
+        ...(measure === 'mixed' ? { title: { display: true, text: $localize`Visionnages`, color: colors.text } } : {}),
       },
     };
     if (measure === 'mixed') {
@@ -191,7 +197,7 @@ export class ActivityChart {
         beginAtZero: true,
         ticks: { color: colors.text, callback: hours },
         grid: { display: false },
-        title: { display: true, text: 'Temps', color: colors.text },
+        title: { display: true, text: $localize`Temps`, color: colors.text },
       };
     }
     return {
@@ -203,7 +209,7 @@ export class ActivityChart {
         tooltip: {
           callbacks: {
             label: (context: { dataset: { label?: string; yAxisID?: string }; parsed: { y: number } }) =>
-              `${context.dataset.label ?? ''} : ${isTime(context.dataset.yAxisID) ? formatDuration(context.parsed.y * HOUR_MS) : plays(context.parsed.y)}`,
+              labelled(context.dataset.label ?? '', isTime(context.dataset.yAxisID) ? formatDuration(context.parsed.y * HOUR_MS) : plays(context.parsed.y)),
           },
         },
       },

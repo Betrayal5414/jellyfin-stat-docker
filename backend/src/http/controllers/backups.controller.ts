@@ -17,7 +17,7 @@ import type { JobScheduler } from '../../services/sync/scheduler.js';
 import { HttpError } from '../http-error.js';
 import { toJobDto } from './sync.controller.js';
 
-const idSchema = z.string().regex(BACKUP_ID_PATTERN, 'identifiant de sauvegarde invalide');
+const idSchema = z.string().regex(BACKUP_ID_PATTERN, 'invalid backup identifier');
 const formatSchema = z.object({ format: z.enum(['sql', 'jsonl']) });
 const restoreSchema = z.object({ confirm: z.string().max(128) }).strict();
 const updateSchema = backupSettingsSchema.partial().strict();
@@ -45,6 +45,7 @@ const toRestoreDto = (status: RestoreStatus): RestoreStatusDto => ({
 export const toRestoreDetailDto = (status: RestoreStatus): RestoreDetailDto => ({
   ...toRestoreDto(status),
   error: status.error,
+  ...(status.errorKey ? { errorKey: status.errorKey, errorParams: status.errorParams } : {}),
   safetyBackupId: status.safetyBackupId,
 });
 
@@ -86,7 +87,7 @@ export class BackupsController {
 
   run = (_req: Request, res: Response): void => {
     if (this.scheduler.request('backup', 'manual') === 'already_queued') {
-      throw new HttpError(409, 'CONFLICT', 'Une sauvegarde est déjà en cours ou en attente.');
+      throw new HttpError(409, 'CONFLICT', 'backups.busy');
     }
     const body: SyncRunRequestResponse = { accepted: true };
     res.status(202).json(body);
@@ -97,7 +98,7 @@ export class BackupsController {
     const id = idSchema.parse(req.params['id']);
     const { format } = formatSchema.parse(req.query);
     const file = await this.backups.fileOf(id, format);
-    if (!file) throw new HttpError(404, 'NOT_FOUND', 'Sauvegarde introuvable ou supprimée.');
+    if (!file) throw new HttpError(404, 'NOT_FOUND', 'backups.fileNotFound');
     res.setHeader('Content-Type', 'application/gzip');
     res.setHeader('Content-Length', String(file.sizeBytes));
     // Nom de fichier contrôlé (motif fixe) : aucun caractère à échapper.
@@ -110,8 +111,8 @@ export class BackupsController {
   remove = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params['id']);
     const job = (await this.scheduler.getStatus()).find((entry) => entry.name === 'backup');
-    if (job?.running) throw new HttpError(409, 'CONFLICT', 'Sauvegarde en cours d’écriture : réessayez une fois terminée.');
-    if (!(await this.backups.remove(id))) throw new HttpError(404, 'NOT_FOUND', 'Sauvegarde introuvable.');
+    if (job?.running) throw new HttpError(409, 'CONFLICT', 'backups.writing');
+    if (!(await this.backups.remove(id))) throw new HttpError(404, 'NOT_FOUND', 'backups.notFound');
     res.status(204).end();
   };
 
@@ -124,7 +125,7 @@ export class BackupsController {
     } catch (error) {
       if (!(error instanceof RestoreRefusedError)) throw error;
       const refusal = RESTORE_REFUSALS[error.code];
-      throw new HttpError(refusal.status, refusal.code, error.message);
+      throw new HttpError(refusal.status, refusal.code, error.key, { params: error.params });
     }
     const body: SyncRunRequestResponse = { accepted: true };
     res.status(202).json(body);

@@ -18,7 +18,7 @@ export class ShareMeasurePicker {
 
   protected readonly labelId = `mesure-repartition-${nextId++}`;
   protected readonly options: { label: string; value: ShareMeasure }[] = [
-    { label: 'Temps', value: 'time' },
-    { label: 'Nombre', value: 'count' },
+    { label: $localize`Temps`, value: 'time' },
+    { label: $localize`Nombre`, value: 'count' },
   ];
 }

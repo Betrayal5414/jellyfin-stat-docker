@@ -72,6 +72,18 @@ describe('JellyfinHttpClient', () => {
     );
   });
 
+  it('donne à chaque erreur une clé traduite par l’interface et un message anglais', async () => {
+    const unavailable = await errorOf(client([json({}, 502)], 0).http.get('System/Info', {}, schema));
+    expect(unavailable).toMatchObject({ key: 'jellyfin.httpError', params: { status: 502 }, message: 'Jellyfin is unavailable (HTTP 502).' });
+    const unreachable = await errorOf(client([new TypeError('fetch failed')], 0).http.get('X', {}, schema));
+    expect(unreachable).toMatchObject({ key: 'jellyfin.unreachable', message: 'Jellyfin is unreachable.' });
+    expect(await errorOf(client([json({}, 401)]).http.get('X', {}, schema))).toMatchObject({ key: 'jellyfin.apiKeyRejected' });
+    expect(await errorOf(client([json({}, 404)]).http.get('X', {}, schema))).toMatchObject({ key: 'jellyfin.notFound', params: { path: 'X' } });
+    expect(await errorOf(client([json({}, 418)]).http.get('X', {}, schema))).toMatchObject({ key: 'jellyfin.unexpectedStatus', params: { status: 418 } });
+    expect(await errorOf(client([new Response('<html>', { status: 200 })]).http.get('X', {}, schema))).toMatchObject({ key: 'jellyfin.unreadableResponse' });
+    expect(await errorOf(client([json({ autre: true })]).http.get('X', {}, schema))).toMatchObject({ key: 'jellyfin.unexpectedFormat' });
+  });
+
   it('traite un délai dépassé comme une indisponibilité', async () => {
     const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
     const error = await errorOf(client([timeout], 0).http.get('X', {}, schema));

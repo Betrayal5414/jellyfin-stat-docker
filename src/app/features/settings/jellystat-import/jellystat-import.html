@@ -1,8 +1,8 @@
 <p-card
   role="region"
   aria-labelledby="titre-imports"
-  header="Imports"
-  subheader="Reprenez l’historique de Jellystat à partir de son export (.jsonl)."
+  header="Imports" i18n-header
+  subheader="Reprenez l’historique de Jellystat à partir de son export (.jsonl)." i18n-subheader
   [pt]="{ title: { id: 'titre-imports', role: 'heading', 'aria-level': 2 } }"
 >
 
@@ -15,7 +15,7 @@
     [customUpload]="true"
     [auto]="true"
     [disabled]="busy()"
-    chooseLabel="Choisir l’export Jellystat"
+    chooseLabel="Choisir l’export Jellystat" i18n-chooseLabel
     chooseIcon="ti ti-file-upload"
     chooseStyleClass="max-sm:w-full"
     [pt]="{ basicContent: { class: 'max-sm:grid' } }"
@@ -49,7 +49,7 @@
               <span class="break">{{ run.fileName }}</span>
               <p-tag [value]="statusOf(run).label" [severity]="statusOf(run).severity" />
             </p>
-            <p class="text-sm text-muted-color">{{ modeLabel(run) }} · {{ run.startedAt | date: "dd/MM/yyyy 'à' HH:mm" }}</p>
+            <p class="text-sm text-muted-color">{{ modeLabel(run) }} · {{ run.startedAt | date: dateTimeFormat }}</p>
             @if (run.report) {
               <p class="text-sm text-muted-color">{{ summary(run) }}</p>
             }
@@ -60,7 +60,7 @@
               type="button"
               class="grid cursor-pointer size-11 shrink-0 place-items-center text-muted-color after:absolute after:inset-0"
               [attr.aria-expanded]="open"
-              [attr.aria-label]="(open ? 'Masquer' : 'Afficher') + ' le rapport : ' + modeLabel(run) + ' du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+              [attr.aria-label]="reportToggleLabel(open, run)"
               (click)="toggle(run.id)"
             >
               <i [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" aria-hidden="true"></i>
@@ -78,7 +78,7 @@
               [disabled]="busy()"
               aria-haspopup="menu"
               [attr.aria-expanded]="menuFor() === run.id"
-              [attr.aria-label]="'Actions : ' + modeLabel(run) + ' de ' + run.fileName + ' du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+              [attr.aria-label]="actionsLabel(run)"
               (click)="openMenu($event, run, menu)"
             >
               <i class="ti ti-dots-vertical" pButtonIcon aria-hidden="true"></i>
@@ -86,12 +86,12 @@
           }
         </div>
         @if (open && run.report) {
-          <app-import-report class="p-3 mt-2 rounded-md bg-emphasis" [compact]="true" [report]="run.report" role="region" [attr.aria-label]="'Rapport : ' + modeLabel(run) + ' de ' + run.fileName" />
+          <app-import-report class="p-3 mt-2 rounded-md bg-emphasis" [compact]="true" [report]="run.report" role="region" [attr.aria-label]="reportLabel(run)" />
         }
       </li>
     } @empty {
       @if (!imports.isLoading()) {
-        <li class="py-3">Aucun import.</li>
+        <li i18n class="py-3">Aucun import.</li>
       }
     }
   </ul>
@@ -103,7 +103,7 @@
   [model]="menuItems()"
   [popup]="true"
   appendTo="body"
-  ariaLabel="Actions sur l’import"
+  ariaLabel="Actions sur l’import" i18n-ariaLabel
   (onShow)="menuFor.set(pendingMenu)"
   (onHide)="menuFor.set(null)"
 />

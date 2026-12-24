@@ -29,7 +29,12 @@ describe('assistant de premier lancement', () => {
     });
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    const http = TestBed.inject(HttpTestingController);
+    // À l'étape Import, la boîte d'import Jellystat cherche un import à reprendre : aucun.
+    for (const request of http.match('api/v1/imports')) request.flush({ items: [], current: null });
+    http.verify();
+  });
 
   async function render() {
     const fixture = TestBed.createComponent(SetupPage);

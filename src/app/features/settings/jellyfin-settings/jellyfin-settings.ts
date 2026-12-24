@@ -10,27 +10,29 @@ import {InputText} from '@openng/optimus-ui/inputtext';
 import {Message} from '@openng/optimus-ui/message';
 import {Skeleton} from '@openng/optimus-ui/skeleton';
 import {Tag} from '@openng/optimus-ui/tag';
-import {apiErrorMessage, apiUrl, handledByCaller} from '../../../core/api/api';
+import {apiErrorMessage, apiUrl, connectionWarnings, handledByCaller, realtimeDetail, translatedMessage} from '../../../core/api/api';
 import type {ConnectionCheck} from '../../../interfaces/connection-check';
 import {SettingsApi} from '../settings-api';
 import {STATE_ICONS} from '../state-icons';
 import {FloatLabel} from "@openng/optimus-ui/floatlabel";
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 
 export const REALTIME_MODE_LABELS: Record<LiveStatusResponse['realtime']['mode'], string> = {
-    idle: 'Inactif',
-    websocket: 'Abonnement en direct (WebSocket)',
-    polling: 'Interrogation régulière',
+    idle: $localize`Inactif`,
+    websocket: $localize`Abonnement en direct (WebSocket)`,
+    polling: $localize`Interrogation régulière`,
 };
 
 const URL_PATTERN = /^https?:\/\/\S+$/i;
 
 /** État de chaque ligne du bilan, lu à voix haute. */
 const STATE_LABELS: Record<ConnectionCheck['state'], string> = {
-    ok: 'vérifié',
-    warn: 'à vérifier',
-    error: 'en échec',
-    waiting: 'vérification en cours',
-    unknown: 'non vérifié',
+    ok: $localize`vérifié`,
+    warn: $localize`à vérifier`,
+    error: $localize`en échec`,
+    waiting: $localize`vérification en cours`,
+    unknown: $localize`non vérifié`,
 };
 
 /** Échecs du test qui viennent de la clé : le serveur, lui, a répondu. */
@@ -45,9 +47,9 @@ const clock = (iso: string) => {
 /** « 30/11 à 18:11 » dans le fuseau du navigateur. */
 const dayClock = (iso: string) => {
     const date = new Date(iso);
-    return `${two(date.getDate())}/${two(date.getMonth() + 1)} à ${clock(iso)}`;
+    const day = `${two(date.getDate())}/${two(date.getMonth() + 1)}`;
+    return $localize`${day}:day: à ${clock(iso)}:time:`;
 };
-const plural = (count: number, word: string) => `${count.toLocaleString('fr-FR')} ${word}${count > 1 ? 's' : ''}`;
 
 /** Ce que le bilan de la connexion lit : réglages, test de la connexion enregistrée, direct, rattrapage. */
 export interface ConnectionFacts {
@@ -69,32 +71,32 @@ export function connectionChecks({settings, health, live, reconcile}: Connection
     const keyFailure = failure !== null && KEY_ERRORS.includes(failure.code);
 
     // Serveur : une erreur de clé prouve qu'il répond.
-    const server = 'Serveur joignable';
+    const server = $localize`Serveur joignable`;
     if (!settings.url) {
-        checks.push({label: server, detail: 'Aucune adresse enregistrée : saisissez-la à côté.', value: null, state: 'error'});
+        checks.push({label: server, detail: $localize`Aucune adresse enregistrée : saisissez-la à côté.`, value: null, state: 'error'});
     } else if (health === null) {
-        checks.push({label: server, detail: 'Vérification…', value: null, state: 'waiting'});
+        checks.push({label: server, detail: $localize`Vérification…`, value: null, state: 'waiting'});
     } else if (health.ok) {
         checks.push({label: `${server} - Jellyfin ${health.server.version}`, detail: `Jellyfin ${health.server.version} · « ${health.server.name} »`, value: `${health.latencyMs} ms`, state: 'ok'});
     } else if (keyFailure) {
-        checks.push({label: server, detail: 'Le serveur répond.', value: null, state: 'ok'});
+        checks.push({label: server, detail: $localize`Le serveur répond.`, value: null, state: 'ok'});
     } else {
-        checks.push({label: server, detail: failure!.message, value: null, state: 'error'});
+        checks.push({label: server, detail: translatedMessage(failure!), value: null, state: 'error'});
     }
 
     // Clé API : vérifiée seulement si le serveur répond.
-    const key = 'Clé API valide';
+    const key = $localize`Clé API valide`;
     if (!settings.hasApiKey) {
-        checks.push({label: key, detail: 'Aucune clé enregistrée : saisissez-la à côté.', value: null, state: 'error'});
+        checks.push({label: key, detail: $localize`Aucune clé enregistrée : saisissez-la à côté.`, value: null, state: 'error'});
     } else if (health === null) {
-        checks.push({label: key, detail: 'Vérification…', value: 'Enregistrée', state: 'waiting'});
+        checks.push({label: key, detail: $localize`Vérification…`, value: $localize`Enregistrée`, state: 'waiting'});
     } else if (health.ok) {
-        const visible = health.userCount > 1 ? 'visibles' : 'visible';
-        checks.push({label: key, detail: `${plural(health.userCount, 'utilisateur')} ${visible}`, value: 'Enregistrée', state: 'ok'});
+        const users = countLabel(health.userCount, { one: $localize`utilisateur visible`, other: $localize`utilisateurs visibles` });
+        checks.push({label: key, detail: users, value: $localize`Enregistrée`, state: 'ok'});
     } else if (keyFailure) {
-        checks.push({label: key, detail: failure!.message, value: 'Enregistrée', state: 'error'});
+        checks.push({label: key, detail: translatedMessage(failure!), value: $localize`Enregistrée`, state: 'error'});
     } else {
-        checks.push({label: key, detail: 'Non vérifiée : le serveur ne répond pas.', value: 'Enregistrée', state: 'unknown'});
+        checks.push({label: key, detail: $localize`Non vérifiée : le serveur ne répond pas.`, value: $localize`Enregistrée`, state: 'unknown'});
     }
 
     if (live) {
@@ -102,15 +104,18 @@ export function connectionChecks({settings, health, live, reconcile}: Connection
         const realtime = live.realtime;
         if (realtime.connected) {
             checks.push({
-                label: 'Suivi en direct',
-                detail: `${REALTIME_MODE_LABELS[realtime.mode]} · ${plural(realtime.activePlaybacks, 'lecture')} en cours`,
+                label: $localize`Suivi en direct`,
+                detail: `${REALTIME_MODE_LABELS[realtime.mode]} · ${countLabel(realtime.activePlaybacks, { one: $localize`lecture en cours`, other: $localize`lectures en cours` })}`,
                 value: realtime.lastSnapshotAt ? clock(realtime.lastSnapshotAt) : null,
                 state: 'ok',
             });
         } else {
             checks.push({
-                label: 'Suivi en direct',
-                detail: realtime.lastError ?? realtime.detail ?? 'Non connecté.',
+                label: $localize`Suivi en direct`,
+                detail:
+                    (realtime.lastError === null ? null : translatedMessage({key: realtime.lastErrorKey, params: realtime.lastErrorParams, message: realtime.lastError})) ??
+                    realtimeDetail(realtime) ??
+                    $localize`Non connecté.`,
                 value: null,
                 state: realtime.mode === 'idle' ? 'error' : 'warn',
             });
@@ -118,37 +123,37 @@ export function connectionChecks({settings, health, live, reconcile}: Connection
 
         // Lectures enregistrées : écritures en échec ou dernière erreur.
         const events = live.events;
-        const written = 'Lectures enregistrées';
+        const written = $localize`Lectures enregistrées`;
         if (events.failedWrites > 0 || events.lastError) {
             checks.push({
                 label: written,
-                detail: events.lastError?.message ?? `${plural(events.failedWrites, 'écriture')} en échec`,
+                detail: events.lastError?.message ?? countLabel(events.failedWrites, { one: $localize`écriture en échec`, other: $localize`écritures en échec` }),
                 value: events.lastError ? dayClock(events.lastError.at) : null,
                 state: 'warn',
             });
         } else if (events.lastInsertedAt) {
-            checks.push({label: written, detail: 'Dernier événement écrit en base', value: dayClock(events.lastInsertedAt), state: 'ok'});
+            checks.push({label: written, detail: $localize`Dernier événement écrit en base`, value: dayClock(events.lastInsertedAt), state: 'ok'});
         } else {
-            checks.push({label: written, detail: 'Aucun événement depuis le démarrage du serveur', value: null, state: 'unknown'});
+            checks.push({label: written, detail: $localize`Aucun événement depuis le démarrage du serveur`, value: null, state: 'unknown'});
         }
     }
 
     // Rattrapage par le journal d'activité de Jellyfin.
     if (reconcile) {
-        const label = 'Rattrapage par le journal d’activité';
+        const label = $localize`Rattrapage par le journal d’activité`;
         if (!reconcile.enabled) {
-            checks.push({label, detail: 'Suspendu (onglet Synchronisation) : les lectures manquées ne sont plus récupérées.', value: null, state: 'warn'});
+            checks.push({label, detail: $localize`Suspendu (onglet Synchronisation) : les lectures manquées ne sont plus récupérées.`, value: null, state: 'warn'});
         } else if (reconcile.lastStatus === 'failed' || reconcile.lastStatus === 'interrupted') {
             checks.push({
                 label,
-                detail: 'Dernière exécution en échec : détail dans l’onglet Synchronisation.',
+                detail: $localize`Dernière exécution en échec : détail dans l’onglet Synchronisation.`,
                 value: reconcile.lastRunAt ? dayClock(reconcile.lastRunAt) : null,
                 state: 'error',
             });
         } else if (reconcile.lastRunAt) {
-            checks.push({label, detail: 'Lectures manquées récupérées dans Jellyfin', value: dayClock(reconcile.lastRunAt), state: 'ok'});
+            checks.push({label, detail: $localize`Lectures manquées récupérées dans Jellyfin`, value: dayClock(reconcile.lastRunAt), state: 'ok'});
         } else {
-            checks.push({label, detail: 'Pas encore exécuté', value: null, state: 'unknown'});
+            checks.push({label, detail: $localize`Pas encore exécuté`, value: null, state: 'unknown'});
         }
     }
     return checks;
@@ -159,10 +164,10 @@ export function checksSummary(checks: readonly ConnectionCheck[]): {value: strin
     const count = (state: ConnectionCheck['state']) => checks.filter((check) => check.state === state).length;
     const errors = count('error');
     const warnings = count('warn');
-    if (errors > 0) return {value: errors > 1 ? `${errors} problèmes` : '1 problème', severity: 'danger'};
-    if (warnings > 0) return {value: warnings > 1 ? `${warnings} points à vérifier` : '1 point à vérifier', severity: 'warn'};
-    if (count('waiting') > 0) return {value: 'Vérification…', severity: 'info'};
-    return {value: 'Tout fonctionne', severity: 'success'};
+    if (errors > 0) return {value: countLabel(errors, { one: $localize`problème`, other: $localize`problèmes` }), severity: 'danger'};
+    if (warnings > 0) return {value: countLabel(warnings, { one: $localize`point à vérifier`, other: $localize`points à vérifier` }), severity: 'warn'};
+    if (count('waiting') > 0) return {value: $localize`Vérification…`, severity: 'info'};
+    return {value: $localize`Tout fonctionne`, severity: 'success'};
 }
 
 /**
@@ -178,6 +183,14 @@ export function checksSummary(checks: readonly ConnectionCheck[]): {value: strin
     styleUrl: './jellyfin-settings.css',
 })
 export class JellyfinSettings {
+  protected readonly usersLabel = (count: number) => countLabel(count, { one: $localize`utilisateur`, other: $localize`utilisateurs` });
+  protected readonly text = {
+    keyRequired: $localize`Obligatoire : aucune clé n’est encore enregistrée.`,
+    keyKept: $localize`Laissez vide pour conserver la clé enregistrée.`,
+    websocket: $localize`Suivi en direct par WebSocket disponible.`,
+    polling: $localize`Suivi en direct par interrogation régulière.`,
+  };
+
     private readonly api = inject(SettingsApi);
     private readonly messages = inject(MessageService);
 
@@ -196,6 +209,8 @@ export class JellyfinSettings {
     protected readonly checkedAt = signal<Date | null>(null);
 
     protected readonly stateIcons = STATE_ICONS;
+    protected readonly translatedMessage = translatedMessage;
+    protected readonly connectionWarnings = connectionWarnings;
     protected readonly stateLabels = STATE_LABELS;
 
     /** Valeurs saisies ; l'adresse reprend celle enregistrée à chaque chargement. */
@@ -278,7 +293,7 @@ export class JellyfinSettings {
         try {
             const {url, apiKey} = this.model();
             await this.api.saveJellyfin({url: url.trim(), ...(apiKey.trim() ? {apiKey: apiKey.trim()} : {})});
-            this.messages.add({severity: 'success', summary: 'Connexion enregistrée', detail: 'Le suivi en direct redémarre avec la nouvelle connexion.', life: 4000});
+            this.messages.add({severity: 'success', summary: $localize`Connexion enregistrée`, detail: $localize`Le suivi en direct redémarre avec la nouvelle connexion.`, life: 4000});
             this.settings.reload();
             this.health.reload();
             // Laisse au suivi le temps de se reconnecter avant de relire son état.

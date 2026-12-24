@@ -60,7 +60,7 @@
             class="relative p-3 mt-2 overflow-auto text-xs whitespace-pre-wrap rounded-md max-h-72 wrap-anywhere bg-emphasis"
             role="region"
             tabindex="0"
-            [attr.aria-label]="'Données d’origine de l’événement ' + line.label"
+            [attr.aria-label]="payloadLabel(line.label)"
             >{{ line.event.payload | json }}</pre
           >
         }
@@ -68,7 +68,7 @@
     </ng-template>
   </p-timeline>
 } @empty {
-  <p class="py-4">Aucun événement enregistré pour cette lecture.</p>
+  <p i18n class="py-4">Aucun événement enregistré pour cette lecture.</p>
 }
 @if (rows().length > perPage) {
   <p-paginator [first]="first()" [rows]="perPage" [totalRecords]="rows().length" [pageLinkSize]="3" (onPageChange)="changePage($event)" />

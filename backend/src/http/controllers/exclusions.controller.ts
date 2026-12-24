@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ExclusionsState, ExclusionsService } from '../../services/settings/exclusions.js';
 import { HttpError } from '../http-error.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
 const updateSchema = z
   .object({
     excludedUserIds: z.array(jellyfinId).max(1000),
@@ -29,9 +29,11 @@ export class ExclusionsController {
     const { excludedUserIds, untrackedLibraryIds } = updateSchema.parse(req.body ?? {});
     const outcome = await this.exclusions.update([...new Set(excludedUserIds)], [...new Set(untrackedLibraryIds)]);
     if (!outcome.ok) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'Utilisateur ou bibliothèque inconnu.', {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'exclusions.unknownIds', {
+        details: {
         unknownUserIds: outcome.unknownUserIds,
         unknownLibraryIds: outcome.unknownLibraryIds,
+        },
       });
     }
     const body: UpdateExclusionsResponse = { ...toResponse(outcome.state), rebuildRequested: outcome.changed };

@@ -19,7 +19,7 @@ type PasswordField = 'newPassword' | 'confirmation';
 /** Message à afficher pour un échec de la réinitialisation. */
 export function resetErrorMessage(error: unknown): string {
   return apiErrorCode(error) === 'RECOVERY_PHRASE_INVALID'
-    ? 'Phrase de secours incorrecte. Vérifiez les 12 mots et leur ordre.'
+    ? $localize`Phrase de secours incorrecte. Vérifiez les 12 mots et leur ordre.`
     : apiErrorMessage(error);
 }
 
@@ -44,6 +44,10 @@ export class PasswordResetPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
+  protected readonly text = {
+    enterPhrase: $localize`Saisissez votre phrase de secours.`,
+    phraseAccepted: $localize`Phrase reconnue : choisissez un nouveau mot de passe.`,
+  };
   protected readonly appName = APP_NAME;
   protected readonly loginPath = LOGIN_PATH;
   protected readonly passwordMinLength = PASSWORD_MIN_LENGTH;
@@ -121,7 +125,7 @@ export class PasswordResetPage {
     this.submitting.set(true);
     try {
       await this.auth.resetPassword({ phrase: this.phraseModel().phrase.trim(), newPassword: this.passwordModel().newPassword });
-      this.messages.add({ severity: 'success', summary: 'Mot de passe modifié', detail: 'Votre phrase de secours reste valable.', life: 6000 });
+      this.messages.add({ severity: 'success', summary: $localize`Mot de passe modifié`, detail: $localize`Votre phrase de secours reste valable.`, life: 6000 });
       await this.router.navigateByUrl('/');
     } catch (error) {
       // Phrase devenue invalide entre-temps (nouvelle phrase générée) : retour à la première étape.

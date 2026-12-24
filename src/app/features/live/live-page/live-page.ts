@@ -1,9 +1,10 @@
+import { countLabel } from '../../../core/i18n/plural';
 import { HttpContext, httpResource } from '@angular/common/http';
 import { Component, computed } from '@angular/core';
 import type { LiveSessionsResponse } from '@contracts';
 import { Message } from '@openng/optimus-ui/message';
 import { Skeleton } from '@openng/optimus-ui/skeleton';
-import { SILENT_ERRORS, apiUrl } from '../../../core/api/api';
+import { SILENT_ERRORS, apiUrl, realtimeDetail } from '../../../core/api/api';
 import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
 import { stackedLayout } from '../../../core/responsive/media-query';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
@@ -13,7 +14,6 @@ import { LiveSessionsTable } from '../live-sessions-table/live-sessions-table';
 /** Intervalle de rafraîchissement (décision D3 : polling HTTP toutes les 3 s). */
 export const LIVE_REFRESH_MS = 3000;
 
-const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
 /**
  * Page « En direct » : lectures en cours, actualisées toutes les 3 s tant que l'onglet est visible.
@@ -27,6 +27,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count >
   styleUrl: './live-page.css',
 })
 export class LivePage {
+  protected readonly loadingText = $localize`Chargement des lectures en cours…`;
   protected readonly live = httpResource<LiveSessionsResponse>(() => ({
     url: apiUrl('live/sessions'),
     context: new HttpContext().set(SILENT_ERRORS, true),
@@ -41,14 +42,18 @@ export class LivePage {
   protected readonly failed = computed(() => this.live.status() === 'error');
   protected readonly summary = computed(() => {
     const count = this.sessions().length;
-    return count === 0 ? 'Aucune lecture en cours' : plural(count, 'lecture en cours', 'lectures en cours');
+    return count === 0 ? $localize`Aucune lecture en cours` : countLabel(count, { one: $localize`lecture en cours`, other: $localize`lectures en cours` });
   });
   /** Suivi en temps réel inactif ou en mode de secours : la liste peut être incomplète. */
   protected readonly trackingWarning = computed(() => {
     const realtime = this.realtime();
     if (!realtime) return null;
     if (!realtime.connected || realtime.mode === 'idle') {
-      return `Le suivi en temps réel est inactif${realtime.detail ? ` : ${realtime.detail}` : ''}. Les lectures affichées peuvent être incomplètes.`;
+      // Le détail finit souvent par un point : la phrase en ajoute un.
+      const detail = realtimeDetail(realtime)?.replace(/\.$/, '');
+      return detail
+        ? $localize`Le suivi en temps réel est inactif : ${detail}:detail:. Les lectures affichées peuvent être incomplètes.`
+        : $localize`Le suivi en temps réel est inactif. Les lectures affichées peuvent être incomplètes.`;
     }
     return null;
   });

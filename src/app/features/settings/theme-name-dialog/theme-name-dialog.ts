@@ -17,7 +17,7 @@ import { THEME_NAME_MAX_LENGTH } from '../../../core/theme/ui-themes';
 export class ThemeNameDialog {
   readonly visible = model(false);
   readonly header = input.required<string>();
-  readonly submitLabel = input('Enregistrer');
+  readonly submitLabel = input($localize`Enregistrer`);
   /** Nom proposé à l'ouverture. */
   readonly initialName = input('');
   readonly saved = output<string>();

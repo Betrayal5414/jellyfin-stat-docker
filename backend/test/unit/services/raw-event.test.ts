@@ -87,9 +87,9 @@ describe('normalisation (jamais de rejet pour une valeur hors format)', () => {
   });
 
   it('signale uniquement un type, une source ou une date inexploitables', () => {
-    expect(normalizeEvent(event({ type: 'inconnu' as 'start' }), now)).toEqual({ error: "type d'événement inconnu : inconnu" });
-    expect(normalizeEvent(event({ source: 'ailleurs' as 'demo' }), now)).toEqual({ error: 'source inconnue : ailleurs' });
-    expect(normalizeEvent(event({ occurredAt: new Date('invalide') }), now)).toEqual({ error: "date de l'événement invalide" });
+    expect(normalizeEvent(event({ type: 'inconnu' as 'start' }), now)).toEqual({ error: 'unknown event type: inconnu' });
+    expect(normalizeEvent(event({ source: 'ailleurs' as 'demo' }), now)).toEqual({ error: 'unknown event source: ailleurs' });
+    expect(normalizeEvent(event({ occurredAt: new Date('invalide') }), now)).toEqual({ error: 'invalid event date' });
   });
 });
 

@@ -70,7 +70,7 @@ function run(command: string, args: string[], password: string, io: { output?: W
     child.on('error', (error: NodeJS.ErrnoException) => {
       fail(
         error.code === 'ENOENT'
-          ? new MariadbToolError(`outil introuvable : « ${command} » (voir BACKUP_DUMP_COMMAND et BACKUP_CLIENT_COMMAND dans backend/.env)`)
+          ? new MariadbToolError(`tool not found: “${command}” (see BACKUP_DUMP_COMMAND and BACKUP_CLIENT_COMMAND in backend/.env)`)
           : error,
       );
     });
@@ -80,7 +80,7 @@ function run(command: string, args: string[], password: string, io: { output?: W
           if (settled) return;
           settled = true;
           if (code === 0) resolve();
-          else reject(new MariadbToolError(`${command} a échoué (code ${code ?? '?'}) : ${stderr.trim() || 'aucun message'}`));
+          else reject(new MariadbToolError(`${command} failed (code ${code ?? '?'}): ${stderr.trim() || 'no message'}`));
         },
         (error: unknown) => fail(error instanceof Error ? error : new Error(String(error))),
       );

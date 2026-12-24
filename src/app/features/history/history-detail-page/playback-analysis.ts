@@ -1,6 +1,19 @@
 import type { PlaybackEventDto, PlaybackSessionDto } from '@contracts';
 import type { EventRow } from '../../../interfaces/event-row';
 import type { MediaRange, WatchedParts } from '../../../interfaces/watched-parts';
+import { formatDuration } from '../../../shared/pipes/format';
+
+/** Nom d'un saut dans le média. */
+export const seekLabel = (direction: 'forward' | 'back') => (direction === 'forward' ? $localize`Avance rapide` : $localize`Retour en arrière`);
+/** Durée d'un saut : « 2 min sautées », « 30 s revues ». */
+export const seekAmountLabel = (direction: 'forward' | 'back', amountMs: number) =>
+  direction === 'forward' ? $localize`${formatDuration(amountMs)}:duration: sautées` : $localize`${formatDuration(amountMs)}:duration: revues`;
+/** Progressions consécutives réunies (toujours deux au moins). */
+export const progressCountLabel = (count: number) => $localize`${count}:count: progressions`;
+/** Intervalle entre deux positions ou deux heures : « 00:10:00 à 00:12:30 ». */
+export const rangeLabel = (from: string, to: string) => $localize`${from}:from: à ${to}:to:`;
+/** Nom de la zone des données d'origine d'un événement. */
+export const payloadLabel = (event: string) => $localize`Données d’origine de l’événement ${event}:event:`;
 
 /**
  * Lecture des événements bruts d'une lecture (page de détail, affichage seulement : les statistiques

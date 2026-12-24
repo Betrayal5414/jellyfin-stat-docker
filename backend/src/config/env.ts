@@ -45,7 +45,7 @@ const command = (fallback: string) =>
     z
       .string()
       .trim()
-      .regex(/^[^"'`$|;&<>\\]+$/, 'commande simple attendue : ni guillemets, ni $, ni |, ;, &, <, >, \\')
+      .regex(/^[^"'`$|;&<>\\]+$/, 'simple command expected: no quotes, $, |, ;, &, <, >, \\')
       .default(fallback)
       .transform((value) => value.split(/\s+/)),
   );
@@ -66,7 +66,7 @@ const envSchema = z
         .trim()
         .refine(
           (value) => !['true', '*'].includes(value.toLowerCase()),
-          'ne peut pas faire confiance à toutes les adresses (un client pourrait se faire passer pour un autre) : indiquer l’adresse ou le sous-réseau du proxy',
+          'cannot trust every address (a client could impersonate another): give the address or subnet of the proxy',
         )
         .transform((value): string | number => (/^\d+$/.test(value) ? Number(value) : value))
         .optional(),
@@ -78,13 +78,13 @@ const envSchema = z
         .trim()
         .regex(
           /^(\/[a-z0-9][a-z0-9-]*)*$/,
-          'doit être vide ou de la forme /mon-chemin (minuscules, chiffres, tirets, sans / final)',
+          'must be empty or of the form /my-path (lowercase letters, digits, hyphens, no trailing /)',
         )
         .default(''),
     ),
     DB_HOST: z.preprocess(emptyToUndefined, z.string().trim().default('127.0.0.1')),
     DB_PORT: port(3306),
-    DB_NAME: z.string().trim().regex(/^[A-Za-z0-9_]+$/, 'lettres, chiffres et _ uniquement'),
+    DB_NAME: z.string().trim().regex(/^[A-Za-z0-9_]+$/, 'letters, digits and _ only'),
     DB_USER: z.string().trim().min(1),
     DB_PASSWORD: z.string().min(1),
     APP_SECRET_KEY: z
@@ -92,7 +92,7 @@ const envSchema = z
       .trim()
       .refine(
         (value) => Buffer.from(value, 'base64').length === SECRET_KEY_BYTES,
-        `doit être une clé de ${SECRET_KEY_BYTES} octets encodée en base64`,
+        `must be a ${SECRET_KEY_BYTES}-byte key encoded in base64`,
       ),
     SESSION_TTL_HOURS: z.preprocess(
       emptyToUndefined,
@@ -111,7 +111,7 @@ const envSchema = z
         .trim()
         .default('localhost,127.0.0.1')
         .transform((value) => value.split(',').map((host) => host.trim()).filter(Boolean))
-        .pipe(z.array(z.string().regex(/^[%A-Za-z0-9._:-]+$/, 'adresse attendue : localhost, 127.0.0.1, % …')).min(1)),
+        .pipe(z.array(z.string().regex(/^[%A-Za-z0-9._:-]+$/, 'host expected: localhost, 127.0.0.1, % …')).min(1)),
     ),
     DB_ADMIN_USER: z.preprocess(emptyToUndefined, z.string().trim().min(1).default('root')),
     DB_ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
@@ -130,31 +130,31 @@ const envSchema = z
     switch (env.APP_ENV) {
       case 'test':
         if (!env.DB_NAME.endsWith('_test')) {
-          fail('DB_NAME', 'en environnement test, le nom de la base doit se terminer par _test');
+          fail('DB_NAME', 'in the test environment, the database name must end with _test');
         }
         break;
       case 'development':
       case 'demo':
         if (!env.DB_NAME.endsWith('_dev')) {
-          fail('DB_NAME', `en environnement ${env.APP_ENV}, le nom de la base doit se terminer par _dev`);
+          fail('DB_NAME', `in the ${env.APP_ENV} environment, the database name must end with _dev`);
         }
         break;
       case 'production':
         if (/_(dev|test)$/.test(env.DB_NAME)) {
-          fail('DB_NAME', 'en production, une base _dev ou _test est interdite');
+          fail('DB_NAME', 'in production, a _dev or _test database is not allowed');
         }
         // Dans un conteneur, l'écoute sur toutes ses interfaces est normale : seul le port publié est joignable.
         if (env.DEPLOY_MODE === 'server' && !LOOPBACK_HOSTS.has(env.HOST)) {
-          fail('HOST', 'en production, le serveur doit écouter uniquement en local (127.0.0.1)');
+          fail('HOST', 'in production, the server must listen only locally (127.0.0.1)');
         }
         if (env.DATA_SOURCE !== 'jellyfin') {
-          fail('DATA_SOURCE', 'en production, la source de données doit être jellyfin');
+          fail('DATA_SOURCE', 'in production, the data source must be jellyfin');
         }
         break;
     }
 
     if (env.APP_ENV === 'demo' && env.DATA_SOURCE !== 'demo') {
-      fail('DATA_SOURCE', 'en environnement demo, la source de données doit être demo');
+      fail('DATA_SOURCE', 'in the demo environment, the data source must be demo');
     }
   });
 
@@ -207,7 +207,7 @@ export const OBSOLETE_VARIABLES = ['LOCAL_ADMIN_USER', 'LOCAL_ADMIN_PASSWORD_HAS
 /** Erreur de configuration. Les messages ne contiennent jamais les valeurs (secrets). */
 export class ConfigError extends Error {
   constructor(readonly problems: readonly string[]) {
-    super(`Configuration invalide :\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    super(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
     this.name = 'ConfigError';
   }
 }
@@ -233,7 +233,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>> = p
   const result = envSchema.safeParse(env);
   if (!result.success) {
     throw new ConfigError(
-      result.error.issues.map((issue) => `${issue.path.join('.') || '(racine)'} : ${issue.message}`),
+      result.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
     );
   }
   const e = result.data;

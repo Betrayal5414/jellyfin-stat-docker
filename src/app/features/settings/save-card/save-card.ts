@@ -14,6 +14,8 @@ import type { SaveState } from '../../../interfaces/save-state';
   styleUrl: './save-card.css',
 })
 export class SaveCard {
+  protected readonly text = { retry: $localize`Réessayer`, save: $localize`Enregistrer` };
+
   readonly state = input.required<SaveState>();
   readonly title = input.required<string>();
   readonly detail = input.required<string>();

@@ -15,13 +15,15 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UserCards } from '../user-cards/user-cards';
 import { UserTags } from '../user-tags/user-tags';
 import {Card} from "@openng/optimus-ui/card";
+import { countLabel } from '../../../core/i18n/plural';
+import { formatCount } from '../../../shared/pipes/format';
 
 /** Période choisie sur la liste et sur la fiche d'un utilisateur (partagée : la fiche reprend celle de la liste). */
 export const USERS_PERIOD_KEY = 'jfs-users-period';
 /** Bibliothèque choisie sur la liste et sur la fiche d'un utilisateur. */
 export const USERS_LIBRARY_KEY = 'jfs-users-library';
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /**
  * Page « Utilisateurs » : tous les comptes connus avec leurs chiffres sur la période (p-table trié
@@ -36,6 +38,9 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
   styleUrl: './users-page.css',
 })
 export class UsersPage {
+  protected readonly count = formatCount;
+  protected readonly text = { byWatches: $localize`par nombre de visionnages`, byTime: $localize`par temps de visionnage` };
+
   protected readonly periodKey = USERS_PERIOD_KEY;
   protected readonly libraryKey = USERS_LIBRARY_KEY;
   protected readonly period = signal<PeriodRange>(initialPeriod(USERS_PERIOD_KEY));
@@ -52,10 +57,12 @@ export class UsersPage {
   protected readonly rows = computed(() => (this.users.hasValue() ? this.users.value().items : []));
   protected readonly rankByPlays = computed(() => this.sortField() === 'watchCount');
   protected readonly summary = computed(() => {
-    if (!this.users.hasValue()) return 'Chargement des utilisateurs…';
+    if (!this.users.hasValue()) return $localize`Chargement des utilisateurs…`;
     const { items, activeUserCount } = this.users.value();
-    if (items.length === 0) return 'Aucun utilisateur connu';
-    return `${plural(items.length, 'utilisateur', 'utilisateurs')}, dont ${plural(activeUserCount, 'actif', 'actifs')} sur la période`;
+    if (items.length === 0) return $localize`Aucun utilisateur connu`;
+    const users = plural(items.length, $localize`utilisateur`, $localize`utilisateurs`);
+    const active = plural(activeUserCount, $localize`actif`, $localize`actifs`);
+    return $localize`${users}:users:, dont ${active}:active: sur la période`;
   });
 
   protected rank(entry: UserListEntryDto): number | null {

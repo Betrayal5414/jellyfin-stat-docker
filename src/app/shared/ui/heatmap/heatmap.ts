@@ -1,3 +1,5 @@
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import type { HeatmapCellDto, HeatmapResponse } from '@contracts';
@@ -9,7 +11,11 @@ import type { HeatmapSlot } from '../../../interfaces/heatmap-slot';
 import { formatDuration } from '../../pipes/format';
 
 /** Jours de la semaine, du lundi (`dow` = 1) au dimanche (7). */
-const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const;
+const DAYS = [$localize`Lundi`, $localize`Mardi`, $localize`Mercredi`, $localize`Jeudi`, $localize`Vendredi`, $localize`Samedi`, $localize`Dimanche`];
+/** Jour au fil d'une phrase (« lundi, de 21 h à 22 h ») : minuscule en français, majuscule en anglais. */
+const DAYS_IN_SENTENCE = [$localize`lundi`, $localize`mardi`, $localize`mercredi`, $localize`jeudi`, $localize`vendredi`, $localize`samedi`, $localize`dimanche`];
+/** Tous les jours d'un nom, puisque chaque case cumule la période : « Les lundis ». */
+const EVERY_DAY = [$localize`Les lundis`, $localize`Les mardis`, $localize`Les mercredis`, $localize`Les jeudis`, $localize`Les vendredis`, $localize`Les samedis`, $localize`Les dimanches`];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** Nombre de teintes au-dessus de « aucun visionnage ». */
 const LEVELS = 4;
@@ -20,22 +26,21 @@ const LEVELS = 4;
 const TOOLTIP_LEFT_FROM_HOUR = 21;
 /** Moments de la journée de la carte sur téléphone : quatre tranches de six heures. */
 const DAY_PARTS = [
-  { name: 'Nuit', start: 0 },
-  { name: 'Matin', start: 6 },
-  { name: 'Après-midi', start: 12 },
-  { name: 'Soirée', start: 18 },
-] as const;
+  { name: $localize`Nuit`, start: 0 },
+  { name: $localize`Matin`, start: 6 },
+  { name: $localize`Après-midi`, start: 12 },
+  { name: $localize`Soirée`, start: 18 },
+];
 const DAY_PART_HOURS = 6;
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
 
 /** Texte d'une case : « 3 visionnages, 2 h 05 au total » ou « aucun visionnage ». */
 export function heatmapCellText(cell: Pick<HeatmapCellDto, 'watchCount' | 'totalPlayMs'>): string {
-  return cell.watchCount === 0 ? 'aucun visionnage' : `${plural(cell.watchCount, 'visionnage', 'visionnages')}, ${formatDuration(cell.totalPlayMs)} au total`;
+  if (cell.watchCount === 0) return $localize`aucun visionnage`;
+  const watches = countLabel(cell.watchCount, { one: $localize`visionnage`, other: $localize`visionnages` });
+  return $localize`${watches}:watches:, ${formatDuration(cell.totalPlayMs)}:duration: au total`;
 }
 
-/** Tous les jours d'un nom, puisque chaque case cumule la période : « Les lundis ». */
-const everyDay = (day: string) => `Les ${day.toLowerCase()}s`;
 
 /** Teinte d'une case (0 à 4), proportionnelle au temps de visionnage du créneau le plus chargé. */
 export function heatmapLevel(value: number, max: number): number {
@@ -68,8 +73,8 @@ export class Heatmap {
   readonly data = input<HeatmapResponse | undefined>();
   readonly loading = input(false);
   /** Nom du tableau (zone défilante sur mobile). */
-  readonly label = input('Visionnages par jour et par heure');
-  readonly emptyMessage = input('Aucun visionnage sur cette période.');
+  readonly label = input($localize`Visionnages par jour et par heure`);
+  readonly emptyMessage = input($localize`Aucun visionnage sur cette période.`);
 
   protected readonly hours = HOURS;
   /** Info-bulle à la largeur de son texte : la largeur maximale du thème coupait « 7 h 29 au total ». */
@@ -93,6 +98,7 @@ export class Heatmap {
     const max = Math.max(0, ...week.flat().map((cell) => cell.totalPlayMs));
     return week.map((hours, index) => {
       const day = DAYS[index] ?? '';
+      const everyDay = EVERY_DAY[index] ?? '';
       return {
         day,
         short: day.slice(0, 3),
@@ -101,7 +107,7 @@ export class Heatmap {
             hour: cell.hour,
             level: heatmapLevel(cell.totalPlayMs, max),
             /** Première ligne de l'info-bulle : « Les lundis, 21 h – 22 h ». */
-            slot: `${everyDay(day)}, ${cell.hour} h – ${cell.hour + 1} h`,
+            slot: $localize`${everyDay}:days:, ${cell.hour}:start: h – ${cell.hour + 1}:end: h`,
             text: heatmapCellText(cell),
             tooltipPosition: cell.hour >= TOOLTIP_LEFT_FROM_HOUR ? 'left' : 'top',
           };
@@ -116,6 +122,7 @@ export class Heatmap {
     const max = Math.max(0, ...parts.flat().map(({ hours }) => total(hours).totalPlayMs));
     return parts.map((dayParts, index) => {
       const day = DAYS[index] ?? '';
+      const everyDay = EVERY_DAY[index] ?? '';
       return {
         day,
         short: day.slice(0, 3),
@@ -124,12 +131,12 @@ export class Heatmap {
           const longest = Math.max(0, ...hours.map((cell) => cell.totalPlayMs));
           return {
             key: `${index + 1}-${part.start}`,
-            title: `${everyDay(day)}, ${part.name.toLowerCase()} (${part.start} h – ${part.end} h)`,
+            title: $localize`${everyDay}:days:, ${part.name.toLocaleLowerCase(activeLocale())}:part: (${part.start}:start: h – ${part.end}:end: h)`,
             level: heatmapLevel(sum.totalPlayMs, max),
             text: heatmapCellText(sum),
             hours: hours.map((cell) => ({
               hour: cell.hour,
-              text: `De ${cell.hour} h à ${cell.hour + 1} h : ${heatmapCellText(cell)}`,
+              text: $localize`De ${cell.hour}:start: h à ${cell.hour + 1}:end: h : ${heatmapCellText(cell)}:value:`,
               duration: cell.watchCount === 0 ? '—' : formatDuration(cell.totalPlayMs),
               share: longest > 0 ? Math.round((cell.totalPlayMs / longest) * 100) : 0,
             })),
@@ -168,7 +175,7 @@ export class Heatmap {
   protected readonly peak = computed(() => {
     const best = this.cells().reduce<HeatmapCellDto | null>((top, cell) => (cell.totalPlayMs > (top?.totalPlayMs ?? 0) ? cell : top), null);
     if (!best) return null;
-    const day = DAYS[best.dow - 1]?.toLowerCase() ?? '';
-    return `${day}, de ${best.hour} h à ${(best.hour + 1) % 24} h`;
+    const day = DAYS_IN_SENTENCE[best.dow - 1] ?? '';
+    return $localize`${day}:day:, de ${best.hour}:start: h à ${(best.hour + 1) % 24}:end: h`;
   });
 }

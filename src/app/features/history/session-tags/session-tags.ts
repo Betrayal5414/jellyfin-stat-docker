@@ -9,13 +9,13 @@ export function sessionTags(
   session: Pick<PlaybackSessionDto, 'state' | 'counted' | 'isEstimated' | 'hasGap' | 'hiddenAt'>,
 ): { label: string; severity: Severity; title: string }[] {
   const tags: { label: string; severity: Severity; title: string }[] = [];
-  if (session.hiddenAt !== null) tags.push({ label: 'Masquée', severity: 'contrast', title: 'Lecture masquée : hors statistiques, cachée par défaut dans l’historique' });
-  if (session.state === 'active') tags.push({ label: 'En cours', severity: 'success', title: 'Lecture en cours' });
-  if (session.state === 'paused') tags.push({ label: 'En pause', severity: 'warn', title: 'Lecture en pause' });
-  if (session.state === 'interrupted') tags.push({ label: 'Interrompue', severity: 'warn', title: 'Contact perdu avec Jellyfin avant la fin' });
-  if (session.counted === false) tags.push({ label: 'Courte', severity: 'secondary', title: 'Lecture trop courte : non comptée dans les statistiques' });
-  if (session.isEstimated) tags.push({ label: 'Estimée', severity: 'info', title: 'Valeurs estimées (import Jellystat ou rattrapage)' });
-  if (session.hasGap) tags.push({ label: 'Incomplète', severity: 'secondary', title: 'Une partie de la lecture n’a pas pu être suivie' });
+  if (session.hiddenAt !== null) tags.push({ label: $localize`Masquée`, severity: 'contrast', title: $localize`Lecture masquée : hors statistiques, cachée par défaut dans l’historique` });
+  if (session.state === 'active') tags.push({ label: $localize`En cours`, severity: 'success', title: $localize`Lecture en cours` });
+  if (session.state === 'paused') tags.push({ label: $localize`En pause`, severity: 'warn', title: $localize`Lecture en pause` });
+  if (session.state === 'interrupted') tags.push({ label: $localize`Interrompue`, severity: 'warn', title: $localize`Contact perdu avec Jellyfin avant la fin` });
+  if (session.counted === false) tags.push({ label: $localize`Courte`, severity: 'secondary', title: $localize`Lecture trop courte : non comptée dans les statistiques` });
+  if (session.isEstimated) tags.push({ label: $localize`Estimée`, severity: 'info', title: $localize`Valeurs estimées (import Jellystat ou rattrapage)` });
+  if (session.hasGap) tags.push({ label: $localize`Incomplète`, severity: 'secondary', title: $localize`Une partie de la lecture n’a pas pu être suivie` });
   return tags;
 }
 

@@ -18,20 +18,20 @@ await runCli(async () => {
     const accounts = new AccountRepository(db);
     const account = await accounts.get();
     if (!account) {
-      throw new Error("Aucun compte n'existe encore : ouvrez l'application et suivez l'assistant de premier lancement.");
+      throw new Error('No account exists yet: open the application and follow the first-launch wizard.');
     }
-    console.log(`Compte de l'application : ${account.username}`);
-    const password = await promptHidden('Nouveau mot de passe : ');
+    console.log(`Application account: ${account.username}`);
+    const password = await promptHidden('New password: ');
     if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
-      throw new Error(`Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`);
+      throw new Error(`The password must contain at least ${PASSWORD_MIN_LENGTH} characters.`);
     }
-    if ((await promptHidden('Confirmation : ')) !== password) {
-      throw new Error('Les deux saisies ne correspondent pas.');
+    if ((await promptHidden('Confirm: ')) !== password) {
+      throw new Error('The two entries do not match.');
     }
     const now = new Date();
     await accounts.updatePassword(await hashPassword(password), now);
     const revoked = await new AuthSessionRepository(db).revokeAll(now);
-    console.log(`\nMot de passe modifié. Sessions fermées : ${revoked}. Reconnectez-vous dans l'application.`);
+    console.log(`\nPassword changed. Sessions closed: ${revoked}. Sign in again in the application.`);
   } finally {
     await db.destroy();
   }

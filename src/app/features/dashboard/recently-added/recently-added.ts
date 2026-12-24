@@ -27,12 +27,12 @@ export const RECENTLY_ADDED_LIMIT = 18;
 export class RecentlyAdded {
   readonly items = input<readonly RecentlyAddedItemDto[]>([]);
   readonly loading = input(false);
-  readonly emptyMessage = input('Rien de nouveau.');
+  readonly emptyMessage = input($localize`Rien de nouveau.`);
   /**
    * Nom du carrousel (une région pour les lecteurs d'écran). Il doit différer du titre de la carte,
    * elle aussi une région : deux régions ne portent pas le même nom.
    */
-  readonly carouselLabel = input('Carrousel des ajouts récents');
+  readonly carouselLabel = input($localize`Carrousel des ajouts récents`);
 
   /** Copie modifiable pour p-carousel (son entrée `value` n'accepte pas de tableau en lecture seule). */
   protected readonly rows = computed(() => [...this.items()]);
@@ -42,8 +42,8 @@ export class RecentlyAdded {
    * Flèches : p-carousel pose leur nom sur l'enveloppe `p-button`, pas sur le bouton lui-même ;
    * `ariaLabel` dans les options du bouton le pose sur le vrai bouton.
    */
-  protected readonly prevButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: 'Affiches précédentes' };
-  protected readonly nextButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: 'Affiches suivantes' };
+  protected readonly prevButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: $localize`Affiches précédentes` };
+  protected readonly nextButtonProps: ButtonProps = { severity: 'secondary', text: true, rounded: true, ariaLabel: $localize`Affiches suivantes` };
 
   /** Vignette survolée (son affiche est mise en avant). */
   protected readonly hovered = signal<string | null>(null);

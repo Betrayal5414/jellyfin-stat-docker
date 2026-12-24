@@ -3,7 +3,7 @@
   (visibleChange)="$event || close()"
   [modal]="true"
   [dismissableMask]="true"
-  closeAriaLabel="Fermer"
+  closeAriaLabel="Fermer" i18n-closeAriaLabel
   [draggable]="false"
   [style]="{ width: '40rem' }"
   [breakpoints]="{ '640px': '95vw' }"
@@ -65,7 +65,7 @@
             }
             <span class="figure__value" [class.text-muted-color]="watched()?.estimated">{{ watchedLabel() }}</span>
           </span>
-          <span class="text-sm text-muted-color">Part vue</span>
+          <span i18n class="text-sm text-muted-color">Part vue</span>
         </div>
         @for (figure of afterFigures(); track figure.label; let index = $index) {
           <div class="figure border-surface" [class]="index === 0 ? 'sm:border-l' : 'border-l'">
@@ -96,13 +96,13 @@
 
       <!-- Une ligne par lecture, de la plus ancienne à la plus récente (comme la frise). -->
       <section aria-labelledby="titre-lectures-visionnage">
-        <h2 id="titre-lectures-visionnage" class="mb-1 text-sm font-semibold">{{ watch.sessions.length > 1 ? 'Lectures' : 'Lecture' }}</h2>
+        <h2 id="titre-lectures-visionnage" class="mb-1 text-sm font-semibold">{{ sessionsHeading() }}</h2>
         <ul>
           @for (session of watch.sessions; track session.id) {
             <li class="session">
               <span class="session__dot" aria-hidden="true"></span>
               <a class="font-medium tabular-nums title-link" [routerLink]="['/historique', session.id]" [attr.aria-label]="detailLabel(session)" (click)="close()">
-                {{ session.startedAt | date: "dd/MM/yyyy, HH'h'mm" }}{{ session.endedAt ? ' à ' + (session.endedAt | date: "HH'h'mm") : ', en cours' }}
+                {{ sessionTimes(session) }}
               </a>
               <span class="tabular-nums whitespace-nowrap">{{ session.playDurationMs | duration }}</span>
               @let tags = playbackTags(session);
@@ -131,8 +131,8 @@
         [text]="true"
         [rounded]="true"
         severity="secondary"
-        [attr.aria-label]="allHidden() ? 'Rendre visible' : 'Masquer'"
-        [pTooltip]="allHidden() ? 'Rendre visible' : 'Masquer'"
+        [attr.aria-label]="hideLabel()"
+        [pTooltip]="hideLabel()"
         tooltipPosition="top"
         [disabled]="working()"
         (click)="toggleHidden()"
@@ -145,8 +145,8 @@
         [text]="true"
         [rounded]="true"
         severity="danger"
-        aria-label="Supprimer définitivement"
-        pTooltip="Supprimer définitivement"
+        aria-label="Supprimer définitivement" i18n-aria-label
+        pTooltip="Supprimer définitivement" i18n-pTooltip
         tooltipPosition="top"
         [disabled]="working() || !removable()"
         (click)="remove()"
@@ -156,7 +156,7 @@
       <span class="flex-1"></span>
       @if (last(); as last) {
         <a pButton class="whitespace-nowrap" [routerLink]="['/historique', last.id]" (click)="close()">
-          <span pButtonLabel>Page détaillée</span>
+          <span i18n pButtonLabel>Page détaillée</span>
         </a>
       }
     </div>

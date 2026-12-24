@@ -32,4 +32,10 @@ tests {
     expect(res.body.items).to.be.an("array");
     expect(res.body).to.have.property("current");
   });
+
+  test("un import en cours donne l'empreinte de son fichier", function() {
+    if (res.body.current !== null) {
+      expect(res.body.current.sha256).to.match(/^[0-9a-f]{64}$/);
+    }
+  });
 }

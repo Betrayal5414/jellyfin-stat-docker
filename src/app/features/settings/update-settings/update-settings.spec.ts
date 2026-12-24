@@ -91,6 +91,13 @@ describe('UpdateSettings', () => {
       expect(element.textContent).not.toContain('Versions publiées sur GitHub');
     });
 
+    it('annonce seulement qu’une mise à jour est disponible', async () => {
+      const { element } = await render(docker());
+      const messages = element.querySelectorAll('p-message');
+      expect(messages.length).toBe(1);
+      expect(messages[0].textContent?.trim()).toBe('Une mise à jour est disponible.');
+    });
+
     it('permet de vérifier les versions sans jeton', async () => {
       const { element } = await render(docker());
       const button = [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Vérifier maintenant'));

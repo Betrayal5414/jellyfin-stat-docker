@@ -126,7 +126,7 @@ export class AuthService {
     this.clear();
     if (wasAuthenticated && !this.expiryNotified) {
       this.expiryNotified = true;
-      this.messages.add({ severity: 'warn', summary: 'Session expirée', detail: 'Reconnectez-vous pour continuer.', life: 6000 });
+      this.messages.add({ severity: 'warn', summary: $localize`Session expirée`, detail: $localize`Reconnectez-vous pour continuer.`, life: 6000 });
     }
     const current = this.router.url;
     if (current.startsWith(LOGIN_PATH) || current.startsWith(PASSWORD_RESET_PATH)) return;

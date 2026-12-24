@@ -9,6 +9,7 @@ import { PlayingBars } from '../playing-bars/playing-bars';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { liveRow } from '../live-row';
 import { LiveSessionDetails } from '../live-session-details/live-session-details';
+import { PercentLabelPipe } from '../../../shared/pipes/format.pipes';
 
 /**
  * Lectures en cours sur téléphone et tablette : une ligne par lecture (affiche, titre, utilisateur,
@@ -17,11 +18,12 @@ import { LiveSessionDetails } from '../live-session-details/live-session-details
  */
 @Component({
   selector: 'app-live-session-list',
-  imports: [RouterLink, Card, ProgressBar, Tag, Poster, UserAvatar, LiveSessionDetails, PlayingBars],
+  imports: [PercentLabelPipe, RouterLink, Card, ProgressBar, Tag, Poster, UserAvatar, LiveSessionDetails, PlayingBars],
   templateUrl: './live-session-list.html',
   styleUrl: './live-session-list.css',
 })
 export class LiveSessionList {
+  protected readonly text = { paused: $localize`En pause`, playing: $localize`Lecture`, user: $localize`Utilisateur` };
   readonly sessions = input.required<LiveSessionDto[]>();
 
   protected readonly rows = computed(() => this.sessions().map(liveRow));

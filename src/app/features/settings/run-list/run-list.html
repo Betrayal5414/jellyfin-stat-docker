@@ -34,7 +34,7 @@
                   class="overflow-auto text-xs whitespace-pre-wrap max-h-72 wrap-anywhere"
                   role="region"
                   tabindex="0"
-                  [attr.aria-label]="'Compteurs de l’exécution du ' + (run.startedAt | date: 'dd/MM/yyyy HH:mm')"
+                  [attr.aria-label]="runCountersLabel(run.startedAt | date: 'dd/MM/yyyy HH:mm')"
                   >{{ run.stats | json }}</pre
                 >
               }
@@ -44,7 +44,7 @@
       }
     </ul>
   } @empty {
-    <p class="py-4">Aucune exécution enregistrée.</p>
+    <p i18n class="py-4">Aucune exécution enregistrée.</p>
   }
   @if (runs().length > perPage()) {
     <p-paginator
@@ -68,7 +68,7 @@
     <span class="flex flex-wrap items-center font-medium gap-x-2 gap-y-1">
       {{ labels().get(asRun(run).jobName) ?? asRun(run).jobName }}
       @if (asRun(run).status === 'success') {
-        <span class="sr-only">, réussie</span>
+        <span i18n class="sr-only">, réussie</span>
       } @else {
         <p-tag [value]="state.label" [severity]="state.severity" />
       }

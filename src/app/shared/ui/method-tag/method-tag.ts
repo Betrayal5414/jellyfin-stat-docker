@@ -32,7 +32,7 @@ export class MethodTag {
   protected readonly label = computed(() => this.summary().label);
   protected readonly severity = computed(() => this.summary().severity);
   protected readonly detailed = computed(() => this.summary().known);
-  protected readonly buttonLabel = computed(() => `${this.label()} : voir le détail`);
+  protected readonly buttonLabel = computed(() => $localize`${this.label()}:method: : voir le détail`);
 
   protected readonly open = signal(false);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');

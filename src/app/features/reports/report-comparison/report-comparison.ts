@@ -14,7 +14,8 @@ import { storedSignal } from '../../../core/storage/stored-signal';
 import type { BarsSetting } from '../../../interfaces/bars-setting';
 import type { TrendMeasure } from '../../../interfaces/trend-measure';
 import type { ReportFilters } from '../../../interfaces/report-filters';
-import { formatDuration } from '../../../shared/pipes/format';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { formatDuration, formatPercent } from '../../../shared/pipes/format';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { customRange } from '../../../shared/ui/period-picker/period-picker';
 import { ThemeService } from '../../../core/theme/theme.service';
@@ -23,18 +24,18 @@ import { SelectionPill } from '../../../shared/ui/selection-pill/selection-pill'
 
 /** Évolution en clair : « +12,5 % », « −50 % », « stable » ; `null` (référence vide) : « nouveau » ou « — ». */
 export function changeLabel(change: number | null, current: number): string {
-  if (change === null) return current > 0 ? 'nouveau' : '—';
-  if (change === 0) return 'stable';
-  const value = Math.abs(change).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  return `${change > 0 ? '+' : '−'}${value} %`;
+  if (change === null) return current > 0 ? $localize`nouveau` : '—';
+  if (change === 0) return $localize`stable`;
+  const value = Math.abs(change).toLocaleString(activeLocale(), { maximumFractionDigits: 1 });
+  return formatPercent(`${change > 0 ? '+' : '−'}${value}`);
 }
 
 const shortDate = (date: string | null) => (date ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : '…');
 
 /** Période en dates courtes : « du 22/11 au 21/12/2026 », l'année répétée seulement si elle change. */
 export function rangeLabel(from: string | null, to: string | null): string {
-  if (from && to && from.slice(0, 4) === to.slice(0, 4)) return `du ${from.slice(8, 10)}/${from.slice(5, 7)} au ${shortDate(to)}`;
-  return `du ${shortDate(from)} au ${shortDate(to)}`;
+  const start = from && to && from.slice(0, 4) === to.slice(0, 4) ? `${from.slice(8, 10)}/${from.slice(5, 7)}` : shortDate(from);
+  return $localize`du ${start}:from: au ${shortDate(to)}:to:`;
 }
 
 /**
@@ -59,9 +60,9 @@ export class ReportComparison {
   /** Mesure, mémorisée. */
   protected readonly metric = storedSignal<TrendMeasure>('jfs-reports-comparison-measure', ['time', 'count', 'mixed'], 'time');
   protected readonly metricOptions: { label: string; value: TrendMeasure }[] = [
-    { label: 'Temps', value: 'time' },
-    { label: 'Visionnages', value: 'count' },
-    { label: 'Mélangé', value: 'mixed' },
+    { label: $localize`Temps`, value: 'time' },
+    { label: $localize`Visionnages`, value: 'count' },
+    { label: $localize`Mélangé`, value: 'mixed' },
   ];
 
   /** Période choisie, si elle est datée. */
@@ -88,7 +89,7 @@ export class ReportComparison {
     return range ? usefulGranularities(range, null, range.to).filter((value) => value !== 'hour') : [];
   });
   protected readonly barOptions = computed<{ label: string; value: BarsSetting }[]>(() => [
-    { label: 'Auto', value: 'auto' },
+    { label: $localize`Auto`, value: 'auto' },
     ...this.useful().map((value) => ({ label: BAR_LABELS[value], value })),
   ]);
   /** Choix affiché : « Auto » quand le découpage choisi n'est pas utile pour la période. */
@@ -137,7 +138,7 @@ export class ReportComparison {
   protected readonly tiles = computed(() => {
     if (!this.compare.hasValue()) return [];
     const { current, previous, change } = this.compare.value();
-    const count = (value: number) => value.toLocaleString('fr-FR');
+    const count = (value: number) => value.toLocaleString(activeLocale());
     const tile = (label: string, now: number, before: number, evolution: number | null, format: (value: number) => string) => ({
       label,
       current: format(now),
@@ -146,10 +147,10 @@ export class ReportComparison {
       trend: evolution === null || evolution === 0 ? 'flat' : evolution > 0 ? 'up' : 'down',
     });
     return [
-      tile('Temps de visionnage', current.totals.totalPlayMs, previous.totals.totalPlayMs, change.totalPlayMs, formatDuration),
-      tile('Visionnages', current.totals.watchCount, previous.totals.watchCount, change.watchCount, count),
-      tile('Terminés', current.totals.completedCount, previous.totals.completedCount, change.completedCount, count),
-      tile('Utilisateurs actifs', current.totals.userCount, previous.totals.userCount, change.userCount, count),
+      tile($localize`Temps de visionnage`, current.totals.totalPlayMs, previous.totals.totalPlayMs, change.totalPlayMs, formatDuration),
+      tile($localize`Visionnages`, current.totals.watchCount, previous.totals.watchCount, change.watchCount, count),
+      tile($localize`Terminés`, current.totals.completedCount, previous.totals.completedCount, change.completedCount, count),
+      tile($localize`Utilisateurs actifs`, current.totals.userCount, previous.totals.userCount, change.userCount, count),
     ];
   });
 }

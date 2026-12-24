@@ -15,8 +15,8 @@ import { SILENT_ERRORS, apiErrorMessage, apiUrl } from '../../../core/api/api';
 import { itemImageUrl } from '../../../core/api/stats-query';
 import { stackedLayout } from '../../../core/responsive/media-query';
 import { SessionActions, isInProgress } from '../../../core/history/session-actions';
-import { END_REASON_LABELS, EVENT_TYPE_LABELS, SOURCE_LABELS, formatDuration, formatPosition, sessionEpisodeLabel, sessionTitle, sessionWatched, transcodeReasonLabel } from '../../../shared/pipes/format';
-import { DurationPipe, TicksPipe } from '../../../shared/pipes/format.pipes';
+import { DATE_TIME_FORMAT, LONG_DATE_TIME_FORMAT, SHORT_TIME_FORMAT, END_REASON_LABELS, EVENT_TYPE_LABELS, SOURCE_LABELS, formatDuration, formatPosition, sessionEpisodeLabel, sessionTitle, sessionWatched, transcodeReasonLabel } from '../../../shared/pipes/format';
+import { DurationPipe, TicksPipe, PercentLabelPipe } from '../../../shared/pipes/format.pipes';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { mediaRoute } from '../../../shared/media-route';
 import { MethodTag } from '../../../shared/ui/method-tag/method-tag';
@@ -28,13 +28,14 @@ import type { MediaRange } from '../../../interfaces/watched-parts';
 import { SettingsApi } from '../../settings/settings-api';
 import { EVENTS_PER_PAGE, EventTimeline } from '../event-timeline/event-timeline';
 import { SessionTags } from '../session-tags/session-tags';
-import { buildEventRows, seekEvents, watchedParts } from './playback-analysis';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel, pluralForm } from '../../../core/i18n/plural';
+import { buildEventRows, payloadLabel, seekAmountLabel, seekEvents, seekLabel, watchedParts } from './playback-analysis';
 
 /** Statistiques, en court : « Comptée » ou « Non comptée », et la raison (lecture masquée, trop courte…). */
 export function countedSummary(counted: PlaybackSessionDto['counted'], hiddenAt: string | null = null): { value: string; reason: string | null } {
-  if (hiddenAt === null && counted === true) return { value: 'Comptée', reason: null };
-  const [, reason = null] = countedLabel(counted, hiddenAt).split(' : ');
-  return { value: 'Non comptée', reason: reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : null };
+  if (hiddenAt === null && counted === true) return { value: $localize`Comptée`, reason: null };
+  return { value: $localize`Non comptée`, reason: notCountedReason(counted, hiddenAt) };
 }
 
 const pad2 = (value: number) => String(value).padStart(2, '0');
@@ -47,9 +48,9 @@ function clock(totalSeconds: number): string {
 /** Durée d'une pause : « 03 sec », « 02 min » (minutes entières), « 01h02 » (heures et minutes). */
 export function pauseDuration(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  if (seconds < 60) return `${pad2(seconds)} sec`;
-  if (seconds < 3600) return `${pad2(Math.floor(seconds / 60))} min`;
-  return `${pad2(Math.floor(seconds / 3600))}h${pad2(Math.floor(seconds / 60) % 60)}`;
+  if (seconds < 60) return $localize`${pad2(seconds)}:seconds: sec`;
+  if (seconds < 3600) return $localize`${pad2(Math.floor(seconds / 60))}:minutes: min`;
+  return $localize`${pad2(Math.floor(seconds / 3600))}:hours:h${pad2(Math.floor(seconds / 60) % 60)}:minutes:`;
 }
 
 /**
@@ -82,9 +83,9 @@ export function pauseMarks(events: readonly PlaybackEventDto[], runtimeTicks: nu
     const duration = durations.get(event.id) ?? null;
     marks.push({
       left: Math.min(100, (event.positionTicks / runtimeTicks) * 100),
-      time: formatDate(event.occurredAt, "HH'h'mm", locale),
-      position: `Pause à ${clock(Math.floor(event.positionTicks / 10_000_000))}`,
-      duration: duration !== null ? `Pendant ${pauseDuration(duration)}` : null,
+      time: formatDate(event.occurredAt, SHORT_TIME_FORMAT, locale),
+      position: $localize`Pause à ${clock(Math.floor(event.positionTicks / 10_000_000))}:position:`,
+      duration: duration !== null ? $localize`Pendant ${pauseDuration(duration)}:duration:` : null,
     });
   });
   return marks;
@@ -95,10 +96,16 @@ const RING_LENGTH = 2 * Math.PI * 26;
 
 /** État statistique d'une session, en clair. */
 export function countedLabel(counted: PlaybackSessionDto['counted'], hiddenAt: string | null = null): string {
-  if (hiddenAt !== null) return 'Non comptée : lecture masquée';
-  if (counted === true) return 'Comptée dans les statistiques';
-  if (counted === false) return 'Non comptée : lecture trop courte';
-  return 'Non comptée : lecture en cours, utilisateur exclu, bibliothèque non suivie ou calcul en attente';
+  if (hiddenAt === null && counted === true) return $localize`Comptée dans les statistiques`;
+  return $localize`Non comptée : ${notCountedReason(counted, hiddenAt)?.toLocaleLowerCase(activeLocale())}:reason:`;
+}
+
+/** Raison pour laquelle une session ne compte pas, avec sa majuscule ; `null` si elle compte. */
+function notCountedReason(counted: PlaybackSessionDto['counted'], hiddenAt: string | null): string | null {
+  if (hiddenAt !== null) return $localize`Lecture masquée`;
+  if (counted === true) return null;
+  if (counted === false) return $localize`Lecture trop courte`;
+  return $localize`Lecture en cours, utilisateur exclu, bibliothèque non suivie ou calcul en attente`;
 }
 
 /**
@@ -167,7 +174,7 @@ export function displayedEvents(session: PlaybackSessionDto | null, events: read
 
 @Component({
   selector: 'app-history-detail-page',
-  imports: [
+  imports: [PercentLabelPipe, 
     DatePipe, DurationPipe, JsonPipe, TicksPipe, RouterLink, Button, ButtonDirective, ButtonIcon, ButtonLabel, Card, Message, Skeleton, TableModule, Tag, Tooltip,
     EmptyState, EventTimeline, MethodTag, Poster, SessionTags,
   ],
@@ -196,7 +203,7 @@ export class HistoryDetailPage {
   protected readonly conversionReasons = computed(() => {
     const reasons = this.session()?.transcoding?.reasons ?? [];
     const text = reasons.map(transcodeReasonLabel).join(', ');
-    return text ? text.charAt(0).toLocaleUpperCase('fr-FR') + text.slice(1) : null;
+    return text ? text.charAt(0).toLocaleUpperCase(activeLocale()) + text.slice(1) : null;
   });
   protected readonly events = computed(() => (this.detail.hasValue() ? displayedEvents(this.session(), this.detail.value().events) : []));
   /** Lecture vue par chaque événement (colonne « Méthode » cliquable), calculée une fois par chargement. */
@@ -207,7 +214,7 @@ export class HistoryDetailPage {
   protected readonly error = computed(() => {
     const error = this.detail.error();
     if (!error) return null;
-    return 'status' in error && (error.status === 404 || error.status === 400) ? 'Cette lecture n’existe pas ou plus.' : apiErrorMessage(error);
+    return 'status' in error && (error.status === 404 || error.status === 400) ? $localize`Cette lecture n’existe pas ou plus.` : apiErrorMessage(error);
   });
 
   protected readonly heading = computed(() => {
@@ -282,10 +289,13 @@ export class HistoryDetailPage {
     const session = this.session();
     const frise = this.frise();
     if (!session || !frise) return '';
-    const parts = [`Partie regardée : de ${formatPosition(session.startPositionTicks ?? 0)} à ${formatPosition(session.maxPositionTicks)} sur ${formatPosition(session.runtimeTicks)}`];
-    if (frise.skippedMs > 0) parts.push(`${formatDuration(frise.skippedMs)} sautées`);
-    if (frise.againMs > 0) parts.push(`${formatDuration(frise.againMs)} revues`);
-    parts.push(...this.pauseMarks().map((mark) => [mark.time, mark.position.toLowerCase(), mark.duration?.toLowerCase()].filter(Boolean).join(', ')));
+    const parts = [
+      $localize`Partie regardée : de ${formatPosition(session.startPositionTicks ?? 0)}:start: à ${formatPosition(session.maxPositionTicks)}:end: sur ${formatPosition(session.runtimeTicks)}:runtime:`,
+    ];
+    if (frise.skippedMs > 0) parts.push(seekAmountLabel('forward', frise.skippedMs));
+    if (frise.againMs > 0) parts.push(seekAmountLabel('back', frise.againMs));
+    const lower = (text: string) => text.toLocaleLowerCase(activeLocale());
+    parts.push(...this.pauseMarks().map((mark) => [mark.time, lower(mark.position), mark.duration ? lower(mark.duration) : null].filter(Boolean).join(', ')));
     return parts.join(' ; ');
   });
   /** Événements à afficher : sauts et progressions consécutives réunis. */
@@ -296,6 +306,39 @@ export class HistoryDetailPage {
     return { forward: count('forward'), back: count('back') };
   });
   protected readonly formatDuration = formatDuration;
+  protected readonly longDateTimeFormat = LONG_DATE_TIME_FORMAT;
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
+  protected readonly seekLabel = seekLabel;
+  protected readonly seekAmountLabel = seekAmountLabel;
+  protected readonly payloadLabel = payloadLabel;
+  protected readonly text = { hide: $localize`Masquer cette lecture`, show: $localize`Rendre visible` };
+  protected readonly forwardCount = computed(() => countLabel(this.seekCounts().forward, { one: $localize`avance rapide`, other: $localize`avances rapides` }));
+  protected readonly backCount = computed(() => countLabel(this.seekCounts().back, { one: $localize`retour en arrière`, other: $localize`retours en arrière` }));
+  protected readonly pausesLabel = computed(() => pluralForm(this.pauseMarks().length, { one: $localize`Pause`, other: $localize`Pauses` }));
+  protected readonly eventsHeader = computed(() => $localize`Événements bruts (${this.events().length}:count:)`);
+
+  /** Nom de l'anneau : « 64 % du média regardé », « (estimation) » pour une part estimée. */
+  protected ringLabel(share: { percent: number; estimated: boolean }): string {
+    return share.estimated ? $localize`${share.percent}:percent: % du média regardé (estimation)` : $localize`${share.percent}:percent: % du média regardé`;
+  }
+
+  /** Bouton qui déplie les données d'origine d'un événement. */
+  protected payloadToggleLabel(expanded: boolean, type: string): string {
+    return expanded ? $localize`Masquer les données d’origine de l’événement ${type}:event:` : $localize`Afficher les données d’origine de l’événement ${type}:event:`;
+  }
+
+  /** Bouton qui déplie les événements d'un saut. */
+  protected seekToggleLabel(expanded: boolean, count: number, direction: 'forward' | 'back'): string {
+    if (direction === 'forward') {
+      return expanded ? $localize`Masquer les ${count}:count: événements de l’avance rapide` : $localize`Afficher les ${count}:count: événements de l’avance rapide`;
+    }
+    return expanded ? $localize`Masquer les ${count}:count: événements du retour en arrière` : $localize`Afficher les ${count}:count: événements du retour en arrière`;
+  }
+
+  /** Bouton qui déplie des progressions réunies. */
+  protected progressToggleLabel(expanded: boolean, count: number): string {
+    return expanded ? $localize`Masquer les ${count}:count: progressions` : $localize`Afficher les ${count}:count: progressions`;
+  }
 
   /** Téléphone et tablette : frise des événements (`app-event-timeline`) au lieu du tableau. */
   protected readonly stacked = stackedLayout();
@@ -313,8 +356,8 @@ export class HistoryDetailPage {
       this.detail.update((detail) => (detail ? { ...detail, session: response.session } : detail));
       this.messages.add({
         severity: 'success',
-        summary: hide ? 'Lecture masquée' : 'Lecture rendue visible',
-        detail: hide ? 'Elle ne compte plus dans les statistiques et n’apparaît plus dans l’historique.' : 'Elle compte de nouveau dans les statistiques.',
+        summary: hide ? $localize`Lecture masquée` : $localize`Lecture rendue visible`,
+        detail: hide ? $localize`Elle ne compte plus dans les statistiques et n’apparaît plus dans l’historique.` : $localize`Elle compte de nouveau dans les statistiques.`,
         life: 4000,
       });
     } catch (error) {
@@ -328,7 +371,7 @@ export class HistoryDetailPage {
   protected async remove(session: PlaybackSessionDto): Promise<void> {
     this.deleting.set(true);
     try {
-      if (await this.actions.remove([session], `de « ${sessionTitle(session)} » (${session.user.name})`)) await this.router.navigate(['/historique']);
+      if (await this.actions.remove([session], $localize`de « ${sessionTitle(session)}:title: » (${session.user.name}:user:)`)) await this.router.navigate(['/historique']);
     } finally {
       this.deleting.set(false);
     }

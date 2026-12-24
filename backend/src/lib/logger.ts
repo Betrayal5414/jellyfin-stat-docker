@@ -30,7 +30,7 @@ export const REDACTED_PATHS = [
   'res.headers["set-cookie"]',
 ] as const;
 
-export const REDACTION_CENSOR = '[masqué]';
+export const REDACTION_CENSOR = '[redacted]';
 
 export interface LoggerOptions {
   level: LogLevel;

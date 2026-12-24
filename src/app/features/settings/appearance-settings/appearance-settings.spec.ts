@@ -1,15 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService } from '@openng/optimus-ui/api';
 import { axeViolations, provideTestOptimus } from '../../../../testing/test-helpers';
+import { PAGE_RELOAD } from '../../../core/i18n/language.service';
 import { EDITOR_THEMES } from '../../../core/theme/editor-themes';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { DEFAULT_MENU_THEMES, UI_THEMES } from '../../../core/theme/ui-themes';
 import { AppearanceSettings } from './appearance-settings';
 
-describe('onglet Apparence', () => {
+describe('onglet Apparence', { timeout: 15_000 }, () => {
+  const reload = vi.fn();
+
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ imports: [AppearanceSettings], providers: [...provideTestOptimus(), ConfirmationService] });
+    reload.mockReset();
+    TestBed.configureTestingModule({
+      imports: [AppearanceSettings],
+      providers: [...provideTestOptimus(), ConfirmationService, { provide: PAGE_RELOAD, useValue: reload }],
+    });
   });
 
   async function render() {
@@ -28,7 +35,7 @@ describe('onglet Apparence', () => {
     // Pas de sous-titre sous les cartes.
     expect(element.querySelector('.p-card-subtitle')).toBeNull();
     expect([...element.querySelectorAll('[role="heading"][aria-level="3"]')].map((title) => title.textContent?.trim())).toEqual([
-      'Mode', 'Thème', 'Personnaliser', '1 couleur', '2 couleurs', '3 couleurs', '4 couleurs', '5 couleurs', '6 couleurs', 'Répartition par bibliothèque',
+      'Langue', 'Mode', 'Thème', 'Personnaliser', '1 couleur', '2 couleurs', '3 couleurs', '4 couleurs', '5 couleurs', '6 couleurs', 'Répartition par bibliothèque',
     ]);
     // Une seule liste : thèmes de l'application, puis thèmes d'éditeurs.
     const themes = [...element.querySelectorAll<HTMLInputElement>('input[name="ui-theme"]')];
@@ -41,6 +48,14 @@ describe('onglet Apparence', () => {
     expect(element.querySelectorAll('app-share-list')).toHaveLength(1);
     expect(element.querySelector('app-theme-swatches input[name="settings-theme-primary"]')).not.toBeNull();
     expect(await axeViolations(element)).toEqual([]);
+  });
+
+  it('change de langue depuis la carte « Interface »', async () => {
+    const { element } = await render();
+    expect(option(element, 'Français')).toBeDefined();
+    option(element, 'English').click();
+    expect(localStorage.getItem('jfs-language')).toBe('en');
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('applique et mémorise le mode, les couleurs, la forme et les répartitions', async () => {

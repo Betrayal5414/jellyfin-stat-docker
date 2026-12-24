@@ -1,5 +1,5 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-  <h1 class="text-2xl font-semibold">Tableau de bord</h1>
+  <h1 i18n class="text-2xl font-semibold">Tableau de bord</h1>
   <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
     <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey" />
     <app-period-picker [(range)]="period" [storageKey]="periodKey" />
@@ -12,8 +12,8 @@
   class="relative mb-6"
   role="region"
   aria-labelledby="titre-activite"
-  header="Activité"
-  subheader="Films et séries"
+  header="Activité" i18n-header
+  subheader="Films et séries" i18n-subheader
   [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
 >
   <app-activity-chart class="mt-5" [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
@@ -23,7 +23,7 @@
   <p-card
     role="region"
     aria-labelledby="titre-top-films"
-    header="Films les plus regardés"
+    header="Films les plus regardés" i18n-header
     [pt]="{ title: { id: 'titre-top-films', role: 'heading', 'aria-level': 2 } }"
   >
     <app-ranked-media class="mt-5" [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
@@ -32,7 +32,7 @@
   <p-card
     role="region"
     aria-labelledby="titre-top-series"
-    header="Séries les plus regardées"
+    header="Séries les plus regardées" i18n-header
     [pt]="{ title: { id: 'titre-top-series', role: 'heading', 'aria-level': 2 } }"
   >
     <app-ranked-media class="mt-5" [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
@@ -48,7 +48,7 @@
     class="lg:col-span-2"
     role="region"
     aria-labelledby="titre-dernieres-lectures"
-    header="Dernières lectures"
+    header="Dernières lectures" i18n-header
     [pt]="{ title: { id: 'titre-dernieres-lectures', role: 'heading', 'aria-level': 2 } }"
   >
     <app-recent-activity class="mt-3" [watches]="history.value()?.items ?? []" [loading]="history.isLoading()" />
@@ -59,8 +59,8 @@
   <p-card
     role="region"
     aria-labelledby="titre-applications"
-    header="Applications"
-    [subheader]="sessionCaption() + ', par application'"
+    header="Applications" i18n-header
+    [subheader]="clientsCaption()"
     [pt]="{ title: { id: 'titre-applications', role: 'heading', 'aria-level': 2 } }"
   >
     <app-share-list [entries]="clients()" [loading]="topClients.isLoading()" />
@@ -71,18 +71,18 @@
   <p-card
     role="region"
     aria-labelledby="titre-ajouts-films"
-    header="Films ajoutés récemment"
+    header="Films ajoutés récemment" i18n-header
     [pt]="{ title: { id: 'titre-ajouts-films', role: 'heading', 'aria-level': 2 } }"
   >
-    <app-recently-added class="mt-5" [items]="recentMovies.value()?.items ?? []" [loading]="recentMovies.isLoading()" emptyMessage="Aucun film ajouté récemment." carouselLabel="Carrousel des films ajoutés" />
+    <app-recently-added class="mt-5" [items]="recentMovies.value()?.items ?? []" [loading]="recentMovies.isLoading()" emptyMessage="Aucun film ajouté récemment." i18n-emptyMessage carouselLabel="Carrousel des films ajoutés" i18n-carouselLabel />
   </p-card>
   <p-card
     role="region"
     aria-labelledby="titre-ajouts-episodes"
-    header="Épisodes ajoutés récemment"
+    header="Épisodes ajoutés récemment" i18n-header
     [pt]="{ title: { id: 'titre-ajouts-episodes', role: 'heading', 'aria-level': 2 } }"
   >
-    <app-recently-added class="mt-5" [items]="recentEpisodes.value()?.items ?? []" [loading]="recentEpisodes.isLoading()" emptyMessage="Aucun épisode ajouté récemment." carouselLabel="Carrousel des épisodes ajoutés" />
+    <app-recently-added class="mt-5" [items]="recentEpisodes.value()?.items ?? []" [loading]="recentEpisodes.isLoading()" emptyMessage="Aucun épisode ajouté récemment." i18n-emptyMessage carouselLabel="Carrousel des épisodes ajoutés" i18n-carouselLabel />
   </p-card>
 </div>
 
@@ -91,23 +91,23 @@
   <p-card
     role="region"
     aria-labelledby="titre-repartition"
-    header="Répartition"
+    header="Répartition" i18n-header
     [pt]="{ title: { id: 'titre-repartition', role: 'heading', 'aria-level': 2 } }"
   >
     <div class="mb-2 flex items-baseline justify-between gap-3">
-      <h3 class="text-sm font-semibold text-muted-color">Films et séries</h3>
+      <h3 i18n class="text-sm font-semibold text-muted-color">Films et séries</h3>
       <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
     </div>
     <app-share-list [entries]="mediaTypes()" [loading]="overview.isLoading()" />
     @if (library() === null) {
       <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
-        <h3 class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
+        <h3 i18n class="text-sm font-semibold text-muted-color">Bibliothèques</h3>
         <span class="text-xs text-muted-color">{{ watchCaption() }}</span>
       </div>
       <app-share-list [entries]="libraries()" [loading]="overview.isLoading()" />
     }
     <div class="mb-2 mt-6 flex items-baseline justify-between gap-3">
-      <h3 class="text-sm font-semibold text-muted-color">Méthodes de lecture</h3>
+      <h3 i18n class="text-sm font-semibold text-muted-color">Méthodes de lecture</h3>
       <span class="text-xs text-muted-color">{{ sessionCaption() }}</span>
     </div>
     <app-share-list [entries]="methods()" [loading]="playMethods.isLoading()" />

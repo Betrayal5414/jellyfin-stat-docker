@@ -7,6 +7,8 @@ import { UNKNOWN_GREY } from '../../../core/theme/chart-palettes';
 import { ThemeService } from '../../../core/theme/theme.service';
 import type { ShareEntry } from '../../../interfaces/share-entry';
 import { formatDuration } from '../../pipes/format';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { PercentLabelPipe } from '../../pipes/format.pipes';
 
 /**
  * Répartition d'un tout, part arrondie au plus proche. Deux présentations (Paramètres → Apparence) :
@@ -24,7 +26,7 @@ import { formatDuration } from '../../pipes/format';
  */
 @Component({
   selector: 'app-share-list',
-  imports: [NgTemplateOutlet, MeterGroup, Skeleton, UIChart],
+  imports: [PercentLabelPipe, NgTemplateOutlet, MeterGroup, Skeleton, UIChart],
   templateUrl: './share-list.html',
   styleUrl: './share-list.css',
 })
@@ -33,7 +35,7 @@ export class ShareList {
 
   readonly entries = input<readonly ShareEntry[]>([]);
   readonly loading = input(false);
-  readonly emptyMessage = input('Aucune donnée sur cette période.');
+  readonly emptyMessage = input($localize`Aucune donnée sur cette période.`);
 
   /** Présentation choisie dans Paramètres → Apparence. */
   protected readonly style = this.theme.shareStyle;
@@ -82,7 +84,7 @@ export class ShareList {
   /** Total au centre de l'anneau : durée en mesure « Temps », nombre sinon. */
   protected readonly total = computed(() => {
     const total = this.entries().reduce((sum, entry) => sum + entry.value, 0);
-    return this.theme.shareMeasure() === 'time' ? formatDuration(total) : total.toLocaleString('fr-FR');
+    return this.theme.shareMeasure() === 'time' ? formatDuration(total) : total.toLocaleString(activeLocale());
   });
 
   /** Aucune donnée : pas d'entrée, ou des entrées toutes à zéro (jours sans visionnage). */

@@ -31,5 +31,6 @@ tests {
   test("une phrase fausse est refusée, rien n'est modifié", function() {
     expect(res.status).to.equal(403);
     expect(res.body.error.code).to.equal("RECOVERY_PHRASE_INVALID");
+    expect(res.body.error.key).to.equal("auth.recoveryPhraseInvalid");
   });
 }

@@ -77,8 +77,15 @@ Sans lui : **403** `CSRF_HEADER_MISSING`. Les lectures (GET) n'en ont pas besoin
 Toutes les erreurs ont la même forme :
 
 ```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "Données invalides.", "details": [{ "path": "from", "message": "« from » doit précéder « to »" }] } }
+{ "error": { "code": "VALIDATION_ERROR", "key": "common.invalidData", "message": "Invalid data.", "details": [{ "path": "from", "message": "“from” must come before “to”." }] } }
 ```
+
+- `code` : la catégorie de l'erreur (tableau ci-dessous), à tester dans un programme ;
+- `key` : le message précis (`domaine.nom`, par exemple `auth.tooManyAttempts`), présent sur toute erreur prévue ; liste complète dans `ApiMessageKey` de l'OpenAPI ;
+- `params` : les valeurs à insérer dans ce message, s'il en a (`{ "minutes": 15 }`) ;
+- `message` : le texte **en anglais** (tout le serveur est en anglais : réponses, journaux, commandes). L'interface affiche plutôt la traduction de `key` dans sa langue ; une erreur sans `key` (erreur technique) s'affiche telle quelle.
+
+Le même principe sert ailleurs : `detailKey` et `detailParams` pour l'état du direct, `lastErrorKey` et `lastErrorParams` pour la dernière erreur du suivi en direct, `errorKey` et `errorParams` pour l'échec d'une restauration, `warningDetails` pour les avertissements du test de Jellyfin, `lastErrorKey` et `messageKey` pour les mises à jour. Les libellés calculés par le serveur sont aussi en anglais (« Total », « Movies », « Shows », « Others », « Unknown library », « Season N », « Other episodes », nom des tâches) ; l'interface les traduit d'après leur identifiant.
 
 | Statut | Code | Signification |
 |---|---|---|
@@ -174,7 +181,7 @@ L'application lit les Releases du dépôt GitHub (privé : jeton à portée limi
 
 | Adresse | À quoi elle sert |
 |---|---|
-| `GET /updates` | Version en service (`currentVersion`), dépôt (`repository` ; `repositoryDetected` vrai s'il vient de la version installée, inscrit par GitHub dans l'archive), jeton enregistré (`hasToken` : jamais le jeton), dernière vérification (`lastCheckAt`, `lastError`), dernière Release (`latest` : `tag`, `version`, `notes` en Markdown, `publishedAt`, `url`, `installable` si l'archive signée est jointe), `updateAvailable`, et l'installation (`install` : `state` `downloading`, `verifying`, `installing`, `succeeded` ou `failed`, `message`, `logTail` : fin du journal en cas d'échec). `available` et `unavailableReason` (`not_production`, `demo`, `docker`, `install_not_found`, `signing_key_missing`) disent si l'installation est possible ici. Avec `docker` (image Docker), la mise à jour se fait par `docker compose pull && docker compose up -d` ; les versions sont lues dans le dépôt public inscrit dans l'image, sans jeton. |
+| `GET /updates` | Version en service (`currentVersion`), dépôt (`repository` ; `repositoryDetected` vrai s'il vient de la version installée, inscrit par GitHub dans l'archive), jeton enregistré (`hasToken` : jamais le jeton), dernière vérification (`lastCheckAt`, `lastError` en anglais, `lastErrorKey` et `lastErrorParams` pour la traduire), dernière Release (`latest` : `tag`, `version`, `notes` en Markdown, `publishedAt`, `url`, `installable` si l'archive signée est jointe), `updateAvailable`, et l'installation (`install` : `state` `downloading`, `verifying`, `installing`, `succeeded` ou `failed`, `message` en anglais, `messageKey` et `messageParams` pour le traduire, `exitCode` : code de sortie du script s'il s'est terminé, `logTail` : fin du journal en cas d'échec). `available` et `unavailableReason` (`not_production`, `demo`, `docker`, `install_not_found`, `signing_key_missing`) disent si l'installation est possible ici. Avec `docker` (image Docker), la mise à jour se fait par `docker compose pull && docker compose up -d` ; les versions sont lues dans le dépôt public inscrit dans l'image, sans jeton. |
 | `PUT /updates/settings` | Nouveau jeton (`token` ; sans lui, le jeton enregistré est gardé) et, seulement si la version installée ne connaît pas son dépôt, le dépôt (`repository` : `propriétaire/dépôt`). Un dépôt détecté reste prioritaire sur un dépôt saisi. Le jeton est chiffré en base. La dernière vérification est oubliée. 409 `UPDATES_UNAVAILABLE` sur une installation Docker (rien à saisir). |
 | `POST /updates/check` | Interroge GitHub tout de suite. Une erreur de GitHub (jeton refusé, dépôt inaccessible, réseau) est rangée dans `lastError` ; la réponse reste 200. 409 `UPDATES_UNAVAILABLE` sans dépôt ni jeton (sans dépôt inscrit dans l'image pour une installation Docker). |
 | `POST /updates/install` | Installe la dernière version : `{ "password": "…" }` (mot de passe du compte, mêmes limites que la connexion). Répond 202 tout de suite ; téléchargement, contrôles et installation se suivent par `GET /updates`. Le serveur redémarre en fin d'installation : l'appel suivant peut échouer quelques secondes. Si la nouvelle version ne répond pas, l'ancienne est remise en service et `install.state` passe à `failed`. |
@@ -208,7 +215,7 @@ L'application lit les Releases du dépôt GitHub (privé : jeton à portée limi
 |---|---|
 | `GET /settings/jellyfin` | Adresse du serveur Jellyfin et présence d'une clé (`hasApiKey`). La clé n'est **jamais** renvoyée. `source` : `database` (saisie dans l'application) ou `none`. |
 | `PUT /settings/jellyfin` | Enregistrer l'adresse et la clé API. Corps : `{ "url": "http://127.0.0.1:8096/jellyfin", "apiKey": "…" }`. Sans `apiKey`, la clé déjà enregistrée est conservée. Le suivi en direct redémarre, et les synchronisations (catalogue complet, nouveautés, rattrapage par le journal d'activité) se lancent aussitôt (suivre leur avancement dans `GET /sync/status`). |
-| `POST /settings/jellyfin/test` | Tester la connexion. Sans corps : la configuration enregistrée. Avec `url` (et éventuellement `apiKey`) : ces valeurs, sans rien enregistrer. Répond **toujours 200** ; le résultat est dans `ok` (`true` avec la version du serveur, ou `false` avec un code d'erreur). |
+| `POST /settings/jellyfin/test` | Tester la connexion. Sans corps : la configuration enregistrée. Avec `url` (et éventuellement `apiKey`) : ces valeurs, sans rien enregistrer. Répond **toujours 200** ; le résultat est dans `ok` (`true` avec la version du serveur et ses avertissements `warnings`, en anglais, et `warningDetails`, leurs clés ; ou `false` avec un code d'erreur et sa `key`). |
 | `GET /settings/stats` | Réglages des statistiques et état du calcul (voir ci-dessous). |
 | `PUT /settings/stats` | Modifier un ou plusieurs réglages des statistiques. |
 | `GET /settings/exclusions` | Utilisateurs exclus des statistiques et bibliothèques non suivies (voir ci-dessous). |
@@ -268,11 +275,12 @@ Chaque événement porte sa date (`occurredAt`), sa source (`websocket`, `pollin
 
 - `realtime.mode` : `websocket` (abonnement Jellyfin), `polling` (interrogation régulière, mode de secours) ou `idle` (inactif : Jellyfin non configuré) ;
 - `realtime.activePlaybacks` : lectures en cours ;
+- `realtime.detail` : explication de l'état, en anglais ; `detailKey` et `detailParams` permettent de la traduire ;
 - `events` : compteurs (reçus, enregistrés, doublons ignorés, rejetés, en attente, perdus).
 
 `GET /live/sessions` : lectures en cours, pour la page « En direct » (interrogée toutes les 3 s).
 
-- `realtime` : état du suivi (`mode`, `connected`, `lastSnapshotAt`, `detail`). Si le suivi est inactif, la liste peut être incomplète ;
+- `realtime` : état du suivi (`mode`, `connected`, `lastSnapshotAt`, `detail`, `detailKey`, `detailParams`). Si le suivi est inactif, la liste peut être incomplète ;
 - `sessions` : une entrée par lecture, de la plus récente à la plus ancienne :
   - `state` (`playing` ou `paused`), `positionTicks` (position, en ticks Jellyfin : 10 000 000 par seconde), `item.runtimeTicks` (durée du média) ;
   - `user`, `item`, `series` (pour un épisode ; son affiche convient mieux), `device` (nom, application et version) ;
@@ -367,7 +375,7 @@ Un réglage inadapté (intervalle d'une tâche quotidienne, heure d'une tâche �
 | `GET /items` | Catalogue des films (`type=Movie`) ou des séries (`type=Series`), page par page (`limit` 1 à 100, 24 par défaut ; `offset` ; réponse `{ period, total, items }`). Recherche `q` dans le titre ; `libraryId` ; `sort` = `title` (par défaut), `plays`, `duration`, `added` (date d'ajout ; pour une série, celle de son **dernier épisode** ajouté : une nouvelle saison la fait remonter), `year`, `lastWatched` ; `order` = `asc` ou `desc` (par défaut : croissant pour le titre, décroissant sinon). Les chiffres de chaque entrée (`watchCount`, `totalPlayMs`, `userCount`, `lastWatchedAt`) suivent `from`, `to`, `since` ; ceux d'une série sont ceux de ses épisodes. Les médias supprimés de Jellyfin sont exclus sauf avec `includeDeleted=true`. |
 | `GET /items/{id}` | Fiche d'un film, d'une série, d'une saison ou d'un épisode : année, durée (`runtimeTicks`), dates de sortie et d'ajout, note, classification, statut d'une série (`Continuing` en cours, `Ended` terminée), genres, `backdropImageTag` (fond d'écran), bibliothèque, série. Un film ou un épisode a son `file` : **nom du fichier seulement** (jamais le chemin, qui contient le dossier du compte sur le serveur), taille, conteneur, définition, débit et pistes (`streams` : vidéo, audio, sous-titres, avec le libellé de Jellyfin, la langue, le codec, pour la vidéo `videoRange` : plage dynamique `SDR`, `HDR10`, `HDR10Plus`, `DOVI`…, et pour l'audio `channels` : nombre de canaux, 6 pour du 5.1). Une série ou une saison a son `content` : saisons, épisodes, taille. `replacedBy` : pour une fiche supprimée de Jellyfin puis recréée, la fiche qui la remplace (`id`, `name`, `type`, `seriesId`), `null` sinon. 404 si inconnu. |
 | `POST /items/{id}/merge` | **Rattacher une série, un film ou un épisode supprimé ou importé** à la fiche qui le remplace : corps `{ "targetId": "…" }`. Voir ci-dessous. Réponse `{ movedSessions, unmatchedSessions }`. |
-| `GET /items/{id}/episodes` | Série : ses saisons (`seasons`), chaque épisode avec ses chiffres de toutes les périodes (épisodes supprimés compris, signalés par `archived` ou `isPlaceholder`), `episodeCount` (épisodes présents dans Jellyfin) et `progress` : pour chaque utilisateur, épisodes vus, terminés, temps et dernier épisode commencé. 404 si ce n'est pas une série. |
+| `GET /items/{id}/episodes` | Série : ses saisons (`seasons` ; une saison sans nom dans Jellyfin porte un nom calculé en anglais, « Season N » ou « Other episodes », signalé par `placeholder` : `season` ou `otherEpisodes`), chaque épisode avec ses chiffres de toutes les périodes (épisodes supprimés compris, signalés par `archived` ou `isPlaceholder`), `episodeCount` (épisodes présents dans Jellyfin) et `progress` : pour chaque utilisateur, épisodes vus, terminés, temps et dernier épisode commencé. 404 si ce n'est pas une série. |
 | `GET /items/recently-added` | Films et épisodes récemment ajoutés à Jellyfin, du plus récent au plus ancien. Paramètres : `type` (`Movie` ou `Episode` ; absent = les deux), `limit` (1 à 50, 12 par défaut), `libraryId`. Un épisode indique sa série (`series`). |
 | `GET /images/items/{id}/{type}` | Image d'un média relayée depuis Jellyfin : `type` = `Primary` (affiche), `Backdrop` (fond), `Thumb` (vignette) ou `Logo`. Paramètres : `tag` (version de l'image, fournie par les autres réponses : `primaryImageTag`) et `width` (largeur, arrondie à 80, 160, 240, 320, 480, 640, 960, 1280 ou 1920). |
 | `GET /images/users/{id}` | Photo de profil d'un utilisateur (paramètre `tag`). |
@@ -390,7 +398,7 @@ L'import se lance **depuis l'interface** (Paramètres → Données) ou **en lign
 
 | Adresse | À quoi elle sert |
 |---|---|
-| `GET /imports` | Les 50 derniers imports (simulation `dry_run` ou import réel `apply`) avec leur rapport (`null` pendant l'import) et `canApply` (simulation importable) ; `current` : import en cours lancé depuis l'interface (`linesRead`). |
+| `GET /imports` | Les 50 derniers imports (simulation `dry_run` ou import réel `apply`) avec leur rapport (`null` pendant l'import) et `canApply` (simulation importable) ; `current` : import en cours lancé depuis l'interface (`sha256` du fichier, `linesRead`). |
 | `POST /imports` | Envoyer un export : corps brut, compressé (`Content-Type: application/gzip`) ou non (`application/x-ndjson`), nom d'origine dans `X-File-Name` (encodé). Réponse 202 : la **simulation** démarre en arrière-plan. 409 si un import est en cours, 413 au-delà de 200 Mo envoyés (2 Go décompressés). |
 | `POST /imports/{id}/apply` | Importer réellement une simulation réussie dont le fichier est encore présent (202). Le fichier est supprimé après l'import. |
 | `GET /imports/{id}` | Un import et ses 1 000 premières anomalies. |
@@ -520,14 +528,14 @@ Chaque réponse rappelle la période utilisée : `"period": { "from", "to", "sin
   "byLibrary": [
     { "libraryId": "a1b2…", "name": "Séries", "watchCount": 80, "totalPlayMs": 120000000 },
     { "libraryId": "c3d4…", "name": "Films", "watchCount": 60, "totalPlayMs": 150000000 },
-    { "libraryId": null, "name": "Bibliothèque inconnue", "watchCount": 5, "totalPlayMs": 9000000 }
+    { "libraryId": null, "name": "Unknown library", "watchCount": 5, "totalPlayMs": 9000000 }
   ]
 }
 ```
 
 `watchCount` = visionnages retenus ; `completedCount` = dont terminés ; `userCount` = utilisateurs actifs ; `itemCount` = films et épisodes distincts.
 
-`byLibrary` classe les bibliothèques du plus grand temps de visionnage au plus petit. « Bibliothèque inconnue » (`libraryId` nul) regroupe les visionnages de médias **supprimés de Jellyfin**, connus seulement par l'import Jellystat : l'export ne dit pas dans quelle bibliothèque ils étaient. Elle est toujours en dernier, et la somme des bibliothèques est égale au total.
+`byLibrary` classe les bibliothèques du plus grand temps de visionnage au plus petit. « Unknown library » (`libraryId` nul, « Bibliothèque inconnue » dans l'interface française) regroupe les visionnages de médias **supprimés de Jellyfin**, connus seulement par l'import Jellystat : l'export ne dit pas dans quelle bibliothèque ils étaient. Elle est toujours en dernier, et la somme des bibliothèques est égale au total.
 
 ### Classements — `/stats/top-media`, `/stats/top-users`
 
@@ -587,8 +595,8 @@ Elles comptent des **sessions** (un film repris sur deux appareils compte une se
   "groupBy": "mediaType",
   "periods": ["2026-W46", "2026-W47", "2026-W48"],
   "series": [
-    { "key": "Movie", "label": "Films", "values": [ { "watchCount": 1, "totalPlayMs": 3600000 }, { "watchCount": 2, "totalPlayMs": 12060000 }, { "watchCount": 0, "totalPlayMs": 0 } ] },
-    { "key": "Episode", "label": "Séries", "values": [ { "watchCount": 0, "totalPlayMs": 0 }, { "watchCount": 0, "totalPlayMs": 0 }, { "watchCount": 2, "totalPlayMs": 4500000 } ] }
+    { "key": "Movie", "label": "Movies", "values": [ { "watchCount": 1, "totalPlayMs": 3600000 }, { "watchCount": 2, "totalPlayMs": 12060000 }, { "watchCount": 0, "totalPlayMs": 0 } ] },
+    { "key": "Episode", "label": "Shows", "values": [ { "watchCount": 0, "totalPlayMs": 0 }, { "watchCount": 0, "totalPlayMs": 0 }, { "watchCount": 2, "totalPlayMs": 4500000 } ] }
   ]
 }
 ```

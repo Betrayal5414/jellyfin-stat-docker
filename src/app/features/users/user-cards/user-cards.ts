@@ -10,20 +10,21 @@ import { formatDuration } from '../../../shared/pipes/format';
 import { RelativeTimePipe } from '../../../shared/pipes/format.pipes';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UserTags } from '../user-tags/user-tags';
+import { activeLocale } from '../../../core/i18n/active-language';
 
-const count = (value: number) => value.toLocaleString('fr-FR');
+const count = (value: number) => value.toLocaleString(activeLocale());
 
 /** Chiffres d'une fiche, dans l'ordre des colonnes du tableau. */
 const FIGURES: { key: UserSort; label: string; value: (entry: UserListEntryDto) => string }[] = [
-  { key: 'totalPlayMs', label: 'Temps', value: (entry) => formatDuration(entry.totalPlayMs) },
-  { key: 'watchCount', label: 'Visionnages', value: (entry) => count(entry.watchCount) },
-  { key: 'completedCount', label: 'Terminés', value: (entry) => count(entry.completedCount) },
-  { key: 'itemCount', label: 'Médias', value: (entry) => count(entry.itemCount) },
+  { key: 'totalPlayMs', label: $localize`Temps`, value: (entry) => formatDuration(entry.totalPlayMs) },
+  { key: 'watchCount', label: $localize`Visionnages`, value: (entry) => count(entry.watchCount) },
+  { key: 'completedCount', label: $localize`Terminés`, value: (entry) => count(entry.completedCount) },
+  { key: 'itemCount', label: $localize`Médias`, value: (entry) => count(entry.itemCount) },
 ];
 
 /** Utilisateurs triés : nom par ordre alphabétique, le reste du plus grand (ou plus récent) au plus petit. */
 export function sortUsers(rows: readonly UserListEntryDto[], sort: UserSort): UserListEntryDto[] {
-  const byName = (a: UserListEntryDto, b: UserListEntryDto) => a.user.name.localeCompare(b.user.name, 'fr');
+  const byName = (a: UserListEntryDto, b: UserListEntryDto) => a.user.name.localeCompare(b.user.name, activeLocale());
   if (sort === 'name') return [...rows].sort(byName);
   const value = (entry: UserListEntryDto) => (sort === 'lastWatchedAt' ? (entry.lastWatchedAt ? Date.parse(entry.lastWatchedAt) : -1) : entry[sort]);
   return [...rows].sort((a, b) => value(b) - value(a) || byName(a, b));
@@ -47,8 +48,8 @@ export class UserCards {
 
   protected readonly sortOptions: { label: string; value: UserSort }[] = [
     ...FIGURES.map(({ key, label }) => ({ label, value: key })),
-    { label: 'Dernière lecture', value: 'lastWatchedAt' },
-    { label: 'Nom', value: 'name' },
+    { label: $localize`Dernière lecture`, value: 'lastWatchedAt' },
+    { label: $localize`Nom`, value: 'name' },
   ];
   protected readonly figures = FIGURES;
   protected readonly sorted = computed(() => sortUsers(this.rows(), this.sort()));

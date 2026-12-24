@@ -35,7 +35,7 @@
                     }
                     {{ watch.watchedAt | relativeTime }} · {{ watch.playDurationMs | duration }}
                     @if (watch.sessionCount > 1) {
-                      · {{ watch.sessionCount }} lectures
+                      <ng-container i18n>· {{ watch.sessionCount }} lectures</ng-container>
                     }
                     @if (watch.client) {
                       · {{ watch.client }}
@@ -44,7 +44,7 @@
                 </span>
               </button>
               @if (watch.state === 'active' || watch.state === 'paused') {
-                <p-tag [value]="watch.state === 'paused' ? 'En pause' : 'En cours'" [severity]="watch.state === 'paused' ? 'warn' : 'success'" />
+                <p-tag [value]="watch.state === 'paused' ? text.paused : text.playing" [severity]="watch.state === 'paused' ? 'warn' : 'success'" />
               }
               <button
                 type="button"
@@ -68,4 +68,4 @@
 }
 <app-watch-dialog [(watch)]="selected" />
 <!-- p-menu ne pose pas aria-expanded sur son déclencheur : suivi par openKey. -->
-<p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" ariaLabel="Actions sur la lecture" (onShow)="menuShown()" (onHide)="menuHidden()" />
+<p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" ariaLabel="Actions sur la lecture" i18n-ariaLabel (onShow)="menuShown()" (onHide)="menuHidden()" />

@@ -1,7 +1,7 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormField, FormRoot, form, maxLength, pattern, required } from '@angular/forms/signals';
-import type { UpdateInstallState, UpdateStatusResponse, UpdatesUnavailableReason } from '@contracts';
+import type { UpdateInstallDto, UpdateInstallState, UpdateStatusResponse, UpdatesUnavailableReason } from '@contracts';
 import { Button } from '@openng/optimus-ui/button';
 import { Card } from '@openng/optimus-ui/card';
 import { Dialog } from '@openng/optimus-ui/dialog';
@@ -10,28 +10,29 @@ import { InputText } from '@openng/optimus-ui/inputtext';
 import { Message } from '@openng/optimus-ui/message';
 import { ProgressBar } from '@openng/optimus-ui/progressbar';
 import { Skeleton } from '@openng/optimus-ui/skeleton';
-import { apiErrorCode, apiErrorMessage } from '../../../core/api/api';
+import { apiErrorCode, apiErrorMessage, translatedMessage } from '../../../core/api/api';
 import { UpdatesService } from '../../../core/updates/updates.service';
 import { ReleaseNotes } from '../../../shared/ui/release-notes/release-notes';
+import { DATE_TIME_FORMAT } from '../../../shared/pipes/format';
 
 /** Pourquoi l'installation depuis l'interface manque. Docker : rien à expliquer, la commande suffit. */
 export const UNAVAILABLE_LABELS: Record<UpdatesUnavailableReason, string | null> = {
-  not_production: 'La mise à jour depuis l’interface ne se fait que sur le serveur, en production. La vérification des versions reste possible ici.',
-  demo: 'Pas de mise à jour en mode démonstration.',
+  not_production: $localize`La mise à jour depuis l’interface ne se fait que sur le serveur, en production. La vérification des versions reste possible ici.`,
+  demo: $localize`Pas de mise à jour en mode démonstration.`,
   docker: null,
-  install_not_found: 'Installation introuvable : le dossier qui contient bin/ssh-entry.sh n’a pas été trouvé (variable APP_HOME de .env).',
-  signing_key_missing: 'Cette version ne contient pas la clé publique de signature : la mise à jour depuis l’interface est désactivée.',
+  install_not_found: $localize`Installation introuvable : le dossier qui contient bin/ssh-entry.sh n’a pas été trouvé (variable APP_HOME de .env).`,
+  signing_key_missing: $localize`Cette version ne contient pas la clé publique de signature : la mise à jour depuis l’interface est désactivée.`,
 };
 
 export const INSTALL_STEPS: Record<Exclude<UpdateInstallState, 'succeeded' | 'failed'>, string> = {
-  downloading: 'Téléchargement de la version…',
-  verifying: 'Vérification de la signature et de l’empreinte…',
-  installing: 'Installation : sauvegarde de la base, migrations, redémarrage…',
+  downloading: $localize`Téléchargement de la version…`,
+  verifying: $localize`Vérification de la signature et de l’empreinte…`,
+  installing: $localize`Installation : sauvegarde de la base, migrations, redémarrage…`,
 };
 
 /** Message à afficher pour un échec de l'installation demandée. */
 export function installErrorMessage(error: unknown): string {
-  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? 'Le mot de passe est incorrect.' : apiErrorMessage(error);
+  return apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD' ? $localize`Le mot de passe est incorrect.` : apiErrorMessage(error);
 }
 
 /** Commande de mise à jour d'une installation Docker. */
@@ -52,6 +53,13 @@ const INSTALL_POLL_MS = 3_000;
   styleUrl: './update-settings.css',
 })
 export class UpdateSettings {
+  protected readonly text = { tokenKept: $localize`Un jeton est enregistré : laisser vide pour le garder.`, tokenFormat: $localize`Commence par github_pat_.` };
+
+  protected updateLabel(version: string): string {
+    return $localize`Mettre à jour vers ${version}:version:`;
+  }
+
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
   private readonly updates = inject(UpdatesService);
   private readonly document = inject(DOCUMENT);
 
@@ -71,6 +79,16 @@ export class UpdateSettings {
   private readonly versionBefore = signal<string | null>(null);
 
   protected readonly install = computed(() => this.status()?.install ?? null);
+
+  /** Erreur de la dernière vérification, dans la langue de l'interface. */
+  protected lastError(status: UpdateStatusResponse): string | null {
+    return status.lastError === null ? null : translatedMessage({ key: status.lastErrorKey, params: status.lastErrorParams, message: status.lastError });
+  }
+
+  /** Explication d'une installation, dans la langue de l'interface. */
+  protected installMessage(install: UpdateInstallDto): string {
+    return install.message === null ? '' : translatedMessage({ key: install.messageKey, params: install.messageParams, message: install.message });
+  }
   /** Image Docker : versions vérifiées sans jeton, mise à jour par la commande `docker compose`. */
   protected readonly isDocker = computed(() => this.status()?.unavailableReason === 'docker');
   protected readonly dockerCommand = DOCKER_UPDATE_COMMAND;
@@ -214,7 +232,7 @@ export class UpdateSettings {
   }
 
   protected statusLine(status: UpdateStatusResponse): string {
-    if (!status.latest) return status.lastCheckAt ? 'Aucune version publiée trouvée.' : 'Pas encore vérifié.';
-    return status.updateAvailable ? `Version ${status.latest.version} disponible.` : 'Vous êtes à jour.';
+    if (!status.latest) return status.lastCheckAt ? $localize`Aucune version publiée trouvée.` : $localize`Pas encore vérifié.`;
+    return status.updateAvailable ? $localize`Version ${status.latest.version}:version: disponible.` : $localize`Vous êtes à jour.`;
   }
 }

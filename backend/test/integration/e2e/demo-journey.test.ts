@@ -97,7 +97,7 @@ describe('parcours de bout en bout en mode démonstration', () => {
       await waitFor(() => d.realtime.getStatus().lastSnapshotAt?.getTime() === clock.getTime());
       if (step % 10 === 0) {
         const live = await get<LiveSessionsResponse>('/live/sessions');
-        expect(live.realtime).toMatchObject({ mode: 'polling', connected: true, detail: 'mode démonstration' });
+        expect(live.realtime).toMatchObject({ mode: 'polling', connected: true, detail: 'demo mode', detailKey: 'realtime.demo' });
         liveSeen = Math.max(liveSeen, live.sessions.length);
         pausedSeen ||= live.sessions.some((session) => session.state === 'paused');
         for (const session of live.sessions) expect(session.user.name && session.item.name).toBeTruthy();

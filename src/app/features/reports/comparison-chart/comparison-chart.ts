@@ -8,7 +8,9 @@ import { ThemeService } from '../../../core/theme/theme.service';
 import type { ChartMetric } from '../../../interfaces/chart-metric';
 import type { ChartPanel } from '../../../interfaces/chart-panel';
 import type { TrendMeasure } from '../../../interfaces/trend-measure';
-import { formatDuration } from '../../../shared/pipes/format';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
+import { formatDuration, labelled } from '../../../shared/pipes/format';
 import { PhoneChart } from '../../../shared/ui/phone-chart/phone-chart';
 
 const HOUR_MS = 3_600_000;
@@ -19,7 +21,7 @@ export const COMPARISON_COLORS = {
 
 const sumOf = (data: TimeseriesResponse | undefined, index: number, metric: ChartMetric) =>
   (data?.series ?? []).reduce((total, serie) => total + (metric === 'time' ? (serie.values[index]?.totalPlayMs ?? 0) : (serie.values[index]?.watchCount ?? 0)), 0);
-const plays = (count: number) => `${count.toLocaleString('fr-FR')} visionnage${count > 1 ? 's' : ''}`;
+const plays = (count: number) => countLabel(count, { one: $localize`visionnage`, other: $localize`visionnages` });
 
 /**
  * Deux périodes superposées, alignées sur leur rang (1er jour, 2e jour…), sous les dates de la période choisie : la période choisie dans la
@@ -53,17 +55,17 @@ export class ComparisonChart {
       metric === 'time'
         ? formatDuration(sumOf(data, index, 'time'))
         : metric === 'count'
-          ? sumOf(data, index, 'count').toLocaleString('fr-FR')
-          : `${plays(sumOf(data, index, 'count'))}, ${formatDuration(sumOf(data, index, 'time'))}`;
+          ? sumOf(data, index, 'count').toLocaleString(activeLocale())
+          : $localize`${plays(sumOf(data, index, 'count'))}:watches:, ${formatDuration(sumOf(data, index, 'time'))}:time:`;
     const cell = (data: TimeseriesResponse | undefined, index: number) =>
-      data?.periods[index] ? `${periodLongLabel(data.periods[index]!, data.granularity)} : ${format(data, index)}` : '—';
+      data?.periods[index] ? labelled(periodLongLabel(data.periods[index]!, data.granularity), format(data, index)) : '—';
     return Array.from({ length: this.length() }, (_, index) => ({ rank: index + 1, current: cell(current, index), previous: cell(previous, index) }));
   });
 
   protected readonly summary = computed(() =>
     this.mixed()
-      ? 'Visionnages en barres et temps en courbes, période choisie et période de référence alignées point par point. Détail dans le tableau qui suit.'
-      : 'Courbes de la période choisie et de la période de référence, alignées point par point. Détail dans le tableau qui suit.',
+      ? $localize`Visionnages en barres et temps en courbes, période choisie et période de référence alignées point par point. Détail dans le tableau qui suit.`
+      : $localize`Courbes de la période choisie et de la période de référence, alignées point par point. Détail dans le tableau qui suit.`,
   );
 
   /** Période choisie dans la couleur d'accentuation, comme les films ; courbes du temps en « Mélangé » comme sur le tableau de bord. */
@@ -90,7 +92,7 @@ export class ComparisonChart {
       const key = data?.periods[index];
       return key && data ? periodTouchLabel(key, data.granularity) : '—';
     };
-    return this.labels().map((_, index) => `${label(this.current(), index)} · référence : ${label(this.previous(), index)}`);
+    return this.labels().map((_, index) => $localize`${label(this.current(), index)}:current: · référence : ${label(this.previous(), index)}:previous:`);
   });
 
   /** Téléphone : un graphique par mesure ; visionnages en barres en « Mélangé », courbes sinon. */
@@ -103,14 +105,14 @@ export class ComparisonChart {
           ? { type: 'bar', borderRadius: 4, maxBarThickness: 24, backgroundColor: color }
           : { type: 'line', borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 2, tension: 0.25 };
       return {
-        title: metric === 'time' ? 'Temps' : 'Visionnages',
+        title: metric === 'time' ? $localize`Temps` : $localize`Visionnages`,
         time: metric === 'time',
         stacked: false,
         bars,
         showTotal: false,
         series: [
-          { label: 'Période choisie', color: colors.current, values: values(this.current()), dataset: dataset(colors.current) },
-          { label: 'Référence', color: colors.previous, values: values(this.previous()), dataset: { ...dataset(colors.previous), ...(bars ? {} : { borderDash: [6, 4] }) } },
+          { label: $localize`Période choisie`, color: colors.current, values: values(this.current()), dataset: dataset(colors.current) },
+          { label: $localize`Référence`, color: colors.previous, values: values(this.previous()), dataset: { ...dataset(colors.previous), ...(bars ? {} : { borderDash: [6, 4] }) } },
         ],
       };
     };
@@ -133,8 +135,8 @@ export class ComparisonChart {
       return {
         labels,
         datasets: [
-          { type: 'line', label: 'Période choisie', data: series(this.current(), metric), borderColor: colors.current, backgroundColor: colors.current, borderWidth: 2, pointRadius: 4, tension: 0.25 },
-          { type: 'line', label: 'Période de référence', data: series(this.previous(), metric), borderColor: colors.previous, backgroundColor: colors.previous, borderWidth: 2, borderDash: [6, 4], pointRadius: 4, tension: 0.25 },
+          { type: 'line', label: $localize`Période choisie`, data: series(this.current(), metric), borderColor: colors.current, backgroundColor: colors.current, borderWidth: 2, pointRadius: 4, tension: 0.25 },
+          { type: 'line', label: $localize`Période de référence`, data: series(this.previous(), metric), borderColor: colors.previous, backgroundColor: colors.previous, borderWidth: 2, borderDash: [6, 4], pointRadius: 4, tension: 0.25 },
         ],
       };
     }
@@ -143,10 +145,10 @@ export class ComparisonChart {
     return {
       labels,
       datasets: [
-        { ...bar, label: 'Visionnages, période choisie', data: series(this.current(), 'count'), backgroundColor: colors.current },
-        { ...bar, label: 'Visionnages, période de référence', data: series(this.previous(), 'count'), backgroundColor: colors.previous },
-        { ...line, label: 'Temps, période choisie', data: series(this.current(), 'time') },
-        { ...line, label: 'Temps, période de référence', data: series(this.previous(), 'time'), borderDash: [6, 4] },
+        { ...bar, label: $localize`Visionnages, période choisie`, data: series(this.current(), 'count'), backgroundColor: colors.current },
+        { ...bar, label: $localize`Visionnages, période de référence`, data: series(this.previous(), 'count'), backgroundColor: colors.previous },
+        { ...line, label: $localize`Temps, période choisie`, data: series(this.current(), 'time') },
+        { ...line, label: $localize`Temps, période de référence`, data: series(this.previous(), 'time'), borderDash: [6, 4] },
       ],
     };
   });
@@ -171,11 +173,12 @@ export class ComparisonChart {
             title: () => '',
             label: (context: { dataset: { label?: string; yAxisID?: string }; datasetIndex: number; dataIndex: number; parsed: { y: number } }) => {
               const time = mixed ? context.dataset.yAxisID === 'y2' : metric === 'time';
-              const value = time ? formatDuration(context.parsed.y * HOUR_MS) : context.parsed.y.toLocaleString('fr-FR');
+              const value = time ? formatDuration(context.parsed.y * HOUR_MS) : context.parsed.y.toLocaleString(activeLocale());
               const data = (mixed ? context.datasetIndex % 2 : context.datasetIndex) === 0 ? current : previous;
               const key = data?.periods[context.dataIndex];
-              const what = mixed ? `${time ? 'Temps' : 'Visionnages'}, ` : '';
-              return key && data ? `${what}${periodLongLabel(key, data.granularity)} : ${value}` : value;
+              const period = key && data ? periodLongLabel(key, data.granularity) : '';
+              const what = mixed ? (time ? $localize`Temps, ${period}:period:` : $localize`Visionnages, ${period}:period:`) : period;
+              return period ? labelled(what, value) : value;
             },
           },
         },
@@ -186,10 +189,10 @@ export class ComparisonChart {
           beginAtZero: true,
           ticks: { color: colors.text, precision: metric === 'time' ? undefined : 0, callback: (value: number | string) => (metric === 'time' ? hours(value) : `${value}`) },
           grid: { color: colors.grid },
-          ...(mixed ? { title: { display: true, text: 'Visionnages', color: colors.text } } : {}),
+          ...(mixed ? { title: { display: true, text: $localize`Visionnages`, color: colors.text } } : {}),
         },
         ...(mixed
-          ? { y2: { position: 'right', beginAtZero: true, ticks: { color: colors.text, callback: hours }, grid: { display: false }, title: { display: true, text: 'Temps', color: colors.text } } }
+          ? { y2: { position: 'right', beginAtZero: true, ticks: { color: colors.text, callback: hours }, grid: { display: false }, title: { display: true, text: $localize`Temps`, color: colors.text } } }
           : {}),
       },
     };

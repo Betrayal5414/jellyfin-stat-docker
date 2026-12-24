@@ -19,10 +19,6 @@
   color: var(--p-text-muted-color);
 }
 
-.hint {
-  margin: 0 0 1rem;
-}
-
 .summary,
 .error {
   display: block;

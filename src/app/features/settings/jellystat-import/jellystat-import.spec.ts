@@ -21,12 +21,19 @@ describe('carte Imports Jellystat', () => {
   async function render(list = importList): Promise<{ fixture: ComponentFixture<JellystatImport>; element: HTMLElement }> {
     const fixture = TestBed.createComponent(JellystatImport);
     TestBed.tick();
-    http.expectOne('api/v1/imports').flush(list);
+    // Liste de la carte, puis celle de la boîte d'import (reprise d'un import en cours).
+    for (const request of http.match('api/v1/imports')) request.flush(list);
     await fixture.whenStable();
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  /** Répond aux lectures de la liste faites par la boîte d'import (suivi d'un import repris, contrôle avant envoi). */
+  async function answerDialog(): Promise<void> {
+    await tick();
+    for (const request of http.match('api/v1/imports')) request.flush({ ...importList, current: null });
+    await tick();
+  }
   const lines = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('p-card ul > li')];
   /** Ouvre le menu ⋮ d'une ligne et renvoie ses éléments. */
   async function openMenu(fixture: ComponentFixture<unknown>, line: HTMLElement): Promise<HTMLElement[]> {
@@ -65,18 +72,20 @@ describe('carte Imports Jellystat', () => {
   });
 
   it('affiche une barre de progression pendant un import, sans violation AXE', async () => {
-    const { element } = await render({ ...importList, current: { mode: 'apply', fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } });
+    const { element } = await render({ ...importList, current: { mode: 'apply', sha256: 'a'.repeat(64), fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } });
     expect(element.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');
     expect(normalize(element.textContent)).toContain('Import de jellystat.jsonl en cours : 4 000 lignes sur 16 000');
     expect(await axeViolations(element)).toEqual([]);
+    await answerDialog();
   });
 
   it('masque cette barre tant que la boîte de dialogue est ouverte', async () => {
     vi.spyOn(TestBed.inject(SettingsApi), 'compress').mockReturnValue(new Promise(() => undefined));
-    const { fixture, element } = await render({ ...importList, current: { mode: 'apply', fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } });
+    const { fixture, element } = await render({ ...importList, current: { mode: 'apply', sha256: 'a'.repeat(64), fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } });
     const component = fixture.componentInstance as unknown as { dialogFile: WritableSignal<File | null> };
     component.dialogFile.set(new File(['x'], 'jellystat.jsonl'));
     await fixture.whenStable();
+    await answerDialog();
     expect(element.querySelector('.running')).toBeNull();
     component.dialogFile.set(null);
     await fixture.whenStable();

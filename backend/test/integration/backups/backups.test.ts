@@ -352,12 +352,12 @@ describe('restauration depuis l’interface', () => {
     await writeSql('jellyfin-stat-jellyfin_stat_test-20261124-100000', 'CREATE TABLE autre (id INT);\n');
     const foreign = await api('post', '/backups/jellyfin-stat-jellyfin_stat_test-20261124-100000/restore').send({ confirm: 'jellyfin_stat_test' });
     expect(foreign.status).toBe(409);
-    expect(foreign.body.error).toMatchObject({ code: 'RESTORE_INCOMPATIBLE', message: 'Ce fichier ne contient pas de sauvegarde de Jellyfin Stat.' });
+    expect(foreign.body.error).toMatchObject({ code: 'RESTORE_INCOMPATIBLE', key: 'restore.notJellyfinStat', message: 'This file does not contain a Jellyfin Stat backup.' });
 
     await writeSql('jellyfin-stat-jellyfin_stat_test-20261124-110000', "INSERT INTO `kysely_migration` VALUES ('0001-settings-and-auth','2026-11-23'),('9999-futur','2027-01-01');\n");
     const newer = await api('post', '/backups/jellyfin-stat-jellyfin_stat_test-20261124-110000/restore').send({ confirm: 'jellyfin_stat_test' });
     expect(newer.status).toBe(409);
-    expect(newer.body.error.message).toContain('9999-futur');
+    expect(newer.body.error).toMatchObject({ key: 'restore.newerVersion', params: { migrations: '9999-futur' } });
     expect(deps.restore.status()).toBeNull();
   });
 
@@ -447,7 +447,7 @@ describe('reprise de l’historique d’une autre installation (assistant de pre
     const foreign = Buffer.from('CREATE TABLE autre (id INT);\n');
     const refused = await send(foreign);
     expect(refused.status).toBe(409);
-    expect(refused.body.error.message).toContain('premier lancement');
+    expect(refused.body.error.key).toBe('historyImport.firstLaunchOnly');
 
     await db.insertInto('app_settings').values({ key: 'setup.historyImport', value: JSON.stringify('pending') }).execute();
     const incompatible = await send(foreign);
@@ -468,12 +468,12 @@ describe('outil absent', () => {
     build({ BACKUP_DUMP_COMMAND: 'outil-mariadb-inexistant' });
     const result = await deps.scheduler.runOnce('backup');
     expect(result.status).toBe('failed');
-    expect(result.error).toContain('outil introuvable');
+    expect(result.error).toContain('tool not found');
     expect(readdirSync(directory)).toEqual([]);
     expect(await deps.backups.list()).toEqual([]);
     const list = (await api('get', '/backups')).body;
     expect(list.items).toEqual([]);
-    expect(list.lastFailure.error).toContain('outil introuvable');
+    expect(list.lastFailure.error).toContain('tool not found');
     expect(existsSync(directory)).toBe(true);
   });
 });

@@ -263,9 +263,9 @@ export function buildDependencies(
       };
     },
     busyReason: async () => {
-      if (imports.status()) return 'Un import Jellystat est en cours : attendez sa fin.';
+      if (imports.status()) return 'restore.importRunning';
       const job = (await scheduler.getStatus()).find((entry) => entry.name === 'backup');
-      return job?.running || job?.queued ? 'Une sauvegarde est en cours : attendez sa fin.' : null;
+      return job?.running || job?.queued ? 'restore.backupRunning' : null;
     },
     logger,
     now,

@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { UIChart } from '@openng/optimus-ui/chart';
 import { effectiveShape, isStackedShape, shapeDataset } from '../../../core/theme/chart-shapes';
 import { ThemeService } from '../../../core/theme/theme.service';
+import { countLabel } from '../../../core/i18n/plural';
 
 const POINTS = 8;
 /** Valeur d'exemple du groupe `group` au point `point`, pour un graphique à `count` groupes (déterministe). */
@@ -12,6 +13,8 @@ const sample = (group: number, point: number, count: number) => 2 + ((group * 7 
  * comme dans l'application. Une série seule prend l'accent ; deux séries, films et séries ; de 3 à 6
  * groupes, la palette dans l'ordre (ou le dégradé). Forme choisie dans « Graphiques ». Données d'exemple.
  */
+const COLOR_FORMS = { one: $localize`couleur`, other: $localize`couleurs` };
+
 @Component({
   selector: 'app-color-preview',
   imports: [UIChart],
@@ -41,8 +44,8 @@ export class ColorPreview {
       const palette = count === 1 ? [colors.Movie] : count === 2 ? [colors.Movie, colors.Episode] : colors.groups(count);
       return {
         count,
-        title: `${count} couleur${count > 1 ? 's' : ''}`,
-        label: `Exemple de graphique à ${count} couleur${count > 1 ? 's' : ''}`,
+        title: countLabel(count, COLOR_FORMS),
+        label: $localize`Exemple de graphique à ${countLabel(count, COLOR_FORMS)}:colors:`,
         options,
         data: {
           labels: Array.from({ length: POINTS }, (_, point) => String(point + 1)),

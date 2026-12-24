@@ -44,7 +44,7 @@ export class RecoveryService {
     const words = generatePhrase();
     const createdAt = this.now();
     if (!(await this.deps.accounts.setRecoveryPhrase(phraseHash(words), createdAt))) throw new AuthError('SETUP_REQUIRED');
-    this.deps.logger.info('phrase de secours du compte renouvelée');
+    this.deps.logger.info('account recovery phrase renewed');
     return { words, createdAt };
   }
 
@@ -73,7 +73,7 @@ export class RecoveryService {
 
     await accounts.updatePassword(await hashPassword(input.newPassword), this.now());
     const revokedSessions = await auth.revokeAllSessions();
-    logger.info({ ip: input.ip, revokedSessions }, 'mot de passe du compte réinitialisé par la phrase de secours');
+    logger.info({ ip: input.ip, revokedSessions }, 'account password reset with the recovery phrase');
     return auth.openSession({ id: ACCOUNT_USER_ID, name: account.username }, input);
   }
 
@@ -87,7 +87,7 @@ export class RecoveryService {
     const phrase = await accounts.getRecoveryPhrase();
     if (!phrase?.hash || !matchesPhrase(input.phrase, phrase.hash)) {
       throttle.recordFailure(input.ip);
-      logger.warn({ ip: input.ip }, 'mot de passe oublié : phrase de secours incorrecte');
+      logger.warn({ ip: input.ip }, 'forgotten password: incorrect recovery phrase');
       throw new AuthError('RECOVERY_PHRASE_INVALID');
     }
     throttle.recordSuccess(input.ip);

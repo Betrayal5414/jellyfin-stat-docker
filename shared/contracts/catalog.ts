@@ -122,6 +122,8 @@ export interface SeasonEntryDto {
   /** Saison du catalogue (`null` : épisodes sans saison connue). */
   id: string | null;
   name: string;
+  /** Nom calculé faute de nom dans Jellyfin (en anglais) : `season` (« Season N »), `otherEpisodes`. */
+  placeholder?: 'season' | 'otherEpisodes';
   indexNumber: number | null;
   episodes: EpisodeEntryDto[];
 }

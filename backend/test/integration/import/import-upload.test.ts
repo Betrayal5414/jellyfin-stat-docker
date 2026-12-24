@@ -146,7 +146,10 @@ describe('import Jellystat depuis l’interface', () => {
 
   it('refuse un deuxième envoi pendant un import', async () => {
     const body = gzipSync(readFileSync(FIXTURE));
-    expect((await upload(body)).status).toBe(202);
+    const first = await upload(body);
+    expect(first.status).toBe(202);
+    // L'import en cours donne l'empreinte du fichier : l'interface s'y rattache après un rafraîchissement.
+    expect(deps.imports.status()).toMatchObject({ mode: 'dry_run', sha256: first.body.sha256 });
     const second = await upload(body);
     expect(second.status).toBe(409);
     expect(second.body.error.code).toBe('CONFLICT');
@@ -157,7 +160,7 @@ describe('import Jellystat depuis l’interface', () => {
     expect((await upload(Buffer.from('{}'), 'image/png')).status).toBe(400);
     const broken = await upload(Buffer.from('ceci n’est pas du gzip'));
     expect(broken.status).toBe(400);
-    expect(broken.body.error.message).toContain('illisible');
+    expect(broken.body.error.key).toBe('imports.unreadable');
     expect((await upload(Buffer.alloc(0), 'application/x-ndjson')).status).toBe(400);
     expect(readdirSync(directory)).toEqual([]);
     expect((await list()).items).toEqual([]);

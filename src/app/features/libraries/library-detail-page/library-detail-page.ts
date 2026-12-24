@@ -29,9 +29,11 @@ import { Divider } from '@openng/optimus-ui/divider';
 import { KeyFigures } from '../../../shared/ui/key-figures/key-figures';
 import { LIBRARIES_PERIOD_KEY } from '../libraries-page/libraries-page';
 import { libraryContent, libraryType } from '../library-format';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 
-const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: 'Aujourd’hui', last7Days: '7 derniers jours', last30Days: '30 derniers jours', all: 'Depuis toujours' };
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: $localize`Aujourd’hui`, last7Days: $localize`7 derniers jours`, last30Days: $localize`30 derniers jours`, all: $localize`Depuis toujours` };
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /**
  * Fiche d'une bibliothèque (`/bibliotheques/:id`) : contenu et taille, chiffres de toujours et de
@@ -48,6 +50,10 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
   styleUrl: './library-detail-page.css',
 })
 export class LibraryDetailPage {
+  protected heatmapLabel(library: string): string {
+    return $localize`Visionnages de la bibliothèque ${library}:library: par jour et par heure`;
+  }
+
   /** Identifiant Jellyfin de la bibliothèque (paramètre de l'adresse). */
   readonly id = input.required<string>();
 
@@ -62,7 +68,7 @@ export class LibraryDetailPage {
   protected readonly error = computed(() => {
     const error = this.profile.error();
     if (!error) return null;
-    return 'status' in error && (error.status === 404 || error.status === 400) ? 'Cette bibliothèque n’existe pas ou plus.' : apiErrorMessage(error);
+    return 'status' in error && (error.status === 404 || error.status === 400) ? $localize`Cette bibliothèque n’existe pas ou plus.` : apiErrorMessage(error);
   });
 
   private readonly params = computed(() => {
@@ -103,7 +109,7 @@ export class LibraryDetailPage {
       key: window.key,
       label: WINDOW_LABELS[window.key],
       time: formatDuration(window.totalPlayMs),
-      count: plural(window.watchCount, 'visionnage', 'visionnages'),
+      count: plural(window.watchCount, $localize`visionnage`, $localize`visionnages`),
     })),
   );
 
@@ -117,9 +123,9 @@ export class LibraryDetailPage {
   protected readonly keyFigures = computed<KeyFigure[]>(() => {
     const totals = this.totals();
     return [
-      { label: 'Utilisateurs actifs', value: totals?.userCount.toLocaleString('fr-FR') ?? null },
-      { label: 'Médias regardés', value: totals?.itemCount.toLocaleString('fr-FR') ?? null, hint: 'Films et épisodes distincts' },
-      { label: 'Dernière lecture', value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : 'Jamais') : null },
+      { label: $localize`Utilisateurs actifs`, value: totals?.userCount.toLocaleString(activeLocale()) ?? null },
+      { label: $localize`Médias regardés`, value: totals?.itemCount.toLocaleString(activeLocale()) ?? null, hint: $localize`Films et épisodes distincts` },
+      { label: $localize`Dernière lecture`, value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : $localize`Jamais`) : null },
     ];
   });
 

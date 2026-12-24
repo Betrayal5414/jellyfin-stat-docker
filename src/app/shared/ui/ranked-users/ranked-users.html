@@ -19,7 +19,7 @@
                   <a class="ranking__link" [routerLink]="['/utilisateurs', entry.user.id]">{{ entry.user.name }}</a>
                 </p>
                 <p class="ranking__meta">
-                  {{ entry.watchCount }} {{ entry.watchCount > 1 ? 'visionnages' : 'visionnage' }} · {{ entry.totalPlayMs | duration }}
+                  {{ watchesLabel(entry.watchCount) }} · {{ entry.totalPlayMs | duration }}
                   @if (entry.lastWatchedAt) {
                     · {{ entry.lastWatchedAt | relativeTime }}
                   }

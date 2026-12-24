@@ -4,12 +4,13 @@
   (visibleChange)="visible.set($event)"
   [modal]="true"
   closeAriaLabel="Fermer"
+  i18n-closeAriaLabel
   [draggable]="false"
   [style]="{ width: '26rem' }"
   [breakpoints]="{ '640px': '95vw' }"
 >
   <form class="flex flex-col gap-2" (submit)="submit($event)">
-    <label for="nom-theme">Nom du thème</label>
+    <label for="nom-theme" i18n>Nom du thème</label>
     <input
       pInputText
       id="nom-theme"
@@ -21,11 +22,11 @@
       (input)="draft.set(field.value)"
       #field
     />
-    <span class="text-sm text-muted-color">{{ maxLength }} caractères au plus.</span>
+    <span class="text-sm text-muted-color" i18n>{{ maxLength }} caractères au plus.</span>
   </form>
 
   <ng-template #footer>
-    <p-button label="Annuler" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
+    <p-button label="Annuler" i18n-label severity="secondary" [text]="true" (onClick)="visible.set(false)" />
     <p-button [label]="submitLabel()" icon="ti ti-check" [disabled]="!canSubmit()" (onClick)="submit()" />
   </ng-template>
 </p-dialog>

@@ -3,6 +3,7 @@ import type { ShareEntry } from '../../../interfaces/share-entry';
 import type { ShareMeasure } from '../../../interfaces/share-measure';
 import type { ShareSource } from '../../../interfaces/share-source';
 import type { ShareUnit } from '../../../interfaces/share-unit';
+import { countLabel } from '../../../core/i18n/plural';
 import { formatDuration } from '../../pipes/format';
 
 /** Entrées colorées au plus : au-delà, les 5 premières et « Autres » (dans la 6ᵉ couleur de la palette). */
@@ -12,23 +13,27 @@ export const SHARE_COLOR_COUNT = 6;
 export const MEDIA_TYPE_ORDER: Readonly<Record<string, number>> = { Movie: 0, Episode: 1, Other: 2 };
 export const mediaTypeRank = (mediaType: string) => MEDIA_TYPE_ORDER[mediaType] ?? 3;
 
-const plural = (count: number, unit: ShareUnit) => `${count.toLocaleString('fr-FR')} ${unit}${count > 1 ? 's' : ''}`;
+/** Mot de chaque unité, au singulier et au pluriel. */
+const UNIT_FORMS: Record<ShareUnit, { one: string; other: string }> = {
+  visionnage: { one: $localize`visionnage`, other: $localize`visionnages` },
+  lecture: { one: $localize`lecture`, other: $localize`lectures` },
+};
 
 /** Détail d'une entrée : « 12 visionnages · 3 h 05 ». */
 export function shareDetail(count: number, totalPlayMs: number, unit: ShareUnit): string {
-  return `${plural(count, unit)} · ${formatDuration(totalPlayMs)}`;
+  return `${countLabel(count, UNIT_FORMS[unit])} · ${formatDuration(totalPlayMs)}`;
 }
 
 /** Base des pourcentages, écrite à côté du titre du groupe. */
 export function shareCaption(measure: ShareMeasure, unit: ShareUnit): string {
-  if (measure === 'time') return '% du temps de visionnage';
-  return unit === 'lecture' ? '% des lectures' : '% des visionnages';
+  if (measure === 'time') return $localize`% du temps de visionnage`;
+  return unit === 'lecture' ? $localize`% des lectures` : $localize`% des visionnages`;
 }
 
 /** Répartition des sessions (applications, méthodes de lecture) en chiffres bruts ; `null` = « Inconnue ». */
 export function sessionSources(items: readonly SessionBreakdownEntryDto[] | undefined, label: (key: string) => string = (key) => key): ShareSource[] {
   return (items ?? []).map((item) => ({
-    label: item.key === null ? 'Inconnue' : label(item.key),
+    label: item.key === null ? $localize`Inconnue` : label(item.key),
     count: item.sessionCount,
     totalPlayMs: item.totalPlayMs,
     ...(item.key === null ? { unknown: true } : {}),
@@ -57,7 +62,7 @@ export function shareEntries(
     kept = [
       ...sorted.slice(0, SHARE_COLOR_COUNT - 1),
       {
-        label: `Autres (${rest.length})`,
+        label: $localize`Autres (${rest.length}:count:)`,
         count: rest.reduce((sum, source) => sum + source.count, 0),
         totalPlayMs: rest.reduce((sum, source) => sum + source.totalPlayMs, 0),
       },

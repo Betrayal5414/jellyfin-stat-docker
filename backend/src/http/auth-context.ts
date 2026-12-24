@@ -11,7 +11,7 @@ export function setAuthContext(res: Response, context: AuthContext): void {
 export function getAuthContext(res: Response): AuthContext {
   const context = res.locals[AUTH_LOCAL_KEY] as AuthContext | undefined;
   if (!context) {
-    throw new Error('getAuthContext appelé sur une route non protégée par requireAuth.');
+    throw new Error('getAuthContext called on a route not protected by requireAuth.');
   }
   return context;
 }

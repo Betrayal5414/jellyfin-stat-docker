@@ -25,5 +25,5 @@ export function requireCsrfHeader(req: Request, _res: Response, next: NextFuncti
     next();
     return;
   }
-  next(new HttpError(403, 'CSRF_HEADER_MISSING', 'En-tête de sécurité manquant.'));
+  next(new HttpError(403, 'CSRF_HEADER_MISSING', 'common.csrfHeaderMissing'));
 }

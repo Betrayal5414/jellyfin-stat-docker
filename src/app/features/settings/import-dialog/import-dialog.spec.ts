@@ -5,11 +5,12 @@ import type { ImportListResponse } from '@contracts';
 import { importList, importReport } from '../../../../testing/settings-fixtures';
 import { axeViolations, provideTestOptimus } from '../../../../testing/test-helpers';
 import { SettingsApi } from '../settings-api';
-import { ImportDialog } from './import-dialog';
+import { ImportDialog, PENDING_IMPORT_KEY } from './import-dialog';
 
 const SHA = 'a'.repeat(64);
 const file = new File(['{"type":"table","table":"jf_users"}\n'], 'jellystat.jsonl');
-const running: ImportListResponse = { items: [], current: { mode: 'dry_run', fileName: 'jellystat.jsonl', linesRead: 8000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } };
+const idle: ImportListResponse = { items: [], current: null };
+const running: ImportListResponse = { items: [], current: { mode: 'dry_run', sha256: SHA, fileName: 'jellystat.jsonl', linesRead: 8000, totalLines: 16000, startedAt: '2026-11-24T10:00:00.000Z' } };
 
 describe('boîte de dialogue d’import Jellystat', () => {
   let http: HttpTestingController;
@@ -36,20 +37,48 @@ describe('boîte de dialogue d’import Jellystat', () => {
     );
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    sessionStorage.clear();
+  });
 
   const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
   const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
   const normalize = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ');
 
+  /** Répond à toutes les lectures de la liste en attente (reprise à l'ouverture, contrôle avant envoi). */
+  async function answerLists(list: ImportListResponse = idle): Promise<void> {
+    await tick();
+    for (const request of http.match('api/v1/imports')) request.flush(list);
+    await tick();
+  }
+
   async function open(): Promise<ComponentFixture<ImportDialog>> {
     const fixture = TestBed.createComponent(ImportDialog);
     fixture.componentRef.setInput('file', file);
     await fixture.whenStable();
-    await tick();
+    await answerLists();
     fixture.detectChanges();
     return fixture;
   }
+
+  /** Crée la boîte sans fichier, comme après un rafraîchissement de la page, et répond à sa reprise. */
+  async function reopen(list: ImportListResponse): Promise<ComponentFixture<ImportDialog>> {
+    const fixture = TestBed.createComponent(ImportDialog);
+    await fixture.whenStable();
+    await answerLists(list);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  const buttons = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')];
+  /** L'événement `beforeunload` est-il retenu (le navigateur demande confirmation) ? */
+  const unloadBlocked = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
 
   async function toSimulation(fixture: ComponentFixture<ImportDialog>): Promise<void> {
     releaseUpload({ accepted: true, sha256: SHA });
@@ -62,6 +91,10 @@ describe('boîte de dialogue d’import Jellystat', () => {
 
   async function toReady(fixture: ComponentFixture<ImportDialog>): Promise<void> {
     await toSimulation(fixture);
+    await finishSimulation(fixture);
+  }
+
+  async function finishSimulation(fixture: ComponentFixture<ImportDialog>): Promise<void> {
     await tick(1050);
     TestBed.tick();
     http.expectOne('api/v1/imports').flush({ ...importList, current: null, items: [{ ...importList.items[0]!, report: importReport({ file: { name: 'jellystat.jsonl', sha256: SHA, previousApplies: 0 } }) }] });
@@ -89,7 +122,7 @@ describe('boîte de dialogue d’import Jellystat', () => {
     [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Importer'))!.click();
     await tick();
     TestBed.tick();
-    http.expectOne('api/v1/imports').flush({ items: importList.items, current: { mode: 'apply', fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:01:00.000Z' } });
+    http.expectOne('api/v1/imports').flush({ items: importList.items, current: { mode: 'apply', sha256: SHA, fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:01:00.000Z' } });
     await tick();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -126,7 +159,7 @@ describe('boîte de dialogue d’import Jellystat', () => {
     expect(fixture.componentInstance.file()).not.toBeNull();
     expect(stepTexts()).toEqual(['Compression (terminé)', 'Envoi (terminé)', 'Simulation (terminé)', 'Vérification (terminé)', 'Import (en cours)']);
     expect(normalize(dialog()?.textContent)).toContain('Import : 4 000 lignes sur 16 000');
-    expect(normalize(dialog()?.textContent)).toContain('l’import continue');
+    expect(normalize(dialog()?.textContent)).toContain('Le travail se poursuit sur le serveur');
     expect(dialog()?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');
     expect(await axeViolations(dialog()!)).toEqual([]);
 
@@ -173,16 +206,121 @@ describe('boîte de dialogue d’import Jellystat', () => {
     await fixture.whenStable();
   });
 
-  it('peut être fermée pendant l’import, qui continue', async () => {
+  it('ne peut être quittée ni fermée tant qu’une étape tourne', async () => {
     const fixture = await open();
-    await toReady(fixture);
+    // Envoi : ni croix, ni bouton, et le navigateur demande confirmation avant de quitter la page.
+    expect(dialog()?.querySelector('.p-dialog-close-button')).toBeNull();
+    expect(buttons().some((button) => button.textContent?.includes('Fermer'))).toBe(false);
+    expect(normalize(dialog()?.textContent)).toContain('Gardez cette page ouverte');
+    expect(unloadBlocked()).toBe(true);
+    // Simulation : toujours rien pour fermer ; l'empreinte est gardée pour la reprise.
+    await toSimulation(fixture);
+    expect(buttons().some((button) => button.textContent?.includes('Fermer'))).toBe(false);
+    expect(sessionStorage.getItem(PENDING_IMPORT_KEY)).toBe(SHA);
+    expect(unloadBlocked()).toBe(true);
+    // Vérification : seuls « Annuler » et « Importer », la page peut être quittée.
+    await finishSimulation(fixture);
+    expect(buttons().map((button) => button.textContent?.trim())).toEqual(['Annuler', 'Importer']);
+    expect(unloadBlocked()).toBe(false);
     vi.spyOn(api, 'applyImport').mockResolvedValue({ accepted: true });
     await toImporting(fixture);
-    [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Fermer'))!.click();
+    expect(dialog()?.querySelector('.p-dialog-close-button')).toBeNull();
+    expect(buttons().some((button) => button.textContent?.includes('Fermer'))).toBe(false);
+    expect(unloadBlocked()).toBe(true);
+    await finishImport(fixture, 'success');
+    expect(unloadBlocked()).toBe(false);
+    buttons().find((button) => button.textContent?.includes('Fermer'))!.click();
     await fixture.whenStable();
-    expect(fixture.componentInstance.file()).toBeNull();
+    expect(sessionStorage.getItem(PENDING_IMPORT_KEY)).toBeNull();
+  });
+
+  it('se rattache à la simulation en cours après un rafraîchissement de la page', async () => {
+    const fixture = await reopen(running);
+    expect(dialog()?.textContent).toContain('jellystat.jsonl');
+    expect(stepTexts()[2]).toBe('Simulation (en cours)');
+    await tick();
+    http.expectOne('api/v1/imports').flush(running);
+    await tick();
+    fixture.detectChanges();
+    expect(normalize(dialog()?.textContent)).toContain('8 000 lignes sur 16 000');
     await tick(1050);
-    http.expectNone('api/v1/imports');
+    TestBed.tick();
+    http.expectOne('api/v1/imports').flush({ current: null, items: [{ ...importList.items[0]!, report: importReport({ file: { name: 'jellystat.jsonl', sha256: SHA, previousApplies: 0 } }) }] });
+    await tick();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(stepTexts()[3]).toBe('Vérification (en cours)');
+    expect(sessionStorage.getItem(PENDING_IMPORT_KEY)).toBe(SHA);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    buttons().find((button) => button.textContent?.includes('Annuler'))!.click();
+    await fixture.whenStable();
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(PENDING_IMPORT_KEY)).toBeNull();
+  });
+
+  it('se rattache à l’import réel en cours et annonce sa réussite', async () => {
+    const simulation = { ...importList.items[0]!, report: importReport({ file: { name: 'jellystat.jsonl', sha256: SHA, previousApplies: 0 } }) };
+    const fixture = await reopen({ items: [simulation], current: { mode: 'apply', sha256: SHA, fileName: 'jellystat.jsonl', linesRead: 4000, totalLines: 16000, startedAt: '2026-11-24T10:01:00.000Z' } });
+    const succeeded = vi.fn();
+    const closed = vi.fn();
+    fixture.componentInstance.succeeded.subscribe(succeeded);
+    fixture.componentInstance.closed.subscribe(closed);
+    expect(stepTexts()[4]).toBe('Import (en cours)');
+    expect(normalize(dialog()?.textContent)).toContain('Simulation vérifiée : 4 290 lectures à importer sur 4 294');
+    expect(unloadBlocked()).toBe(true);
+    await tick();
+    TestBed.tick();
+    const applied = { ...simulation, id: 3, mode: 'apply' as const, canApply: false, report: importReport({ runId: 3, mode: 'apply', file: { name: 'jellystat.jsonl', sha256: SHA, previousApplies: 0 } }) };
+    http.expectOne('api/v1/imports').flush({ current: null, items: [applied, simulation] });
+    await tick();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(succeeded).toHaveBeenCalledTimes(1);
+    expect(stepTexts()[4]).toBe('Import (terminé)');
+    buttons().find((button) => button.textContent?.includes('Fermer'))!.click();
+    await fixture.whenStable();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('retrouve la vérification d’un fichier suivi dans cet onglet, et reste fermée sans rien à reprendre', async () => {
+    sessionStorage.setItem(PENDING_IMPORT_KEY, SHA);
+    const simulation = { ...importList.items[0]!, report: importReport({ file: { name: 'jellystat.jsonl', sha256: SHA, previousApplies: 0 } }) };
+    const fixture = await reopen({ items: [simulation], current: null });
+    expect(stepTexts()[3]).toBe('Vérification (en cours)');
+    expect(normalize(dialog()?.textContent)).toContain('Simulation terminée');
+    fixture.destroy();
+
+    sessionStorage.clear();
+    await reopen(importList);
+    expect(dialog()).toBeNull();
+  });
+
+  it('signale un import que le serveur ne suit plus (redémarrage), et peut alors être fermée', async () => {
+    const fixture = await reopen({ items: [], current: { mode: 'apply', sha256: SHA, fileName: 'jellystat.jsonl', linesRead: 10, totalLines: 100, startedAt: '2026-11-24T10:01:00.000Z' } });
+    for (let poll = 0; poll < 3; poll += 1) {
+      await tick(poll === 0 ? 0 : 1050);
+      TestBed.tick();
+      http.expectOne('api/v1/imports').flush(idle);
+    }
+    await tick();
+    fixture.detectChanges();
+    expect(dialog()?.textContent).toContain('Le serveur ne suit plus cet import');
+    expect(buttons().some((button) => button.textContent?.includes('Fermer'))).toBe(true);
+    expect(unloadBlocked()).toBe(false);
+    fixture.componentRef.setInput('file', null);
+  });
+
+  it('refuse un nouveau fichier pendant un import, sans le compresser ni l’envoyer', async () => {
+    const fixture = TestBed.createComponent(ImportDialog);
+    await fixture.whenStable();
+    await answerLists();
+    fixture.componentRef.setInput('file', file);
+    await fixture.whenStable();
+    await answerLists(running);
+    fixture.detectChanges();
+    expect(api.compress).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('Un import est déjà en cours : attendez sa fin.');
   });
 
   it('se ferme sur « Annuler » sans importer', async () => {
@@ -201,7 +339,7 @@ describe('boîte de dialogue d’import Jellystat', () => {
     (api.uploadJellystat as unknown as { mockRejectedValueOnce(e: unknown): void }).mockRejectedValueOnce(error);
     fixture.componentRef.setInput('file', new File(['x'], 'autre.jsonl'));
     await fixture.whenStable();
-    await tick();
+    await answerLists();
     fixture.detectChanges();
     expect(dialog()?.textContent).toContain('Un import est déjà en cours : attendez sa fin.');
     expect([...dialog()!.querySelectorAll('button')].some((button) => button.textContent?.includes('Fermer'))).toBe(true);

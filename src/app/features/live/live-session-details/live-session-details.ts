@@ -16,6 +16,14 @@ import { convertedAudio, convertedVideo, liveDevice, streamParts } from '../live
   styleUrl: './live-session-details.css',
 })
 export class LiveSessionDetails {
+  protected videoConvertedLabel(format: string): string {
+    return $localize`Convertie en ${format}:format:`;
+  }
+
+  protected audioConvertedLabel(format: string): string {
+    return $localize`Converti en ${format}:format:`;
+  }
+
   readonly session = input.required<LiveSessionDto>();
 
   /** Pastilles orange de la même taille que les grises (et que celles de la fiche « Fichier »). */
@@ -31,9 +39,9 @@ export class LiveSessionDetails {
     const t = this.session().transcoding;
     if (!t) return null;
     const pills = [
-      t.container ? `Envoyé en ${t.container.toUpperCase()}` : null,
+      t.container ? $localize`Envoyé en ${t.container.toUpperCase()}:container:` : null,
       t.bitrate ? formatBitrate(t.bitrate) : null,
-      t.hardwareAcceleration && t.hardwareAcceleration !== 'none' ? `Accélération ${t.hardwareAcceleration}` : null,
+      t.hardwareAcceleration && t.hardwareAcceleration !== 'none' ? $localize`Accélération ${t.hardwareAcceleration}:acceleration:` : null,
     ].filter((pill): pill is string => !!pill);
     return { pills, reasons: t.reasons.map(transcodeReasonLabel) };
   });

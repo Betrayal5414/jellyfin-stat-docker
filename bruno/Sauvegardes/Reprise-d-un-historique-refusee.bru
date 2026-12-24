@@ -32,5 +32,6 @@ tests {
   test("la reprise est refusée hors du premier lancement", function() {
     expect(res.status).to.equal(409);
     expect(res.body.error.code).to.equal("CONFLICT");
+    expect(res.body.error.key).to.equal("historyImport.firstLaunchOnly");
   });
 }

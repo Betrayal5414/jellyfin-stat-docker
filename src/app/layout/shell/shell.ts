@@ -35,6 +35,17 @@ const BRAND_REVEAL_DELAY_MS = 480;
   host: { '(window:scroll)': 'onScroll()' },
 })
 export class Shell {
+  protected readonly text = { expand: $localize`Déplier le menu`, collapse: $localize`Réduire le menu`, menu: $localize`Menu` };
+  protected readonly accountLabel = computed(() => $localize`Compte de ${this.userName()}:user:`);
+
+  protected updateLabel(version: string | null): string {
+    return $localize`Version ${version}:version: disponible : voir la mise à jour`;
+  }
+
+  protected updateTooltip(version: string | null): string {
+    return $localize`Version ${version}:version: disponible`;
+  }
+
   private readonly auth = inject(AuthService);
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
@@ -61,10 +72,10 @@ export class Shell {
   protected readonly initial = computed(() => this.userName().trim().charAt(0).toUpperCase() || '?');
   protected readonly userMenuItems = computed<MenuItem[]>(() => [
     {
-      label: 'Compte de l’application',
+      label: $localize`Compte de l’application`,
       items: [
-        { label: 'Changer le mot de passe', icon: 'ti ti-key', routerLink: '/parametres', queryParams: { onglet: 'compte' } },
-        { label: 'Se déconnecter', icon: 'ti ti-logout', command: () => void this.auth.logout() },
+        { label: $localize`Changer le mot de passe`, icon: 'ti ti-key', routerLink: '/parametres', queryParams: { onglet: 'compte' } },
+        { label: $localize`Se déconnecter`, icon: 'ti ti-logout', command: () => void this.auth.logout() },
       ],
     },
   ]);

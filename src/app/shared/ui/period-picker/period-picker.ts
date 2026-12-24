@@ -12,11 +12,11 @@ import { SelectionPill } from '../selection-pill/selection-pill';
 
 export const PERIOD_PRESETS: readonly { label: string; value: PeriodPreset }[] = [
   { label: '24 h', value: '24h' },
-  { label: '7 jours', value: '7d' },
-  { label: '30 jours', value: '30d' },
-  { label: '12 mois', value: '12m' },
-  { label: 'Tout', value: 'all' },
-  { label: 'Personnalisée', value: 'custom' },
+  { label: $localize`7 jours`, value: '7d' },
+  { label: $localize`30 jours`, value: '30d' },
+  { label: $localize`12 mois`, value: '12m' },
+  { label: $localize`Tout`, value: 'all' },
+  { label: $localize`Personnalisée`, value: 'custom' },
 ];
 
 const PRESET_VALUES = new Set<string>(PERIOD_PRESETS.map((preset) => preset.value));

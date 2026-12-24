@@ -1,0 +1,14 @@
+{
+  "$commentaire": "Faux positifs du contrôle des traductions (scripts/i18n-check.mjs) : « chemin » pour un fichier entier, « chemin::texte » pour un texte précis ; la valeur dit pourquoi.",
+  "src/app/core/i18n/languages.ts::Français": "nom de la langue dans sa propre langue, identique dans toutes les traductions",
+  "src/app/core/i18n/optimus-fr.ts": "textes français des composants Optimus, choisis selon la langue (optimus-en.ts pour l’anglais)",
+  "src/app/core/i18n/startup-language.ts": "message de la console du navigateur, avant le chargement des traductions",
+  "src/app/shared/ui/theme-thumbnail/theme-thumbnail.html::Aa": "exemple de lettres dans la couleur du thème, identique dans toutes les langues",
+  "src/app/core/theme/editor-themes.ts::Rosé Pine": "nom propre d’un thème d’éditeur",
+  "src/app/shared/ui/wordmark/wordmark.html::Jellyfin": "nom de l’application, identique dans toutes les langues",
+  "src/app/shared/ui/wordmark/wordmark.html::Stat": "nom de l’application, identique dans toutes les langues",
+  "src/app/core/i18n/server-names.ts::Média inconnu": "nom de remplacement envoyé par le serveur, reconnu à sa valeur française exacte",
+  "src/app/core/i18n/server-names.ts::Série inconnue": "nom de remplacement envoyé par le serveur, reconnu à sa valeur française exacte",
+  "src/app/shared/ui/release-notes/release-notes.ts": "analyse du Markdown des notes de version : expressions régulières, aucun texte affiché",
+  "src/app/features/media/catalog-page/catalog-page.ts::épisode vu": "clé de l'unité d'une vignette (type 'visionnage' | 'épisode vu'), le texte affiché passe par $localize"
+}

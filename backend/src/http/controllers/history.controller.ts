@@ -21,8 +21,8 @@ import type { StatsUpdater } from '../../services/stats/stats-updater.js';
 import type { Logger } from '../../lib/logger.js';
 import { HttpError } from '../http-error.js';
 
-const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'identifiant Jellyfin attendu (32 caractères hexadécimaux)');
-const localDate = z.string().refine(isValidLocalDate, 'date locale attendue au format AAAA-MM-JJ');
+const jellyfinId = z.string().regex(/^[0-9a-f]{32}$/, 'Jellyfin identifier expected (32 hexadecimal characters)');
+const localDate = z.string().refine(isValidLocalDate, 'local date expected as YYYY-MM-DD');
 /** Un ou plusieurs utilisateurs : `userId` répété dans l'adresse (`?userId=a&userId=b`), doublons retirés. */
 const userIds = z
   .union([jellyfinId, z.array(jellyfinId).min(1).max(100)])
@@ -45,12 +45,12 @@ const listQuerySchema = z
     playMethod: z.string().min(1).max(32).optional(),
     from: localDate.optional(),
     to: localDate.optional(),
-    since: z.iso.datetime({ offset: true, error: 'instant ISO 8601 attendu (ex. 2026-11-22T20:00:00Z)' }).optional(),
+    since: z.iso.datetime({ offset: true, error: 'ISO 8601 instant expected (e.g. 2026-11-22T20:00:00Z)' }).optional(),
     includeShort: z.enum(['true', 'false']).default('true'),
     hidden: z.enum(['exclude', 'include', 'only']).default('exclude'),
   })
   .refine((value) => value.from === undefined || value.to === undefined || value.from <= value.to, {
-    message: '« from » doit précéder « to »',
+    message: '“from” must come before “to”',
     path: ['from'],
   });
 
@@ -196,7 +196,7 @@ export class HistoryController {
   detail = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params['id']);
     const session = await this.sessions.findById(id);
-    if (!session) throw new HttpError(404, 'NOT_FOUND', 'Session introuvable.');
+    if (!session) throw new HttpError(404, 'NOT_FOUND', 'history.sessionNotFound');
     const events = await this.events.list({ limit: 1000, sessionId: id });
     // Ordre chronologique : un événement rattrapé plus tard (journal d'activité) se range à son heure,
     // pas à la fin ; à heure égale, dans l'ordre d'enregistrement.
@@ -213,11 +213,11 @@ export class HistoryController {
     const id = idSchema.parse(req.params['id']);
     const { hidden } = updateSchema.parse(req.body ?? {});
     const pair = await this.sessions.setHidden(id, hidden ? this.now() : null);
-    if (!pair) throw new HttpError(404, 'NOT_FOUND', 'Session introuvable.');
+    if (!pair) throw new HttpError(404, 'NOT_FOUND', 'history.sessionNotFound');
     await this.statsUpdater.refreshPairs([pair]);
-    this.logger.info({ sessionId: id, hidden }, hidden ? 'lecture masquée' : 'lecture rendue visible');
+    this.logger.info({ sessionId: id, hidden }, hidden ? 'play hidden' : 'play made visible');
     const session = await this.sessions.findById(id);
-    if (!session) throw new HttpError(404, 'NOT_FOUND', 'Session introuvable.');
+    if (!session) throw new HttpError(404, 'NOT_FOUND', 'history.sessionNotFound');
     const body: UpdateHistorySessionResponse = { session: toSessionDto(session) };
     res.json(body);
   };
@@ -227,7 +227,7 @@ export class HistoryController {
     const { ids, hidden } = hideManySchema.parse(req.body ?? {});
     const { found, pairs } = await this.sessions.setHiddenMany(ids, hidden ? this.now() : null);
     if (pairs.length > 0) await this.statsUpdater.refreshPairs(pairs);
-    this.logger.info({ count: found, hidden }, hidden ? 'lectures masquées' : 'lectures rendues visibles');
+    this.logger.info({ count: found, hidden }, hidden ? 'plays hidden' : 'plays made visible');
     const body: HideHistorySessionsResponse = { updated: found };
     res.json(body);
   };
@@ -239,11 +239,11 @@ export class HistoryController {
   remove = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params['id']);
     const session = await this.sessions.findById(id);
-    if (!session) throw new HttpError(404, 'NOT_FOUND', 'Session introuvable.');
+    if (!session) throw new HttpError(404, 'NOT_FOUND', 'history.sessionNotFound');
     const { deleted, pairs } = await this.sessions.deleteMany([id]);
-    if (deleted.length === 0) throw new HttpError(409, 'CONFLICT', 'Lecture en cours : elle pourra être supprimée une fois terminée.');
+    if (deleted.length === 0) throw new HttpError(409, 'CONFLICT', 'history.sessionPlaying');
     await this.statsUpdater.refreshPairs(pairs);
-    this.logger.info({ sessionId: id }, 'lecture supprimée');
+    this.logger.info({ sessionId: id }, 'play deleted');
     res.status(204).end();
   };
 
@@ -252,7 +252,7 @@ export class HistoryController {
     const { ids } = deleteManySchema.parse(req.body ?? {});
     const { deleted, pairs } = await this.sessions.deleteMany(ids);
     if (pairs.length > 0) await this.statsUpdater.refreshPairs(pairs);
-    this.logger.info({ count: deleted.length, skipped: ids.length - deleted.length }, 'lectures supprimées');
+    this.logger.info({ count: deleted.length, skipped: ids.length - deleted.length }, 'plays deleted');
     const body: DeleteHistorySessionsResponse = { deleted: deleted.length, skipped: ids.length - deleted.length };
     res.json(body);
   };

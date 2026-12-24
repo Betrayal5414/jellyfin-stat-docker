@@ -22,25 +22,25 @@ const createAccountSchema = z.object({
     .trim()
     .min(1)
     .max(USERNAME_MAX_LENGTH)
-    .regex(USERNAME_PATTERN, 'lettres, chiffres, espaces et . _ @ - uniquement, en commençant par une lettre ou un chiffre'),
+    .regex(USERNAME_PATTERN, 'letters, digits, spaces and . _ @ - only, starting with a letter or digit'),
   password: z
     .string()
-    .min(PASSWORD_MIN_LENGTH, `le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`)
+    .min(PASSWORD_MIN_LENGTH, `the password must contain at least ${PASSWORD_MIN_LENGTH} characters`)
     .max(PASSWORD_MAX_LENGTH),
 });
 
 /** Seule erreur de l'assistant : le compte existe déjà (`SETUP_ALREADY_DONE`). */
 function toHttpError(_error: SetupError): HttpError {
-  return new HttpError(409, 'SETUP_ALREADY_DONE', 'Le compte de l’application existe déjà : connectez-vous.');
+  return new HttpError(409, 'SETUP_ALREADY_DONE', 'setup.alreadyDone');
 }
 
 /** Erreurs de la reprise d'historique, toutes levées avant tout changement de la base. */
 function historyImportError(error: unknown): never {
-  if (error instanceof HistoryImportUnavailableError) throw new HttpError(409, 'CONFLICT', error.message);
-  if (error instanceof BackupReceiveError) throw new HttpError(400, 'VALIDATION_ERROR', error.message);
+  if (error instanceof HistoryImportUnavailableError) throw new HttpError(409, 'CONFLICT', error.key);
+  if (error instanceof BackupReceiveError) throw new HttpError(400, 'VALIDATION_ERROR', error.key, { params: error.params });
   if (error instanceof RestoreRefusedError) {
     const refusal = RESTORE_REFUSALS[error.code];
-    throw new HttpError(refusal.status, refusal.code, error.message);
+    throw new HttpError(refusal.status, refusal.code, error.key, { params: error.params });
   }
   throw error;
 }
@@ -65,7 +65,7 @@ export class SetupController {
   createAccount = async (req: Request, res: Response): Promise<void> => {
     const input = createAccountSchema.parse(req.body);
     try {
-      const result = await this.setup.createAccount({ ...input, ip: req.ip ?? 'inconnue', userAgent: req.get('user-agent') ?? null });
+      const result = await this.setup.createAccount({ ...input, ip: req.ip ?? 'unknown', userAgent: req.get('user-agent') ?? null });
       this.cookie.write(res, result.token, this.auth.sessionTtlSeconds);
       const body: CreateAccountResponse = {
         user: result.user,

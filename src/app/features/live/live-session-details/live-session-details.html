@@ -1,13 +1,13 @@
 <dl class="flex flex-col gap-2.5 text-sm">
   <div class="details__row">
-    <dt class="text-muted-color">Session</dt>
+    <dt i18n class="text-muted-color">Session</dt>
     <dd>
       <ul class="flex flex-wrap gap-1.5">
         @if (device()) {
           <li class="px-2.5 py-0.5 font-semibold rounded-md bg-emphasis tabular-nums wrap-anywhere">{{ device() }}</li>
         }
         @if (session().startedAt; as startedAt) {
-          <li class="px-2.5 py-0.5 font-semibold rounded-md bg-emphasis tabular-nums wrap-anywhere">Commencée à {{ startedAt | date: 'HH:mm' }}</li>
+          <li i18n class="px-2.5 py-0.5 font-semibold rounded-md bg-emphasis tabular-nums wrap-anywhere">Commencée à {{ startedAt | date: 'HH:mm' }}</li>
         }
       </ul>
     </dd>
@@ -15,14 +15,14 @@
 
   @if (video() || videoConverted()) {
     <div class="details__row">
-      <dt class="text-muted-color">Vidéo</dt>
+      <dt i18n class="text-muted-color">Vidéo</dt>
       <dd>
         <ul class="flex flex-wrap gap-1.5">
           @if (video(); as video) {
             <li class="px-2.5 py-0.5 font-semibold rounded-md bg-emphasis tabular-nums wrap-anywhere">{{ video }}</li>
           }
           @if (videoConverted(); as converted) {
-            <li><p-tag [value]="'Convertie en ' + converted" severity="warn" [dt]="tagTokens" /></li>
+            <li><p-tag [value]="videoConvertedLabel(converted)" severity="warn" [dt]="tagTokens" /></li>
           }
         </ul>
       </dd>
@@ -31,14 +31,14 @@
 
   @if (audio().length > 0 || audioConverted()) {
     <div class="details__row">
-      <dt class="text-muted-color">Audio</dt>
+      <dt i18n class="text-muted-color">Audio</dt>
       <dd>
         <ul class="flex flex-wrap gap-1.5">
           @for (part of audio(); track $index) {
             <li class="px-2.5 py-0.5 font-semibold rounded-md bg-emphasis tabular-nums wrap-anywhere">{{ part }}</li>
           }
           @if (audioConverted(); as converted) {
-            <li><p-tag [value]="'Converti en ' + converted" severity="warn" [dt]="tagTokens" /></li>
+            <li><p-tag [value]="audioConvertedLabel(converted)" severity="warn" [dt]="tagTokens" /></li>
           }
         </ul>
       </dd>
@@ -47,7 +47,7 @@
 
   @if (subtitles().length > 0) {
     <div class="details__row">
-      <dt class="text-muted-color">Sous-titres</dt>
+      <dt i18n class="text-muted-color">Sous-titres</dt>
       <dd>
         <ul class="flex flex-wrap gap-1.5">
           @for (part of subtitles(); track $index) {
@@ -60,7 +60,7 @@
 
   @if (transcoding(); as transcoding) {
     <div class="details__row">
-      <dt class="text-muted-color">Transcodage</dt>
+      <dt i18n class="text-muted-color">Transcodage</dt>
       <dd class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         @if (transcoding.pills.length > 0) {
           <ul class="flex flex-wrap gap-1.5">
@@ -70,7 +70,7 @@
           </ul>
         }
         @if (transcoding.reasons.length > 0) {
-          <span>Raison : {{ transcoding.reasons.join(', ') }}</span>
+          <span i18n>Raison : {{ transcoding.reasons.join(', ') }}</span>
         }
       </dd>
     </div>

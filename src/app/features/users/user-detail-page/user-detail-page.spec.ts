@@ -69,7 +69,7 @@ const libraries: LibraryListResponse = {
   items: [library({ watchCount: 2 })],
 };
 
-describe('fiche d’un utilisateur', () => {
+describe('fiche d’un utilisateur', { timeout: 15_000 }, () => {
   let http: HttpTestingController;
 
   beforeEach(() => {

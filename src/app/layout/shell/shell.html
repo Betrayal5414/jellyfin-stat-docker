@@ -1,8 +1,8 @@
-<a class="skip-link" href="#contenu" (click)="focusContent($event)">Aller au contenu</a>
+<a i18n class="skip-link" href="#contenu" (click)="focusContent($event)">Aller au contenu</a>
 
 <div class="layout">
   <!-- Barre latérale : grand écran -->
-  <aside class="sidebar" [class.sidebar--collapsed]="collapsed()" aria-label="Barre latérale">
+  <aside class="sidebar" [class.sidebar--collapsed]="collapsed()" aria-label="Barre latérale" i18n-aria-label>
     <!--
       En-tête : marque à gauche (lien vers le tableau de bord), bouton de repli à droite. Réduite, la marque
       passe dans la barre haute (effet « égaliseur », voir Brand) et le bouton se retrouve au centre de la
@@ -14,8 +14,8 @@
       <p-button
         [text]="true"
         severity="secondary"
-        [ariaLabel]="collapsed() ? 'Déplier le menu' : 'Réduire le menu'"
-        [pTooltip]="collapsed() ? 'Déplier le menu' : 'Réduire le menu'"
+        [ariaLabel]="collapsed() ? text.expand : text.collapse"
+        [pTooltip]="collapsed() ? text.expand : text.collapse"
         tooltipPosition="right"
         (onClick)="toggleCollapsed()"
       >
@@ -39,9 +39,9 @@
   <p-drawer
     [(visible)]="drawerOpen"
     position="left"
-    ariaCloseLabel="Fermer le menu"
+    ariaCloseLabel="Fermer le menu" i18n-ariaCloseLabel
     [style]="{ width: '18rem' }"
-    [pt]="{ root: { id: 'menu-mobile', 'aria-label': 'Menu' } }"
+    [pt]="{ root: { id: 'menu-mobile', 'aria-label': text.menu } }"
   >
     <ng-template #header>
       <app-brand (click)="drawerOpen.set(false)" />
@@ -51,7 +51,7 @@
 
   <div class="main-column">
     <header class="topbar" [class.topbar--scrolled]="scrolled()">
-      <p-toolbar [dt]="toolbarTokens" aria-label="Barre haute">
+      <p-toolbar [dt]="toolbarTokens" aria-label="Barre haute" i18n-aria-label>
         <ng-template #start>
           <div class="topbar__start">
             <p-button
@@ -60,7 +60,7 @@
               [text]="true"
               [rounded]="true"
               severity="secondary"
-              ariaLabel="Ouvrir le menu"
+              ariaLabel="Ouvrir le menu" i18n-ariaLabel
               [pt]="{ root: { 'aria-expanded': drawerOpen(), 'aria-controls': drawerOpen() ? 'menu-mobile' : null } }"
               (onClick)="drawerOpen.set(true)"
             />
@@ -78,8 +78,8 @@
                   [text]="true"
                   [rounded]="true"
                   severity="secondary"
-                  [ariaLabel]="'Version ' + updates.latestVersion() + ' disponible : voir la mise à jour'"
-                  [pTooltip]="'Version ' + updates.latestVersion() + ' disponible'"
+                  [ariaLabel]="updateLabel(updates.latestVersion())"
+                  [pTooltip]="updateTooltip(updates.latestVersion())"
                   tooltipPosition="bottom"
                   (onClick)="openUpdates()"
                 />
@@ -90,7 +90,7 @@
               [text]="true"
               [rounded]="true"
               severity="secondary"
-              [ariaLabel]="'Compte de ' + userName()"
+              [ariaLabel]="accountLabel()"
               [pt]="{ root: { 'aria-haspopup': 'menu', 'aria-expanded': userMenuOpen() } }"
               (onClick)="userMenu.toggle($event)"
             >
@@ -104,7 +104,7 @@
               [model]="userMenuItems()"
               [popup]="true"
               appendTo="body"
-              ariaLabel="Menu du compte"
+              ariaLabel="Menu du compte" i18n-ariaLabel
               (onShow)="userMenuOpen.set(true)"
               (onHide)="userMenuOpen.set(false)"
             />

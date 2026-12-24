@@ -23,6 +23,7 @@ tests {
   test("série : statistiques, ou 404 si la base ne contient encore aucune lecture", function() {
     if (res.status === 404) {
       expect(res.body.error.code).to.equal("NOT_FOUND");
+      expect(res.body.error.key).to.equal("items.notFound");
       return;
     }
     expect(res.status).to.equal(200);

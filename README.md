@@ -36,7 +36,8 @@ Taken in demo mode: users, movies and series are fictional.
 | Statistics | Trends, comparison, habits (days and hours), breakdowns |
 | Settings | Jellyfin connection, calculation rules, synchronisation, exclusions, Jellystat import, backups, appearance |
 
-The interface is in **French**. Its labels are quoted below in French, with their meaning in English.
+The interface is in **English** and **French**: it follows the browser language, and can be changed in
+"Settings → Appearance".
 
 ## Installation
 
@@ -54,8 +55,8 @@ key** (Jellyfin: Dashboard → API Keys → "+").
    ```
    Open `.env` and choose the two passwords (`MARIADB_ROOT_PASSWORD` and `DB_PASSWORD`). Change `APP_PORT` if
    port 3000 is already in use. MariaDB records these passwords on first start: changing them later in `.env`
-   does not change them in the database, and the application stops with "La base refuse la connexion"
-   (the database refuses the connection).
+   does not change them in the database, and the application stops with "The database refuses the
+   connection".
 3. Start (the image is downloaded, nothing is built on your machine):
    ```
    docker compose up -d
@@ -66,7 +67,7 @@ key** (Jellyfin: Dashboard → API Keys → "+").
 
 ## Updating
 
-"Paramètres → À propos" (Settings → About) shows when a new version is available. To install it, run in the
+"Settings → About" shows when a new version is available. To install it, run in the
 `jellyfin-stat-docker` folder:
 
 ```
@@ -76,21 +77,20 @@ docker compose pull && docker compose up -d
 `git pull` also fetches the latest `compose.yml` and this guide; your `.env` file is never touched.
 
 On start, if the new version changes the database, a backup is made first. It appears in
-"Paramètres → Données" (Settings → Data), labelled "Avant migration" (before migration).
+"Settings → Data", labelled "Before migration".
 
 ## Data and backups
 
 - **Volumes**: `mariadb-data` (the database) and `app-data` (encryption key, backups, exports to import).
   Keep them: `docker compose down` keeps them, `docker compose down -v` **deletes** them.
 - **Encryption key**: created on first start in `app-data` (file `secret-key`). It protects the stored
-  Jellyfin API key. If it is lost, enter the API key again in "Paramètres → Jellyfin" (Settings → Jellyfin).
-- **Backups**: "Paramètres → Données" (Settings → Data). They are scheduled, and can be downloaded and
+  Jellyfin API key. If it is lost, enter the API key again in "Settings → Jellyfin".
+- **Backups**: "Settings → Data". They are scheduled, and can be downloaded and
   restored from the interface. The files are in the `app-data` volume, under `backups/`.
 - **Bring your history**: last step of the first-run wizard ("Import"). Upload either an SQL backup of
   another Jellyfin Stat installation (connected to the same Jellyfin) or a Jellystat export (`.json`); the
   file type is recognised on its own.
-- **Import a Jellystat history later**: "Paramètres → Données → Import Jellystat" (Settings → Data →
-  Jellystat import), from the same Jellystat export.
+- **Import a Jellystat history later**: "Settings → Data → Imports", from the same Jellystat export.
 
 ## Reverse proxy
 
@@ -126,8 +126,8 @@ stats.example.org {
 
 ## Forgotten password
 
-1. On the login page, "Mot de passe oublié" (forgotten password): enter your **recovery phrase** (12 words,
-   generated in "Paramètres → Compte", Settings → Account).
+1. On the sign-in page, "Forgotten your password?": enter your **recovery passphrase** (12 words,
+   generated in "Settings → Account").
 2. As a last resort, from the machine:
    ```
    docker compose exec -it app jellyfin-stat reset-password

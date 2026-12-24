@@ -64,3 +64,6 @@ Thumbs.db
 /doc/*.jsonl
 *.jsonl
 !/backend/test/fixtures/**/*.jsonl
+
+# Extraction temporaire du contrôle des traductions (npm run i18n:check)
+/.i18n-extract

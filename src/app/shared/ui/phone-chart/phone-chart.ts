@@ -1,3 +1,4 @@
+import { activeLocale } from '../../../core/i18n/active-language';
 import { Component, computed, effect, inject, input, linkedSignal, untracked, viewChildren } from '@angular/core';
 import { UIChart } from '@openng/optimus-ui/chart';
 import { ThemeService } from '../../../core/theme/theme.service';
@@ -43,6 +44,10 @@ export class PhoneChart {
   readonly rangeLabel = input.required<string>();
   /** Résumé pour les lecteurs d'écran. */
   readonly summary = input('');
+
+  protected chartLabel(title: string): string {
+    return $localize`${title}:title: par période. ${this.summary()}:summary:`;
+  }
   private readonly theme = inject(ThemeService);
   private readonly drawn = viewChildren(UIChart);
 
@@ -88,7 +93,7 @@ export class PhoneChart {
               color: colors.text,
               maxTicksLimit: 5,
               precision: panel.time ? undefined : 0,
-              callback: (value: number | string) => (panel.time ? `${value} h` : Number(value).toLocaleString('fr-FR')),
+              callback: (value: number | string) => (panel.time ? `${value} h` : Number(value).toLocaleString(activeLocale())),
             },
             grid: { color: colors.grid },
             border: { display: false },
@@ -105,7 +110,7 @@ export class PhoneChart {
     const index = this.selected();
     const panels = this.panels();
     return panels.map((panel, rank) => {
-      const format = (value: number | null) => (value === null ? '—' : panel.time ? formatDuration(value) : value.toLocaleString('fr-FR'));
+      const format = (value: number | null) => (value === null ? '—' : panel.time ? formatDuration(value) : value.toLocaleString(activeLocale()));
       const values = panel.series.map((serie) => (index === null ? sum(serie.values) : (serie.values[index] ?? null)));
       return {
         ...this.drawings()[rank]!,

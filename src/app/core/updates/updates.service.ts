@@ -46,8 +46,8 @@ export class UpdatesService {
       writeNotified(version);
       this.messages.add({
         severity: 'info',
-        summary: `Version ${version} disponible`,
-        detail: 'Paramètres → À propos pour lire ses nouveautés et la mettre à jour.',
+        summary: $localize`Version ${version}:version: disponible`,
+        detail: $localize`Paramètres → À propos pour lire ses nouveautés et la mettre à jour.`,
         life: 10_000,
       });
     }

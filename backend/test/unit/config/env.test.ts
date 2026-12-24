@@ -58,6 +58,11 @@ describe('loadConfig', () => {
     }
   });
 
+  it('écrit chaque problème en anglais : « VARIABLE: message »', () => {
+    const problems = problemsOf({ APP_ENV: 'development' });
+    expect(problems.find((p) => p.startsWith('DB_NAME'))).toMatch(/^DB_NAME: /);
+  });
+
   it('refuse une clé secrète qui ne fait pas 32 octets', () => {
     const problems = problemsOf(devEnv({ APP_SECRET_KEY: randomBytes(16).toString('base64') }));
     expect(problems.some((p) => p.startsWith('APP_SECRET_KEY'))).toBe(true);

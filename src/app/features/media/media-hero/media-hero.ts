@@ -4,9 +4,10 @@ import { Tag } from '@openng/optimus-ui/tag';
 import { itemImageUrl } from '../../../core/api/stats-query';
 import { formatDuration } from '../../../shared/pipes/format';
 import { Poster } from '../../../shared/ui/poster/poster';
+import { activeLocale } from '../../../core/i18n/active-language';
 
 const TICKS_PER_MS = 10_000;
-const STATUS_LABELS: Record<string, string> = { Continuing: 'En cours', Ended: 'Terminée' };
+const STATUS_LABELS: Record<string, string> = { Continuing: $localize`:statut d’une série|Série encore diffusée:En cours`, Ended: $localize`:statut d’une série|Série finie:Terminée` };
 
 /** Badge de classification : texte court, explication (bulle d'aide, lecteurs d'écran) et teinte. */
 export interface AgeRating {
@@ -22,11 +23,11 @@ export interface AgeRating {
 export function ageRating(code: string | null): AgeRating | null {
   if (!code?.trim()) return null;
   const normalized = code.trim().toUpperCase().replace(/^FR-/, '');
-  if (normalized === 'TP' || normalized === 'TOUS PUBLICS') return { label: 'TP', title: 'Tous publics', tone: 'all' };
+  if (normalized === 'TP' || normalized === 'TOUS PUBLICS') return { label: 'TP', title: $localize`Tous publics`, tone: 'all' };
   if (normalized === '10' || normalized === '12' || normalized === '16' || normalized === '18') {
-    return { label: normalized, title: `Déconseillé aux moins de ${normalized} ans`, tone: normalized };
+    return { label: normalized, title: $localize`Déconseillé aux moins de ${normalized}:age: ans`, tone: normalized };
   }
-  return { label: code.trim(), title: `Classification : ${code.trim()}`, tone: 'other' };
+  return { label: code.trim(), title: $localize`Classification : ${code.trim()}:code:`, tone: 'other' };
 }
 
 /**
@@ -41,6 +42,14 @@ export function ageRating(code: string | null): AgeRating | null {
   styleUrl: './media-hero.css',
 })
 export class MediaHero {
+  protected ratingLabel(rating: string): string {
+    return $localize`Note du public : ${rating}:rating: sur 10`;
+  }
+
+  protected ratingTitle(rating: string): string {
+    return $localize`Note du public : ${rating}:rating: / 10`;
+  }
+
   readonly detail = input.required<ItemDetailResponse>();
 
   protected readonly media = computed(() => this.detail().media);
@@ -70,7 +79,7 @@ export class MediaHero {
     if (detail.media.type === 'Episode') {
       if (detail.series) facts.push(detail.series.name);
       const { parentIndexNumber: season, indexNumber: episode } = detail.media;
-      if (season !== null && episode !== null) facts.push(`Saison ${season} · Épisode ${episode}`);
+      if (season !== null && episode !== null) facts.push($localize`Saison ${season}:season: · Épisode ${episode}:episode:`);
     }
     if (detail.media.type === 'Series' && detail.media.productionYear) {
       const end = detail.status === 'Ended' && detail.endDate ? new Date(detail.endDate).getUTCFullYear() : null;
@@ -91,7 +100,7 @@ export class MediaHero {
     const value = this.detail().communityRating;
     if (value === null) return null;
     return {
-      label: value.toLocaleString('fr-FR', { maximumFractionDigits: 1 }),
+      label: value.toLocaleString(activeLocale(), { maximumFractionDigits: 1 }),
       cells: Array.from({ length: 10 }, (_, index) => Math.min(1, Math.max(0, value - index))),
     };
   });

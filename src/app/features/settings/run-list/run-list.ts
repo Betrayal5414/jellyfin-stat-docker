@@ -7,6 +7,7 @@ import { Tag } from '@openng/optimus-ui/tag';
 import type { RunDay } from '../../../interfaces/run-day';
 import { formatDay } from '../../../shared/pipes/format';
 import { RUN_STATUS, TRIGGER_LABELS, runDuration } from '../sync-runs';
+import { runCountersLabel } from '../sync-jobs';
 
 /**
  * Journal des exécutions sur téléphone et tablette : une ligne par exécution (résultat, tâche, heure, durée,
@@ -21,6 +22,8 @@ import { RUN_STATUS, TRIGGER_LABELS, runDuration } from '../sync-runs';
   host: { class: 'block scroll-mt-32' },
 })
 export class RunList {
+  protected readonly runCountersLabel = runCountersLabel;
+
   private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 

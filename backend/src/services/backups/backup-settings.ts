@@ -39,7 +39,7 @@ export class BackupSettingsService {
     if (stored === undefined) return { ...DEFAULT_BACKUP_SETTINGS };
     const parsed = backupSettingsSchema.safeParse(stored);
     if (parsed.success) return parsed.data;
-    this.logger.warn('réglages des sauvegardes illisibles : valeurs par défaut utilisées');
+    this.logger.warn('backup settings unreadable: defaults used');
     return { ...DEFAULT_BACKUP_SETTINGS };
   }
 
@@ -71,5 +71,5 @@ export function nextBackupTime(after: Date, hour: number, frequency: BackupFrequ
     if (candidate.getTime() > after.getTime() && (frequency === 'daily' || monday)) return candidate;
     date = addDays(date, 1);
   }
-  throw new Error('prochaine sauvegarde incalculable');
+  throw new Error('next backup time cannot be computed');
 }

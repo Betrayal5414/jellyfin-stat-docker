@@ -3,7 +3,7 @@
   (onHide)="closed.emit()"
   [modal]="true"
   [dismissableMask]="true"
-  closeAriaLabel="Fermer"
+  closeAriaLabel="Fermer" i18n-closeAriaLabel
   [draggable]="false"
   [style]="{ width: '40rem' }"
   [breakpoints]="{ '640px': '95vw' }"
@@ -42,9 +42,9 @@
         <p-table [value]="part.rows" [tableStyle]="phone() ? {} : { 'min-width': '24rem' }" [dt]="phone() ? compactTokens : undefined" [class.text-sm]="phone()" size="small">
           <ng-template #header>
             <tr>
-              <th scope="col"><span class="sr-only">Piste</span></th>
-              <th scope="col">{{ phone() ? 'Origine' : "Fichier d'origine" }}</th>
-              <th scope="col">{{ phone() ? 'Envoyé' : 'Envoyé au lecteur' }}</th>
+              <th scope="col"><span i18n class="sr-only">Piste</span></th>
+              <th scope="col">{{ phone() ? text.source : text.sourceLong }}</th>
+              <th scope="col">{{ phone() ? text.sent : text.sentLong }}</th>
             </tr>
           </ng-template>
           <ng-template #body let-row>
@@ -53,9 +53,9 @@
               <td>{{ row.source ?? '—' }}</td>
               <td>
                 @if (row.status === 'converted' && phone()) {
-                  <span class="font-semibold text-orange-700 dark:text-orange-300">{{ row.sent ?? 'Converti' }}</span>
+                  <span class="font-semibold text-orange-700 dark:text-orange-300">{{ row.sent ?? text.converted }}</span>
                 } @else if (row.status === 'converted') {
-                  <p-tag [value]="row.sent ?? 'Converti'" severity="warn" [dt]="tagTokens" />
+                  <p-tag [value]="row.sent ?? text.converted" severity="warn" [dt]="tagTokens" />
                 } @else {
                   {{ row.sent ?? '—' }}
                 }
@@ -83,7 +83,7 @@
             <div class="flex flex-col gap-3">
               <span class="text-sm">
                 <span class="font-semibold tabular-nums">{{ part.when }}</span>
-                <span class="text-muted-color">{{ part.session.client ? ' · ' + part.session.client : '' }} · dernière lecture sur cet appareil</span>
+                <span i18n class="text-muted-color">{{ part.session.client ? ' · ' + part.session.client : '' }} · dernière lecture sur cet appareil</span>
               </span>
               <ng-container [ngTemplateOutlet]="detailTemplate" [ngTemplateOutletContext]="{ $implicit: part }" />
             </div>

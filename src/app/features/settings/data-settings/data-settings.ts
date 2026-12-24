@@ -15,12 +15,14 @@ import { apiErrorMessage, apiUrl } from '../../../core/api/api';
 import { itemImageUrl } from '../../../core/api/stats-query';
 import { SessionActions } from '../../../core/history/session-actions';
 import { phoneLayout, stackedLayout } from '../../../core/responsive/media-query';
-import { sessionEpisodeLabel, sessionTitle } from '../../../shared/pipes/format';
+import { DATE_TIME_FORMAT, sessionEpisodeLabel, sessionTitle } from '../../../shared/pipes/format';
 import { DurationPipe } from '../../../shared/pipes/format.pipes';
 import { Poster } from '../../../shared/ui/poster/poster';
 import { BackupSettings } from '../backup-settings/backup-settings';
 import { JellystatImport } from '../jellystat-import/jellystat-import';
 import { SettingsApi } from '../settings-api';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 
 /** Nombre de lectures masquées affichées (les plus récentes). */
 export const HIDDEN_LIMIT = 100;
@@ -36,6 +38,17 @@ export const HIDDEN_LIMIT = 100;
   styleUrl: './data-settings.css',
 })
 export class DataSettings {
+  protected readonly hiddenTotalText = computed(() => this.hiddenTotal().toLocaleString(activeLocale()));
+  protected readonly hiddenCount = computed(() => countLabel(this.hiddenTotal(), { one: $localize`lecture masquée`, other: $localize`lectures masquées` }));
+  protected readonly unhideAllLabel = computed(() =>
+    this.hiddenTotal() > this.hiddenRows().length ? $localize`Rendre visibles ces ${this.hiddenRows().length}:count:` : $localize`Tout rendre visible`,
+  );
+
+  protected unhideLabel(session: PlaybackSessionDto): string {
+    return $localize`Rendre visible la lecture de ${this.mediaTitle(session)}:title: par ${session.user.name}:user:`;
+  }
+
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
   private readonly api = inject(SettingsApi);
   private readonly messages = inject(MessageService);
   private readonly sessionActions = inject(SessionActions);
@@ -50,7 +63,7 @@ export class DataSettings {
   /** Nombre de lectures masquées, en étiquette dans l'en-tête de la carte. */
   protected readonly hiddenLabel = computed(() => {
     const total = this.hiddenTotal();
-    return total === 0 ? 'Aucune' : `${total.toLocaleString('fr-FR')} lecture${total > 1 ? 's' : ''}`;
+    return total === 0 ? $localize`Aucune` : countLabel(total, { one: $localize`lecture`, other: $localize`lectures` });
   });
 
   protected readonly pending = signal<number | null>(null);
@@ -99,7 +112,7 @@ export class DataSettings {
     this.pending.set(session.id);
     try {
       await this.api.setSessionHidden(session.id, false);
-      this.messages.add({ severity: 'success', summary: 'Lecture rendue visible', detail: 'Elle compte de nouveau dans les statistiques.', life: 3000 });
+      this.messages.add({ severity: 'success', summary: $localize`Lecture rendue visible`, detail: $localize`Elle compte de nouveau dans les statistiques.`, life: 3000 });
       this.hidden.reload();
     } catch (error) {
       this.error.set(apiErrorMessage(error));

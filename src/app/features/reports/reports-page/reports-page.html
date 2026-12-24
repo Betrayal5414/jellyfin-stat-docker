@@ -1,5 +1,5 @@
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-  <h1 class="text-2xl font-semibold">Statistiques</h1>
+  <h1 i18n class="text-2xl font-semibold">Statistiques</h1>
   <div class="flex flex-wrap items-center gap-3 max-w-full max-sm:w-full">
     <app-library-picker [(libraryId)]="library" [storageKey]="libraryKey" />
     <p-select
@@ -12,8 +12,8 @@
       [showClear]="true"
       [filter]="true"
       filterBy="name"
-      placeholder="Tous les utilisateurs"
-      ariaLabel="Utilisateur"
+      placeholder="Tous les utilisateurs" i18n-placeholder
+      ariaLabel="Utilisateur" i18n-ariaLabel
     />
     <p-select
       class="max-sm:w-full"
@@ -23,8 +23,8 @@
       [ngModel]="mediaType()"
       (ngModelChange)="mediaType.set($event)"
       [showClear]="true"
-      placeholder="Films et séries"
-      ariaLabel="Type de média"
+      placeholder="Films et séries" i18n-placeholder
+      ariaLabel="Type de média" i18n-ariaLabel
     />
     <app-period-picker [(range)]="period" [storageKey]="periodKey" defaultPreset="12m" />
   </div>

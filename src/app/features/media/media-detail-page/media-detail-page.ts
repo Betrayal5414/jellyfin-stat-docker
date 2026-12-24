@@ -33,12 +33,14 @@ import { MediaMerge } from '../media-merge/media-merge';
 import { SeriesProgress } from '../series-progress/series-progress';
 import { SeriesSeasons } from '../series-seasons/series-seasons';
 import { reloadOnSessionChanges } from '../../../core/history/session-actions';
+import { activeLocale } from '../../../core/i18n/active-language';
+import { countLabel } from '../../../core/i18n/plural';
 
 /** Période choisie sur les fiches des films et des séries (commune à toutes les fiches). */
 export const MEDIA_PERIOD_KEY = 'jfs-media-period';
 
-const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: 'Aujourd’hui', last7Days: '7 derniers jours', last30Days: '30 derniers jours', all: 'Depuis toujours' };
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const WINDOW_LABELS: Record<StatsWindowKey, string> = { today: $localize`Aujourd’hui`, last7Days: $localize`7 derniers jours`, last30Days: $localize`30 derniers jours`, all: $localize`Depuis toujours` };
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /**
  * Fiche d'un film (`/films/:id`) ou d'une série (`/series/:id`) : en-tête avec fond et affiche,
@@ -57,6 +59,13 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
   styleUrl: './media-detail-page.css',
 })
 export class MediaDetailPage {
+  protected readonly text = {
+    episodesWatched: $localize`Épisodes vus`,
+    watches: $localize`Visionnages`,
+    content: $localize`Contenu`,
+    information: $localize`Informations`,
+  };
+
   /** Identifiant Jellyfin du média (paramètre de l'adresse). */
   readonly id = input.required<string>();
 
@@ -74,12 +83,12 @@ export class MediaDetailPage {
   protected readonly error = computed(() => {
     const error = this.detail.error();
     if (!error) return null;
-    return 'status' in error && (error.status === 404 || error.status === 400) ? 'Ce média n’existe pas ou plus.' : apiErrorMessage(error);
+    return 'status' in error && (error.status === 404 || error.status === 400) ? $localize`Ce média n’existe pas ou plus.` : apiErrorMessage(error);
   });
   protected readonly back = computed(() => {
     const series = this.isEpisode() ? this.item()?.series : null;
-    if (series) return { link: `/series/${series.id}`, label: `Retour à « ${series.name} »` };
-    return this.isSeries() ? { link: '/series', label: 'Retour aux séries' } : { link: '/films', label: 'Retour aux films' };
+    if (series) return { link: `/series/${series.id}`, label: $localize`Retour à « ${series.name}:series: »` };
+    return this.isSeries() ? { link: '/series', label: $localize`Retour aux séries` } : { link: '/films', label: $localize`Retour aux films` };
   });
 
   /** Identifiant d'un film, d'une série ou d'un épisode chargés ; `undefined` sinon (pas de requête de statistiques). */
@@ -121,7 +130,7 @@ export class MediaDetailPage {
       key: window.key,
       label: WINDOW_LABELS[window.key],
       time: formatDuration(window.totalPlayMs),
-      count: plural(window.watchCount, this.isSeries() ? 'épisode vu' : 'visionnage', this.isSeries() ? 'épisodes vus' : 'visionnages'),
+      count: plural(window.watchCount, this.isSeries() ? $localize`épisode vu` : $localize`visionnage`, this.isSeries() ? $localize`épisodes vus` : $localize`visionnages`),
     })),
   );
 
@@ -134,9 +143,9 @@ export class MediaDetailPage {
   protected readonly keyFigures = computed<KeyFigure[]>(() => {
     const totals = this.totals();
     return [
-      { label: 'Spectateurs', value: totals?.userCount.toLocaleString('fr-FR') ?? null },
-      { label: 'Première lecture', value: totals ? (totals.firstWatchedAt ? formatRelativeTime(totals.firstWatchedAt) : 'Jamais') : null },
-      { label: 'Dernière lecture', value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : 'Jamais') : null },
+      { label: $localize`Spectateurs`, value: totals?.userCount.toLocaleString(activeLocale()) ?? null },
+      { label: $localize`Première lecture`, value: totals ? (totals.firstWatchedAt ? formatRelativeTime(totals.firstWatchedAt) : $localize`Jamais`) : null },
+      { label: $localize`Dernière lecture`, value: totals ? (totals.lastWatchedAt ? formatRelativeTime(totals.lastWatchedAt) : $localize`Jamais`) : null },
     ];
   });
 
@@ -146,16 +155,16 @@ export class MediaDetailPage {
     if (!item) return [];
     const facts: { label: string; value: string }[] = [];
     if (item.media.type === 'Episode') {
-      if (item.series) facts.push({ label: 'Série', value: item.series.name });
-      if (item.media.parentIndexNumber !== null) facts.push({ label: 'Saison', value: String(item.media.parentIndexNumber) });
-      if (item.media.indexNumber !== null) facts.push({ label: 'Épisode', value: String(item.media.indexNumber) });
+      if (item.series) facts.push({ label: $localize`Série`, value: item.series.name });
+      if (item.media.parentIndexNumber !== null) facts.push({ label: $localize`Saison`, value: String(item.media.parentIndexNumber) });
+      if (item.media.indexNumber !== null) facts.push({ label: $localize`Épisode`, value: String(item.media.indexNumber) });
     }
     if (item.content) {
-      facts.push({ label: 'Saisons', value: item.content.seasonCount.toLocaleString('fr-FR') });
-      facts.push({ label: 'Épisodes', value: item.content.episodeCount.toLocaleString('fr-FR') });
-      facts.push({ label: 'Taille', value: formatBytes(item.content.sizeBytes) });
+      facts.push({ label: $localize`Saisons`, value: item.content.seasonCount.toLocaleString(activeLocale()) });
+      facts.push({ label: $localize`Épisodes`, value: item.content.episodeCount.toLocaleString(activeLocale()) });
+      facts.push({ label: $localize`Taille`, value: formatBytes(item.content.sizeBytes) });
     }
-    facts.push({ label: 'Bibliothèque', value: item.library?.name ?? 'Inconnue' });
+    facts.push({ label: $localize`Bibliothèque`, value: item.library?.name ?? $localize`Inconnue` });
     return facts;
   });
 

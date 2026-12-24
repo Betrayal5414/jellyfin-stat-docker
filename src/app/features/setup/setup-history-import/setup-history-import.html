@@ -1,7 +1,7 @@
 <section class="flex flex-col gap-5" aria-labelledby="titre-reprise">
   <div>
-    <h2 #title id="titre-reprise" class="title text-lg font-semibold" tabindex="-1">Reprendre un historique ?</h2>
-    <p class="mt-1.5 text-muted-color">
+    <h2 i18n #title id="titre-reprise" class="title text-lg font-semibold" tabindex="-1">Reprendre un historique ?</h2>
+    <p i18n class="mt-1.5 text-muted-color">
       Importez votre historique depuis une sauvegarde de Jellyfin Stat ou de Jellystat pour retrouver vos statistiques. Sinon, passez cette étape pour partir de zéro.
     </p>
   </div>
@@ -23,7 +23,7 @@
         [customUpload]="true"
         [auto]="true"
         [disabled]="skipping()"
-        chooseLabel="Fichier"
+        chooseLabel="Fichier" i18n-chooseLabel
         chooseIcon="ti ti-file-upload"
         (uploadHandler)="choose($event, uploader)"
       />
@@ -33,10 +33,10 @@
         </p>
         @switch (kind()) {
           @case ('backup') {
-            <p-tag value="Sauvegarde Jellyfin Stat" />
+            <p-tag i18n-value value="Sauvegarde Jellyfin Stat" />
           }
           @case ('jellystat') {
-            <p-tag severity="info" value="Export Jellystat" />
+            <p-tag i18n-value severity="info" value="Export Jellystat" />
           }
         }
       }
@@ -45,9 +45,9 @@
     <p-divider />
 
     <div class="flex flex-wrap gap-3 justify-between">
-      <p-button label="Importer" icon="ti ti-database-import" [disabled]="!file() || skipping()" (onClick)="start()" />
+      <p-button label="Importer" i18n-label icon="ti ti-database-import" [disabled]="!file() || skipping()" (onClick)="start()" />
       <p-button
-        label="Passer"
+        label="Passer" i18n-label
         icon="ti ti-player-skip-forward"
         severity="contrast"
         [text]="true"
@@ -56,10 +56,10 @@
       />
     </div>
   } @else {
-    <p class="text-sm text-muted-color">Ne fermez pas cette page. Selon la taille du fichier, cela prend de quelques secondes à quelques minutes.</p>
+    <p i18n class="text-sm text-muted-color">Ne fermez pas cette page. Selon la taille du fichier, cela prend de quelques secondes à quelques minutes.</p>
     <!-- Barre décorative : l'avancement est donné par la liste des étapes. -->
     <p-progressbar class="block" [value]="percent()" [showValue]="false" [dt]="barTokens" aria-hidden="true" />
-    <ol class="flex flex-col gap-2.5" aria-label="Étapes de la reprise">
+    <ol class="flex flex-col gap-2.5" aria-label="Étapes de la reprise" i18n-aria-label>
       @for (step of steps(); track step.value) {
         <li class="flex items-center gap-2.5" [class]="stepClasses[step.state]">
           @switch (step.state) {
@@ -86,7 +86,7 @@
 
 <app-import-dialog
   [file]="jellystatFile()"
-  (fileChange)="dialogFileChange($event)"
+  (closed)="dialogClosed()"
   (succeeded)="jellystatSucceeded()"
   doneLabel="Terminer"
 />

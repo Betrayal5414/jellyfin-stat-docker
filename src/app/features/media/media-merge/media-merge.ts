@@ -12,6 +12,7 @@ import { RadioButton } from '@openng/optimus-ui/radiobutton';
 import { Listbox } from '@openng/optimus-ui/listbox';
 import { firstValueFrom } from 'rxjs';
 import { SILENT_ERRORS, apiErrorMessage, apiUrl } from '../../../core/api/api';
+import { countLabel } from '../../../core/i18n/plural';
 
 /** Nombre de fiches proposées dans la fenêtre de fusion. */
 export const MERGE_CANDIDATE_LIMIT = 8;
@@ -24,7 +25,7 @@ export function mediaLink(media: { id: string; type: string; seriesId: string | 
   return ['/series', media.id];
 }
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /** Épisodes proposés comme destination, groupés par saison (`p-select` en groupes). */
 export function episodeGroups(response: SeriesEpisodesResponse): { label: string; items: { label: string; value: string }[] }[] {
@@ -54,6 +55,13 @@ export function episodeGroups(response: SeriesEpisodesResponse): { label: string
   styleUrl: './media-merge.css',
 })
 export class MediaMerge {
+  protected readonly text = {
+    searchShow: $localize`Rechercher la série`,
+    searchItem: $localize`Rechercher la nouvelle fiche`,
+    shows: $localize`Séries présentes dans Jellyfin`,
+    items: $localize`Fiches présentes dans Jellyfin`,
+  };
+
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
@@ -75,7 +83,7 @@ export class MediaMerge {
   protected readonly isSeries = computed(() => this.detail().media.type === 'Series');
   protected readonly isEpisode = computed(() => this.detail().media.type === 'Episode');
   protected readonly dialogTitle = computed(() =>
-    this.isEpisode() ? 'Fusionner avec un autre épisode' : this.isSeries() ? 'Fusionner avec une autre série' : 'Fusionner avec un autre film',
+    this.isEpisode() ? $localize`Fusionner avec un autre épisode` : this.isSeries() ? $localize`Fusionner avec une autre série` : $localize`Fusionner avec un autre film`,
   );
 
   protected readonly open = signal(false);
@@ -164,9 +172,11 @@ export class MediaMerge {
           context: new HttpContext().set(SILENT_ERRORS, true),
         }),
       );
-      const moved = plural(result.movedSessions, 'lecture rattachée', 'lectures rattachées');
-      const left = result.unmatchedSessions > 0 ? ` ${plural(result.unmatchedSessions, 'lecture reste', 'lectures restent')} sur l’ancienne fiche (épisodes sans équivalent).` : '';
-      this.messages.add({ severity: 'success', summary: 'Fusion', detail: `${moved} à « ${targetName ?? 'la nouvelle fiche'} ».${left}`, life: 6000 });
+      const moved = plural(result.movedSessions, $localize`lecture rattachée`, $localize`lectures rattachées`);
+      const remaining = plural(result.unmatchedSessions, $localize`lecture reste`, $localize`lectures restent`);
+      const left = result.unmatchedSessions > 0 ? ' ' + $localize`${remaining}:remaining: sur l’ancienne fiche (épisodes sans équivalent).` : '';
+      const target = targetName ?? $localize`la nouvelle fiche`;
+      this.messages.add({ severity: 'success', summary: $localize`Fusion`, detail: $localize`${moved}:moved: à « ${target}:target: ».` + left, life: 6000 });
       this.open.set(false);
       await this.router.navigate(mediaLink({ id: targetId, type, seriesId }));
     } catch (error) {

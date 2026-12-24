@@ -2,6 +2,34 @@
 
 Changes to Jellyfin Stat, release by release.
 
+## [1.6.0] - 2026-12-24
+
+### Highlights
+- **English interface** (British English) in addition to French, following the browser language, changeable in Settings → Appearance.
+- **Server in English**: logs, commands and error messages.
+- **Safer Jellystat import**: the import dialog can no longer be closed while work is running, and comes back on its own after a page refresh.
+
+### Details
+
+#### Interface translation (French and English)
+- The whole interface exists in French and in British English (day/month dates, 24-hour times, weeks starting on Monday), Optimus components included (calendars, tables, pagination).
+- On first display, the language follows the browser: French for a French browser, English otherwise. Settings → Appearance → "Language" changes it for this browser and reloads the page. The sign-in page follows the browser language or the last choice.
+- API error messages, placeholder names ("Unknown media"…) and computed names (unnamed season, "Total") are shown in the interface language.
+- API: every known error also carries a key (`key`) and its values (`params`); same additions for the live tracking detail (`detailKey`, `detailParams`), the connection test warnings (`warningDetails`), the last update error (`lastErrorKey`, `lastErrorParams`), the last live tracking error (`lastErrorKey`, `lastErrorParams` of `GET /live/status`), a failed restore (`errorKey`, `errorParams`) and an unnamed season (`placeholder`). No field removed.
+- Server entirely in English: logs, commands, Docker container scripts, `message` field of errors. A search or an alert relying on an old French text needs to be reviewed.
+
+#### Jellystat import: dialog locked while working, resumed after a refresh
+- Fix: closing the dialog during the dry run, then starting another import, showed "The server is not responding" instead of "An import is already running". The refusal was sent before the file had finished uploading, and the browser only saw a dropped connection.
+- The dialog can no longer be closed while a step is running (compression, upload, dry run, import): no close cross, no Escape key, no "Close" button. At the check step, "Cancel" and "Import" are still offered.
+- Leaving or refreshing the page during a step asks the browser for confirmation.
+- After a refresh, or when coming back to the page (first-run wizard, Settings → Data), the dialog reopens on its own at the step it had reached: dry run or import in progress, check, result. Only an interrupted upload has to be started again.
+- If the server loses track of an import (restart during the import), the dialog says so and can be closed.
+- API: `current` of `GET /imports` also gives `sha256`, the file fingerprint. An upload refused during an import now properly receives its 409.
+
+#### Settings → About: "An update is available."
+- Docker installation: when a new version exists, the "Updates" card announces it with "An update is available.", above the version and the command.
+- API unchanged.
+
 ## [1.5.2] - 2026-12-23
 
 ### Highlights

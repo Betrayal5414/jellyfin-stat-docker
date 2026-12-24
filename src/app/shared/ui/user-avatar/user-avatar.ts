@@ -1,3 +1,4 @@
+import { activeLocale } from '../../../core/i18n/active-language';
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { Avatar } from '@openng/optimus-ui/avatar';
 import { userImageUrl } from '../../../core/api/stats-query';
@@ -33,5 +34,5 @@ export class UserAvatar {
     const tag = this.imageTag();
     return tag && !this.failed() ? userImageUrl(this.userId(), tag) : undefined;
   });
-  protected readonly initial = computed(() => this.name().trim().charAt(0).toLocaleUpperCase('fr-FR') || '?');
+  protected readonly initial = computed(() => this.name().trim().charAt(0).toLocaleUpperCase(activeLocale()) || '?');
 }

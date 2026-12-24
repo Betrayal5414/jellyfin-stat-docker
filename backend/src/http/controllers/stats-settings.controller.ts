@@ -27,7 +27,7 @@ export class StatsSettingsController {
     if (changed) {
       // Une reconstruction déjà en cours recommence d'elle-même avec la nouvelle version.
       this.scheduler.request('stats_rebuild', 'manual');
-      this.logger.info({ ...settings }, 'paramètres statistiques modifiés : reconstruction demandée');
+      this.logger.info({ ...settings }, 'statistics settings changed: rebuild requested');
     }
     const body: UpdateStatsSettingsResponse = { ...(await this.describe(settings)), rebuildRequested: changed };
     res.json(body);

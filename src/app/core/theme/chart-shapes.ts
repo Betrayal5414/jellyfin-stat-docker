@@ -6,10 +6,10 @@ export const DEFAULT_CHART_SHAPE: ChartShape = 'bar';
 
 /** Les formes proposées dans Paramètres → Apparence. */
 export const CHART_SHAPES: readonly { id: ChartShape; name: string; hint: string }[] = [
-  { id: 'bar', name: 'Barres', hint: 'Empilées' },
-  { id: 'stacked', name: 'Aires empilées', hint: 'Lissées, le haut donne le total' },
-  { id: 'overlap', name: 'Aires superposées', hint: 'Peut masquer les petites' },
-  { id: 'line', name: 'Courbes', hint: 'Sans remplissage' },
+  { id: 'bar', name: $localize`Barres`, hint: $localize`Empilées` },
+  { id: 'stacked', name: $localize`Aires empilées`, hint: $localize`Lissées, le haut donne le total` },
+  { id: 'overlap', name: $localize`Aires superposées`, hint: $localize`Peut masquer les petites` },
+  { id: 'line', name: $localize`Courbes`, hint: $localize`Sans remplissage` },
 ];
 
 /** En dessous de ce nombre de points, une courbe lissée inventerait des formes : les barres restent. */

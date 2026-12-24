@@ -12,12 +12,13 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { pollWhileVisible } from '../../../core/polling/poll-while-visible';
 import type { ProgressStep } from '../../../interfaces/progress-step';
 import { SettingsApi } from '../settings-api';
+import { DATE_TIME_FORMAT } from '../../../shared/pipes/format';
 
 /** Étapes affichées, dans l'ordre du serveur (le retour en arrière s'affiche en message). */
 export const RESTORE_STEPS: readonly RestoreStep[] = ['safety_backup', 'restore', 'migrate', 'stats'];
-const STEP_LABELS = ['Sauvegarde de sécurité', 'Restauration de la base', 'Mise à jour de la structure', 'Reconstruction des statistiques'];
+const STEP_LABELS = [$localize`Sauvegarde de sécurité`, $localize`Restauration de la base`, $localize`Mise à jour de la structure`, $localize`Reconstruction des statistiques`];
 
-const STATE_TEXT: Record<ProgressStep['state'], string> = { done: 'terminé', active: 'en cours', failed: 'en échec', todo: 'à venir' };
+const STATE_TEXT: Record<ProgressStep['state'], string> = { done: $localize`terminé`, active: $localize`en cours`, failed: $localize`en échec`, todo: $localize`à venir` };
 
 /** Couleur de chaque état (vert et rouge en nuance 700 sur fond clair : contraste AA du texte). */
 export const STEP_CLASSES: Record<ProgressStep['state'], string> = {
@@ -45,6 +46,9 @@ export const RESTORE_POLL_MS = 1000;
   styleUrl: './restore-dialog.css',
 })
 export class RestoreDialog {
+  protected readonly text = { running: $localize`Restauration en cours`, confirm: $localize`Restaurer cette sauvegarde ?` };
+
+  protected readonly dateTimeFormat = DATE_TIME_FORMAT;
   private readonly api = inject(SettingsApi);
   private readonly auth = inject(AuthService);
 
@@ -73,7 +77,7 @@ export class RestoreDialog {
       const state = i < current ? 'done' : i === current ? (this.rollingBack() ? 'failed' : 'active') : 'todo';
       return { value: i + 1, label, state, stateText: STATE_TEXT[state] };
     });
-    if (this.rollingBack()) steps.push({ value: steps.length + 1, label: 'Retour à l’état d’avant la restauration', state: 'active', stateText: STATE_TEXT.active });
+    if (this.rollingBack()) steps.push({ value: steps.length + 1, label: $localize`Retour à l’état d’avant la restauration`, state: 'active', stateText: STATE_TEXT.active });
     return steps;
   });
   /** Étape en cours, annoncée aux lecteurs d'écran. */

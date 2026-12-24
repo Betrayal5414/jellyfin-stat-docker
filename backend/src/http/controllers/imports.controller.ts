@@ -1,5 +1,6 @@
 import type { ImportDetailResponse, ImportListResponse, ImportReportDto, ImportRunDto, ImportUploadResponse, SyncRunRequestResponse } from '@contracts';
 import type { Request, Response } from 'express';
+import { finished } from 'node:stream/promises';
 import { z } from 'zod';
 import type { ImportRepository } from '../../repositories/import.repository.js';
 import { ImportBusyError, ImportTooLargeError, ImportUnavailableError, type ImportService } from '../../services/imports/import-service.js';
@@ -26,10 +27,17 @@ const idSchema = z.coerce.number().int().positive();
 const GZIP_TYPES = new Set(['application/gzip', 'application/x-gzip']);
 const PLAIN_TYPES = new Set(['application/x-ndjson', 'application/jsonl', 'application/octet-stream', 'text/plain']);
 
+/** Lit le corps d'une requête jusqu'au bout sans le garder ; une coupure est ignorée. */
+async function drain(req: Request): Promise<void> {
+  if (req.readableEnded) return;
+  req.resume();
+  await finished(req).catch(() => undefined);
+}
+
 function translate(error: unknown): never {
-  if (error instanceof ImportBusyError) throw new HttpError(409, 'CONFLICT', error.message);
-  if (error instanceof ImportTooLargeError) throw new HttpError(413, 'PAYLOAD_TOO_LARGE', error.message);
-  if (error instanceof ImportUnavailableError) throw new HttpError(400, 'VALIDATION_ERROR', error.message);
+  if (error instanceof ImportBusyError) throw new HttpError(409, 'CONFLICT', error.key);
+  if (error instanceof ImportTooLargeError) throw new HttpError(413, 'PAYLOAD_TOO_LARGE', error.key, { params: error.params });
+  if (error instanceof ImportUnavailableError) throw new HttpError(400, 'VALIDATION_ERROR', error.key, { params: error.params });
   throw error;
 }
 
@@ -53,7 +61,7 @@ export class ImportsController {
     const body: ImportListResponse = {
       items,
       current: current
-        ? { mode: current.mode, fileName: current.fileName, linesRead: current.linesRead, totalLines: current.totalLines, startedAt: current.startedAt.toISOString() }
+        ? { mode: current.mode, sha256: current.sha256, fileName: current.fileName, linesRead: current.linesRead, totalLines: current.totalLines, startedAt: current.startedAt.toISOString() }
         : null,
     };
     res.json(body);
@@ -63,9 +71,14 @@ export class ImportsController {
   upload = async (req: Request, res: Response): Promise<void> => {
     const type = (req.get('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
     if (!GZIP_TYPES.has(type) && !PLAIN_TYPES.has(type)) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'Envoyez l’export JSONL (Content-Type application/gzip ou application/x-ndjson).');
+      throw new HttpError(400, 'VALIDATION_ERROR', 'imports.wrongContentType');
     }
-    const { sha256 } = await this.service.receive(req, req.get('X-File-Name'), GZIP_TYPES.has(type)).catch(translate);
+    const { sha256 } = await this.service.receive(req, req.get('X-File-Name'), GZIP_TYPES.has(type)).catch(async (error: unknown) => {
+      // Refus avant lecture du corps : le navigateur, encore en train d'envoyer, verrait une
+      // connexion coupée au lieu du 409. Le corps est donc lu (et jeté) avant de répondre.
+      if (error instanceof ImportBusyError) await drain(req);
+      return translate(error);
+    });
     const body: ImportUploadResponse = { accepted: true, sha256 };
     res.status(202).json(body);
   };
@@ -79,14 +92,14 @@ export class ImportsController {
   /** Supprime un import de la liste (204) ; les lectures importées restent. 409 pendant un import. */
   remove = async (req: Request, res: Response): Promise<void> => {
     const outcome = await this.service.remove(idSchema.parse(req.params['id'])).catch(translate);
-    if (outcome === 'not_found') throw new HttpError(404, 'NOT_FOUND', 'Import introuvable.');
+    if (outcome === 'not_found') throw new HttpError(404, 'NOT_FOUND', 'imports.notFound');
     res.status(204).end();
   };
 
   detail = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params['id']);
     const run = await this.imports.findRun(id);
-    if (!run) throw new HttpError(404, 'NOT_FOUND', 'Import introuvable.');
+    if (!run) throw new HttpError(404, 'NOT_FOUND', 'imports.notFound');
     const issues = await this.imports.listIssues(id, 1000);
     const canApply = run.mode === 'dry_run' && run.status === 'success' && (await this.service.hasFile(run.file_sha256));
     const body: ImportDetailResponse = {

@@ -6,8 +6,9 @@ import { Select } from '@openng/optimus-ui/select';
 import { Tag } from '@openng/optimus-ui/tag';
 import { ToggleSwitch } from '@openng/optimus-ui/toggleswitch';
 import type { JobChange } from '../../../interfaces/job-change';
-import { JOB_DESCRIPTIONS, hourOptions, intervalOptions, jobStateIcon } from '../sync-jobs';
+import { JOB_DESCRIPTIONS, JOB_LABELS, hourOptions, intervalOptions, jobStateIcon } from '../sync-jobs';
 import { RUN_STATUS, runMoment } from '../sync-runs';
+import { jobRhythmLabel, jobTimeLabel, runCountersLabel, runDetailLabel, runNowLabel } from '../sync-jobs';
 
 /**
  * Tâches planifiées sur téléphone et tablette : une ligne par tâche (état, nom, prochaine exécution, bouton de
@@ -20,6 +21,12 @@ import { RUN_STATUS, runMoment } from '../sync-runs';
   styleUrl: './job-list.css',
 })
 export class JobList {
+  protected readonly runNowLabel = runNowLabel;
+  protected readonly jobTimeLabel = jobTimeLabel;
+  protected readonly jobRhythmLabel = jobRhythmLabel;
+  protected readonly runCountersLabel = runCountersLabel;
+  protected readonly runDetailLabel = runDetailLabel;
+
   private readonly locale = inject(LOCALE_ID);
 
   readonly jobs = input.required<readonly SyncJobDto[]>();
@@ -30,6 +37,7 @@ export class JobList {
 
   protected readonly opened = signal<SyncJobName | null>(null);
   protected readonly descriptions = JOB_DESCRIPTIONS;
+  protected readonly jobLabels = JOB_LABELS;
   protected readonly status = RUN_STATUS;
   protected readonly hourOptions = hourOptions;
   protected readonly intervalOptions = intervalOptions;
@@ -47,9 +55,9 @@ export class JobList {
 
   /** Deuxième ligne : « En cours », « En attente », « Suspendue » ou la prochaine exécution. */
   protected summary(job: SyncJobDto): string {
-    if (job.running) return 'En cours';
-    if (job.queued) return 'En attente';
-    if (!job.enabled) return 'Suspendue';
-    return `Prochaine : ${job.nextRunAt ? this.moment(job.nextRunAt) : '—'}`;
+    if (job.running) return $localize`En cours`;
+    if (job.queued) return $localize`En attente`;
+    if (!job.enabled) return $localize`Suspendue`;
+    return $localize`Prochaine : ${job.nextRunAt ? this.moment(job.nextRunAt) : '—'}:moment:`;
   }
 }

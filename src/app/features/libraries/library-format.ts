@@ -1,31 +1,33 @@
 import type { LibraryDto } from '@contracts';
+import { activeLocale } from '../../core/i18n/active-language';
+import { countLabel } from '../../core/i18n/plural';
 
 const TYPES: Record<string, { label: string; icon: string }> = {
-  movies: { label: 'Films', icon: 'ti ti-movie' },
-  tvshows: { label: 'Séries', icon: 'ti ti-device-tv' },
-  homevideos: { label: 'Vidéos personnelles', icon: 'ti ti-video' },
-  musicvideos: { label: 'Clips', icon: 'ti ti-video' },
-  books: { label: 'Livres', icon: 'ti ti-books' },
-  music: { label: 'Musique', icon: 'ti ti-music' },
-  boxsets: { label: 'Collections', icon: 'ti ti-stack-2' },
+  movies: { label: $localize`Films`, icon: 'ti ti-movie' },
+  tvshows: { label: $localize`Séries`, icon: 'ti ti-device-tv' },
+  homevideos: { label: $localize`Vidéos personnelles`, icon: 'ti ti-video' },
+  musicvideos: { label: $localize`Clips`, icon: 'ti ti-video' },
+  books: { label: $localize`Livres`, icon: 'ti ti-books' },
+  music: { label: $localize`Musique`, icon: 'ti ti-music' },
+  boxsets: { label: $localize`Collections`, icon: 'ti ti-stack-2' },
 };
 
 /** Type d'une bibliothèque en clair, avec son icône Tabler. */
 export function libraryType(collectionType: string | null): { label: string; icon: string } {
-  return (collectionType ? TYPES[collectionType] : undefined) ?? { label: 'Autre', icon: 'ti ti-folder' };
+  return (collectionType ? TYPES[collectionType] : undefined) ?? { label: $localize`Autre`, icon: 'ti ti-folder' };
 }
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
+const plural = (count: number, one: string, many: string) => countLabel(count, { one, other: many });
 
 /** Contenu d'une bibliothèque en clair : « 551 films », « 125 séries · 3 180 épisodes », « 12 éléments ». */
 export function libraryContent(itemCounts: Readonly<Record<string, number>>): string {
   const parts: string[] = [];
-  if (itemCounts['Movie']) parts.push(plural(itemCounts['Movie'], 'film', 'films'));
-  if (itemCounts['Series']) parts.push(plural(itemCounts['Series'], 'série', 'séries'));
-  if (itemCounts['Episode']) parts.push(plural(itemCounts['Episode'], 'épisode', 'épisodes'));
+  if (itemCounts['Movie']) parts.push(plural(itemCounts['Movie'], $localize`film`, $localize`films`));
+  if (itemCounts['Series']) parts.push(plural(itemCounts['Series'], $localize`série`, $localize`séries`));
+  if (itemCounts['Episode']) parts.push(plural(itemCounts['Episode'], $localize`épisode`, $localize`épisodes`));
   if (parts.length > 0) return parts.join(' · ');
   const other = Object.values(itemCounts).reduce((sum, count) => sum + count, 0);
-  return other > 0 ? plural(other, 'élément', 'éléments') : 'Vide';
+  return other > 0 ? plural(other, $localize`élément`, $localize`éléments`) : $localize`Vide`;
 }
 
 /**
@@ -51,5 +53,5 @@ const UNSUPPORTED_COLLECTION_TYPES: ReadonlySet<string> = new Set([
 export function displayedLibraries(libraries: readonly LibraryDto[]): LibraryDto[] {
   return libraries
     .filter((library) => library.isTracked && !library.archived && !UNSUPPORTED_COLLECTION_TYPES.has(library.collectionType ?? ''))
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    .sort((a, b) => a.name.localeCompare(b.name, activeLocale()));
 }

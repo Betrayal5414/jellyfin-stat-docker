@@ -10,6 +10,7 @@ import { JellystatImporter, type ImportMode, type ImportReport } from '../../imp
 import { ByteLimit } from '../../lib/byte-limit.js';
 import type { Logger } from '../../lib/logger.js';
 import type { ImportRepository } from '../../repositories/import.repository.js';
+import { MessageError } from '../../lib/message-error.js';
 
 /**
  * Import Jellystat lancé depuis l'interface (phase 21b) :
@@ -29,18 +30,20 @@ export const MAX_EXPORT_BYTES = 2 * 1024 * 1024 * 1024;
 /** Un fichier reçu mais jamais importé est supprimé après ce délai (au prochain envoi). */
 export const UPLOAD_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
-export class ImportBusyError extends Error {
+export class ImportBusyError extends MessageError {
   constructor() {
-    super('Un import est déjà en cours.');
+    super('imports.busy');
   }
 }
 
-export class ImportTooLargeError extends Error {}
+export class ImportTooLargeError extends MessageError {}
 
-export class ImportUnavailableError extends Error {}
+export class ImportUnavailableError extends MessageError {}
 
 export interface CurrentImport {
   mode: ImportMode;
+  /** Empreinte SHA-256 du fichier (celle renvoyée à l'envoi). */
+  sha256: string;
   fileName: string;
   linesRead: number;
   /** Nombre de lignes du fichier (compté à la réception) : avancement = linesRead / totalLines. */
@@ -69,8 +72,8 @@ export interface ImportServiceDependencies {
 }
 
 /** Interrompt le flux au-delà de `max` octets. */
-const byteLimit = (max: number, label: string) =>
-  new ByteLimit(max, () => new ImportTooLargeError(`${label} dépasse ${Math.round(max / 1_048_576)} Mo.`));
+const byteLimit = (max: number, key: 'imports.uploadTooLarge' | 'imports.exportTooLarge') =>
+  new ByteLimit(max, () => new ImportTooLargeError(key, { megabytes: Math.round(max / 1_048_576) }));
 
 /** Nom affiché : nom de fichier seul, sans caractère de contrôle, 200 caractères au plus. */
 export function displayName(raw: string | undefined): string {
@@ -129,9 +132,9 @@ export class ImportService {
     try {
       await pipeline(
         body,
-        byteLimit(MAX_UPLOAD_BYTES, 'Le fichier envoyé'),
+        byteLimit(MAX_UPLOAD_BYTES, 'imports.uploadTooLarge'),
         compressed ? createGunzip() : new PassThrough(),
-        byteLimit(MAX_EXPORT_BYTES, 'L’export décompressé'),
+        byteLimit(MAX_EXPORT_BYTES, 'imports.exportTooLarge'),
         hasher,
         createWriteStream(partial, { mode: 0o600 }),
       );
@@ -139,12 +142,12 @@ export class ImportService {
       await rm(partial, { force: true });
       if (error instanceof ImportTooLargeError) throw error;
       // gzip invalide, envoi interrompu…
-      throw new ImportUnavailableError(`Fichier illisible ou envoi interrompu : ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw new ImportUnavailableError('imports.unreadable', { reason: error instanceof Error ? error.message : String(error) }, { cause: error });
     }
     const sha256 = hash.digest('hex');
     if ((await stat(partial)).size === 0) {
       await rm(partial, { force: true });
-      throw new ImportUnavailableError('Le fichier est vide.');
+      throw new ImportUnavailableError('common.emptyFile');
     }
     await rename(partial, this.fileOf(sha256));
     const meta: UploadMeta = { name: displayName(rawName), lines: lastByte === 0x0a ? lines : lines + 1 };
@@ -158,7 +161,7 @@ export class ImportService {
     if (this.current) throw new ImportBusyError();
     const run = await this.deps.runs.findRun(runId);
     if (!run || run.mode !== 'dry_run' || run.status !== 'success' || !(await this.hasFile(run.file_sha256))) {
-      throw new ImportUnavailableError('Cette simulation ne peut pas être importée (fichier absent ou simulation en échec) : renvoyez le fichier.');
+      throw new ImportUnavailableError('imports.simulationUnavailable');
     }
     this.start(run.file_sha256, 'apply');
   }
@@ -175,7 +178,7 @@ export class ImportService {
     if (SHA256.test(run.file_sha256) && (await this.deps.runs.countRunsForFile(run.file_sha256)) === 0) {
       await Promise.all([rm(this.fileOf(run.file_sha256), { force: true }), rm(this.metaOf(run.file_sha256), { force: true })]);
     }
-    this.deps.logger.info({ runId, fileName: run.file_name }, 'import supprimé de la liste');
+    this.deps.logger.info({ runId, fileName: run.file_name }, 'import removed from the list');
     return 'removed';
   }
 
@@ -191,7 +194,7 @@ export class ImportService {
 
   private start(sha256: string, mode: ImportMode): void {
     const startedAt = this.deps.now();
-    const current: CurrentImport = { mode, fileName: '', linesRead: 0, totalLines: null, startedAt };
+    const current: CurrentImport = { mode, sha256, fileName: '', linesRead: 0, totalLines: null, startedAt };
     this.current = current;
     this.task = (async () => {
       const meta = await this.readMeta(sha256);
@@ -206,7 +209,7 @@ export class ImportService {
       }
       return report;
     })()
-      .catch((error: unknown) => this.deps.logger.error({ err: error, mode }, 'import Jellystat depuis l’interface en échec'))
+      .catch((error: unknown) => this.deps.logger.error({ err: error, mode }, 'Jellystat import from the interface failed'))
       .finally(() => {
         this.current = null;
       });
@@ -218,7 +221,7 @@ export class ImportService {
     try {
       await this.deps.refreshStats();
     } catch (error) {
-      this.deps.logger.error({ err: error }, 'statistiques non actualisées après l’import : elles le seront à la prochaine actualisation');
+      this.deps.logger.error({ err: error }, 'statistics not refreshed after the import: they will be at the next refresh');
     }
   }
 

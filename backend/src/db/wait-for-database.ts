@@ -28,9 +28,9 @@ export async function waitForDatabase(check: () => Promise<unknown>, options: Wa
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
       if (typeof code === 'string' && REFUSALS.has(code)) {
-        throw new Error(`La base refuse la connexion (${options.target}) : vérifiez DB_USER, DB_PASSWORD et DB_NAME.`, { cause: error });
+        throw new Error(`The database refuses the connection (${options.target}): check DB_USER, DB_PASSWORD and DB_NAME.`, { cause: error });
       }
-      if (now() >= deadline) throw new Error(`Base de données injoignable (${options.target}).`, { cause: error });
+      if (now() >= deadline) throw new Error(`Database unreachable (${options.target}).`, { cause: error });
     }
     await sleep(RETRY_MS);
   }

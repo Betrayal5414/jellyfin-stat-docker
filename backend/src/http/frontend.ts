@@ -25,7 +25,7 @@ export function serveFrontend(app: Express, basePath: string, directory: string,
   const root = path.resolve(directory);
   const index = path.join(root, 'index.html');
   if (!existsSync(index)) {
-    logger.warn({ directory: root }, 'interface compilée introuvable (FRONTEND_DIR) : seule l’API est servie');
+    logger.warn({ directory: root }, 'built interface not found (FRONTEND_DIR): only the API is served');
     return;
   }
 
@@ -51,5 +51,5 @@ export function serveFrontend(app: Express, basePath: string, directory: string,
     htmlHeaders(res);
     res.sendFile(index);
   });
-  logger.info({ directory: root, basePath: mount }, 'interface compilée servie');
+  logger.info({ directory: root, basePath: mount }, 'built interface served');
 }

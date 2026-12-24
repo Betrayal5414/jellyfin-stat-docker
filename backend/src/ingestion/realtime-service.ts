@@ -7,6 +7,9 @@ import type { MediaServerClient, MediaServerSession } from '../integrations/medi
 import type { Logger } from '../lib/logger.js';
 import type { EventStore } from '../services/events/event-store.js';
 import { diffSessions, type PlaybackObservation, type TrackedPlayback } from './session-diff.js';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
+import { serverMessage } from '../http/messages.js';
+import { MessageError } from '../lib/message-error.js';
 
 /** Constructeur de sessions (phase 7) ; facultatif pour garder le suivi testable isolément. */
 export interface SessionBuilderLike {
@@ -38,9 +41,26 @@ export interface RealtimeStatus {
   activePlaybacks: number;
   lastSnapshotAt: Date | null;
   lastError: string | null;
+  /** Clé de la dernière erreur (traduite par l'interface) ; absente pour une erreur technique. */
+  lastErrorKey?: ApiMessageKey;
+  lastErrorParams?: ApiMessageParams;
   websocketFailures: number;
-  /** Explication lisible de l'état courant (non configuré, repli sur le polling…). */
+  /** Explication de l'état courant, en anglais (non configuré, repli sur le polling…). */
   detail: string | null;
+  /** Clé de cette explication (traduite par l'interface) ; absente pour une erreur technique. */
+  detailKey?: ApiMessageKey;
+  detailParams?: ApiMessageParams;
+}
+
+/** Dernière erreur : texte anglais, et sa clé quand elle est connue. */
+function lastErrorOf(error: unknown): Pick<RealtimeStatus, 'lastError' | 'lastErrorKey' | 'lastErrorParams'> {
+  if (error instanceof MessageError) return { lastError: error.message, lastErrorKey: error.key, lastErrorParams: error.params };
+  return { lastError: error instanceof Error ? error.message : String(error), lastErrorKey: undefined, lastErrorParams: undefined };
+}
+
+/** Explication connue de l'état : texte anglais, clé et valeurs. */
+function explained(key: ApiMessageKey, params?: ApiMessageParams): Pick<RealtimeStatus, 'detail' | 'detailKey' | 'detailParams'> {
+  return { detail: serverMessage(key, params), detailKey: key, detailParams: params };
 }
 
 export interface RealtimeOptions {
@@ -118,7 +138,7 @@ export class RealtimeService {
     lastSnapshotAt: null,
     lastError: null,
     websocketFailures: 0,
-    detail: 'arrêté',
+    ...explained('realtime.stopped'),
   };
 
   constructor(private readonly deps: RealtimeDependencies) {
@@ -157,7 +177,7 @@ export class RealtimeService {
     this.socket = null;
     this.pollingClient = null;
     this.client = null;
-    this.status = { ...this.status, mode: 'idle', connected: false, detail: 'arrêté' };
+    this.status = { ...this.status, mode: 'idle', connected: false, ...explained('realtime.stopped') };
     await this.processing;
   }
 
@@ -188,7 +208,7 @@ export class RealtimeService {
   private async bootstrap(generation: number): Promise<void> {
     if (!this.isCurrent(generation)) return;
     if (this.deps.dataSource === 'demo') {
-      this.startPolling(this.deps.createDemoClient(), 'demo', generation, 'mode démonstration');
+      this.startPolling(this.deps.createDemoClient(), 'demo', generation, { key: 'realtime.demo' });
       return;
     }
 
@@ -196,7 +216,7 @@ export class RealtimeService {
     try {
       connection = await this.deps.getConnection();
     } catch (error) {
-      this.setIdle(error instanceof Error ? error.message : String(error));
+      this.setIdle(error);
       this.schedule(() => this.bootstrap(generation), this.options.notConfiguredRetryMs, generation);
       return;
     }
@@ -207,14 +227,14 @@ export class RealtimeService {
     try {
       websocketSupported = capabilitiesFor((await client.getServerInfo()).version).sessionsWebSocket;
     } catch (error) {
-      this.status.lastError = error instanceof Error ? error.message : String(error);
+      this.status = { ...this.status, ...lastErrorOf(error) };
     }
     if (!this.isCurrent(generation)) return;
 
     if (websocketSupported) {
       await this.connectWebsocket(connection, client, generation);
     } else {
-      this.startPolling(client, 'polling', generation, 'version de Jellyfin sans abonnement WebSocket : polling');
+      this.startPolling(client, 'polling', generation, { key: 'realtime.pollingNoWebsocket' });
     }
   }
 
@@ -243,19 +263,19 @@ export class RealtimeService {
     }
     this.socket = socket;
     this.stopPolling();
-    this.status = { ...this.status, mode: 'websocket', connected: true, websocketFailures: 0, detail: 'abonnement WebSocket actif' };
-    this.deps.logger.info('suivi en temps réel : WebSocket Jellyfin connecté');
+    this.status = { ...this.status, mode: 'websocket', connected: true, websocketFailures: 0, ...explained('realtime.websocket') };
+    this.deps.logger.info('real-time tracking: Jellyfin WebSocket connected');
   }
 
   private onWebsocketFailure(error: unknown, connection: JellyfinConnection, client: MediaServerClient, generation: number): void {
     const failures = this.status.websocketFailures + 1;
-    const message = error instanceof Error ? error.message : String(error);
-    this.status = { ...this.status, connected: this.pollingClient !== null, websocketFailures: failures, lastError: message };
-    this.deps.logger.warn({ failures, err: message }, 'WebSocket Jellyfin indisponible');
+    const lastError = lastErrorOf(error);
+    this.status = { ...this.status, connected: this.pollingClient !== null, websocketFailures: failures, ...lastError };
+    this.deps.logger.warn({ failures, err: lastError.lastError }, 'Jellyfin WebSocket unavailable');
 
     if (failures >= this.options.maxWebsocketFailures) {
       if (!this.pollingClient) {
-        this.startPolling(client, 'polling', generation, `WebSocket indisponible après ${failures} essais : polling`);
+        this.startPolling(client, 'polling', generation, { key: 'realtime.pollingAfterFailures', params: { failures } });
       }
       this.schedule(() => this.connectWebsocket(connection, client, generation), this.options.websocketRetryMs, generation);
     } else {
@@ -266,12 +286,13 @@ export class RealtimeService {
 
   // --- Polling --------------------------------------------------------------------------------
 
-  private startPolling(client: MediaServerClient, source: MediaSource, generation: number, detail: string): void {
+  private startPolling(client: MediaServerClient, source: MediaSource, generation: number, reason: { key: ApiMessageKey; params?: ApiMessageParams }): void {
     this.pollingClient = client;
     this.pollingSource = source;
     this.client = { instance: client, source };
-    this.status = { ...this.status, mode: 'polling', connected: true, detail };
-    this.deps.logger.info({ detail }, 'suivi en temps réel : polling');
+    const detail = explained(reason.key, reason.params);
+    this.status = { ...this.status, mode: 'polling', connected: true, ...detail };
+    this.deps.logger.info({ detail: detail.detail }, 'real-time tracking: polling');
     void this.poll(generation);
   }
 
@@ -292,8 +313,8 @@ export class RealtimeService {
       await this.processing;
       if (this.status.activePlaybacks > 0) delay = this.options.pollActiveMs;
     } catch (error) {
-      this.status.lastError = error instanceof Error ? error.message : String(error);
-      this.deps.logger.warn({ err: this.status.lastError }, 'interrogation des sessions Jellyfin impossible');
+      this.status = { ...this.status, ...lastErrorOf(error) };
+      this.deps.logger.warn({ err: this.status.lastError }, 'Jellyfin sessions query failed');
     }
     if (this.pollingClient === client && this.isCurrent(generation)) {
       this.pollTimer = setTimeout(() => void this.poll(generation), delay);
@@ -305,7 +326,7 @@ export class RealtimeService {
   private enqueueSnapshot(sessions: MediaServerSession[], source: MediaSource, receivedAt: Date): void {
     this.processing = this.processing
       .then(() => this.process(sessions, source, receivedAt))
-      .catch((error: unknown) => this.deps.logger.error({ err: error }, "échec du traitement d'un état des sessions"));
+      .catch((error: unknown) => this.deps.logger.error({ err: error }, 'processing a session state failed'));
   }
 
   private async process(sessions: MediaServerSession[], source: MediaSource, receivedAt: Date, stoppedAt?: Date): Promise<void> {
@@ -323,11 +344,11 @@ export class RealtimeService {
       // Seuls les événements nouveaux alimentent les sessions : un doublon n'est jamais compté deux fois.
       if (builder && result.status === 'inserted') {
         await builder.handle(observation, result.id).catch((error: unknown) =>
-          this.deps.logger.error({ err: error, type: observation.event.type }, 'mise à jour de la session impossible'),
+          this.deps.logger.error({ err: error, type: observation.event.type }, 'session update failed'),
         );
       }
     }
-    await builder?.afterSnapshot().catch((error: unknown) => this.deps.logger.error({ err: error }, 'clôture des sessions orphelines impossible'));
+    await builder?.afterSnapshot().catch((error: unknown) => this.deps.logger.error({ err: error }, 'closing orphan sessions failed'));
   }
 
   /**
@@ -354,12 +375,12 @@ export class RealtimeService {
         const reference = this.silentSince();
         if (!this.isCurrent(generation) || reference === null) return;
         if (await this.verifySessions(reference, generation)) return;
-        this.deps.logger.warn({ lastSeenAt: reference }, 'aucune nouvelle de Jellyfin : sessions ouvertes closes comme interrompues');
+        this.deps.logger.warn({ lastSeenAt: reference }, 'no news from Jellyfin: open sessions closed as interrupted');
         await builder.interruptAll(reference);
         this.state = new Map();
         this.status.activePlaybacks = 0;
       })
-      .catch((error: unknown) => this.deps.logger.error({ err: error }, 'interruption des sessions impossible'));
+      .catch((error: unknown) => this.deps.logger.error({ err: error }, 'interrupting sessions failed'));
     return this.processing;
   }
 
@@ -377,13 +398,13 @@ export class RealtimeService {
   private async verifySessions(lastSeenAt: Date, generation: number): Promise<boolean> {
     const client = this.client;
     if (!client) return false;
-    this.deps.logger.info({ lastSeenAt }, 'aucune nouvelle de Jellyfin pendant une lecture : état des sessions redemandé');
+    this.deps.logger.info({ lastSeenAt }, 'no news from Jellyfin during playback: session state requested again');
     let sessions: MediaServerSession[];
     try {
       sessions = await client.instance.getSessions();
     } catch (error) {
-      this.status.lastError = error instanceof Error ? error.message : String(error);
-      this.deps.logger.warn({ err: this.status.lastError }, 'interrogation des sessions Jellyfin impossible');
+      this.status = { ...this.status, ...lastErrorOf(error) };
+      this.deps.logger.warn({ err: this.status.lastError }, 'Jellyfin sessions query failed');
       return false;
     }
     if (!this.isCurrent(generation)) return true;
@@ -397,8 +418,12 @@ export class RealtimeService {
     return this.running && generation === this.generation;
   }
 
-  private setIdle(detail: string): void {
-    this.status = { ...this.status, mode: 'idle', connected: false, detail };
+  private setIdle(error: unknown): void {
+    const detail =
+      error instanceof MessageError
+        ? explained(error.key, error.params)
+        : { detail: error instanceof Error ? error.message : String(error), detailKey: undefined, detailParams: undefined };
+    this.status = { ...this.status, mode: 'idle', connected: false, ...detail };
   }
 
   private schedule(task: () => Promise<void>, delayMs: number, generation: number): void {

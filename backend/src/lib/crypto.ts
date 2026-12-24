@@ -12,7 +12,7 @@ const IV_BYTES = 12;
 const KEY_BYTES = 32;
 
 export class SecretDecryptionError extends Error {
-  constructor(message = 'Secret illisible : clé de chiffrement différente ou donnée altérée.') {
+  constructor(message = 'Unreadable secret: different encryption key or altered data.') {
     super(message);
     this.name = 'SecretDecryptionError';
   }
@@ -20,7 +20,7 @@ export class SecretDecryptionError extends Error {
 
 function assertKey(key: Buffer): void {
   if (key.length !== KEY_BYTES) {
-    throw new RangeError(`La clé de chiffrement doit faire ${KEY_BYTES} octets.`);
+    throw new RangeError(`The encryption key must be ${KEY_BYTES} bytes.`);
   }
 }
 
@@ -37,7 +37,7 @@ export function decryptSecret(encoded: string, key: Buffer): string {
   assertKey(key);
   const [version, iv, tag, data] = encoded.split(':');
   if (version !== FORMAT_VERSION || !iv || !tag || data === undefined) {
-    throw new SecretDecryptionError('Format de secret inconnu.');
+    throw new SecretDecryptionError('Unknown secret format.');
   }
   try {
     const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(iv, 'base64'));

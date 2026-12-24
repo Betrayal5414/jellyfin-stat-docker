@@ -4,7 +4,7 @@ import type { JellyfinTestResponse } from '@contracts';
 import { Button } from '@openng/optimus-ui/button';
 import { InputText } from '@openng/optimus-ui/inputtext';
 import { Message } from '@openng/optimus-ui/message';
-import { apiErrorMessage } from '../../../core/api/api';
+import { apiErrorMessage, translatedMessage } from '../../../core/api/api';
 import { SetupState } from '../../../core/setup/setup-state';
 import { SettingsApi } from '../../settings/settings-api';
 import { FloatLabel } from '@openng/optimus-ui/floatlabel';
@@ -80,7 +80,7 @@ export class SetupJellyfinForm {
       if (withTest) {
         const result = await this.api.testJellyfin(values);
         if (!result.ok) {
-          this.failedTest.set(result.error.message);
+          this.failedTest.set(translatedMessage(result.error));
           return;
         }
         this.testResult.set(result);

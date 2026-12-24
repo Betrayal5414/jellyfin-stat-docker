@@ -49,13 +49,13 @@ export class SettingsPage {
   };
   protected readonly tabs: { value: SettingsTab; label: string; icon: string }[] = [
     { value: 'jellyfin', label: 'Jellyfin', icon: 'ti ti-server' },
-    { value: 'account', label: 'Compte', icon: 'ti ti-user-shield' },
-    { value: 'sync', label: 'Synchronisation', icon: 'ti ti-refresh' },
-    { value: 'stats', label: 'Statistiques', icon: 'ti ti-adjustments' },
-    { value: 'exclusions', label: 'Exclusions', icon: 'ti ti-filter-off' },
-    { value: 'appearance', label: 'Apparence', icon: 'ti ti-palette' },
-    { value: 'data', label: 'Données', icon: 'ti ti-database' },
-    { value: 'about', label: 'À propos', icon: 'ti ti-info-circle' },
+    { value: 'account', label: $localize`Compte`, icon: 'ti ti-user-shield' },
+    { value: 'sync', label: $localize`Synchronisation`, icon: 'ti ti-refresh' },
+    { value: 'stats', label: $localize`Statistiques`, icon: 'ti ti-adjustments' },
+    { value: 'exclusions', label: $localize`Exclusions`, icon: 'ti ti-filter-off' },
+    { value: 'appearance', label: $localize`Apparence`, icon: 'ti ti-palette' },
+    { value: 'data', label: $localize`Données`, icon: 'ti ti-database' },
+    { value: 'about', label: $localize`À propos`, icon: 'ti ti-info-circle' },
   ];
 
   constructor() {

@@ -25,8 +25,8 @@ function fieldCoverage(items: MediaServerItem[]): Record<string, string> {
     'image Primary': (i) => Boolean(i.imageTags['Primary']),
     blurhash: (i) => i.primaryBlurhash !== null,
     parentId: (i) => i.parentId !== null,
-    'fichier (taille)': (i) => i.file?.sizeBytes != null,
-    'fichier (flux)': (i) => (i.file?.mediaStreams.length ?? 0) > 0,
+    'file (size)': (i) => i.file?.sizeBytes != null,
+    'file (streams)': (i) => (i.file?.mediaStreams.length ?? 0) > 0,
   };
   return Object.fromEntries(Object.entries(checks).map(([name, check]) => [name, percent(items.filter(check).length, items.length)]));
 }
@@ -36,20 +36,20 @@ await runCli(async () => {
   const db = createDatabase(config.db);
   try {
     const connection = await new JellyfinConnectionService(new SettingsRepository(db), config.security.secretKey).getConnection();
-    console.log('Configuration utilisée : celle enregistrée dans l’application (Paramètres → Jellyfin)\n');
+    console.log('Configuration used: the one saved in the application (Settings → Jellyfin)\n');
     const client = createJellyfinClient(connection);
 
     const info = await client.getServerInfo();
     const caps = capabilitiesFor(info.version);
-    console.log(`✔ Serveur : version ${info.version} (prise en charge : ${caps.supported ? 'oui' : 'NON'}, WebSocket sessions : ${caps.sessionsWebSocket ? 'oui' : 'non'})`);
+    console.log(`✔ Server: version ${info.version} (supported: ${caps.supported ? 'yes' : 'NO'}, sessions WebSocket: ${caps.sessionsWebSocket ? 'yes' : 'no'})`);
 
     const users = await client.getUsers();
-    console.log(`✔ Utilisateurs : ${users.length} dont ${users.filter((u) => u.isAdministrator).length} administrateur(s), ${users.filter((u) => u.isDisabled).length} désactivé(s)`);
+    console.log(`✔ Users: ${users.length}, of which ${users.filter((u) => u.isAdministrator).length} administrator(s), ${users.filter((u) => u.isDisabled).length} disabled`);
 
     const libraries = await client.getLibraries();
     const byType = new Map<string, number>();
-    for (const library of libraries) byType.set(library.collectionType ?? '(aucun)', (byType.get(library.collectionType ?? '(aucun)') ?? 0) + 1);
-    console.log(`✔ Bibliothèques : ${libraries.length} (${[...byType].map(([t, n]) => `${t} × ${n}`).join(', ')})`);
+    for (const library of libraries) byType.set(library.collectionType ?? '(none)', (byType.get(library.collectionType ?? '(none)') ?? 0) + 1);
+    console.log(`✔ Libraries: ${libraries.length} (${[...byType].map(([t, n]) => `${t} × ${n}`).join(', ')})`);
 
     for (const type of ['movies', 'tvshows']) {
       const library = libraries.find((l) => l.collectionType === type);
@@ -59,25 +59,25 @@ await runCli(async () => {
         const total = (await client.getItems({ libraryId: library.id, types: [kind], startIndex: 0, limit: 1 })).totalRecordCount;
         if (total > 0) counts.push(`${kind} × ${total}`);
       }
-      console.log(`✔ Bibliothèque « ${type} » : ${counts.join(', ') || 'vide'}`);
+      console.log(`✔ Library “${type}”: ${counts.join(', ') || 'empty'}`);
       const page = await client.getItems({ libraryId: library.id, startIndex: 0, limit: 50 });
       const types = new Map<string, number>();
       for (const item of page.items) types.set(item.type, (types.get(item.type) ?? 0) + 1);
-      console.log(`✔ Médias d'une bibliothèque « ${type} » : ${page.totalRecordCount} au total ; échantillon de ${page.items.length} (${[...types].map(([t, n]) => `${t} × ${n}`).join(', ')})`);
+      console.log(`✔ Media of a “${type}” library: ${page.totalRecordCount} in total; sample of ${page.items.length} (${[...types].map(([t, n]) => `${t} × ${n}`).join(', ')})`);
       const episodes = page.items.filter((i) => i.type === 'Episode');
       if (episodes.length > 0) {
-        console.log(`    épisodes avec série et saison : ${percent(episodes.filter((e) => e.seriesId && e.seasonId).length, episodes.length)}`);
+        console.log(`    episodes with show and season: ${percent(episodes.filter((e) => e.seriesId && e.seasonId).length, episodes.length)}`);
       }
       for (const [field, value] of Object.entries(fieldCoverage(page.items))) console.log(`    ${field.padEnd(18)} ${value}`);
     }
 
     const sessions = await client.getSessions();
     const playing = sessions.filter((s) => s.nowPlaying);
-    console.log(`✔ Sessions : ${sessions.length} ouverte(s), ${playing.length} lecture(s) en cours`);
+    console.log(`✔ Sessions: ${sessions.length} open, ${playing.length} playing`);
     if (playing.length > 0) {
-      console.log(`    position connue : ${percent(playing.filter((s) => s.playState?.positionTicks != null).length, playing.length)}, méthode connue : ${percent(playing.filter((s) => s.playState?.playMethod).length, playing.length)}, durée du média connue : ${percent(playing.filter((s) => s.nowPlaying?.runtimeTicks).length, playing.length)}`);
+      console.log(`    known position: ${percent(playing.filter((s) => s.playState?.positionTicks != null).length, playing.length)}, known method: ${percent(playing.filter((s) => s.playState?.playMethod).length, playing.length)}, known media duration: ${percent(playing.filter((s) => s.nowPlaying?.runtimeTicks).length, playing.length)}`);
     }
-    console.log('\nDiagnostic terminé : toutes les réponses de Jellyfin ont été comprises.');
+    console.log('\nDiagnosis finished: all Jellyfin responses were understood.');
   } finally {
     await db.destroy();
   }

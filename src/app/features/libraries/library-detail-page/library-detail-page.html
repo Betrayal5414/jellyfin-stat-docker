@@ -1,11 +1,11 @@
 <a pButton routerLink="/bibliotheques" [text]="true" class="mb-4">
   <i class="ti ti-arrow-left" pButtonIcon aria-hidden="true"></i>
-  <span pButtonLabel>Retour aux bibliothèques</span>
+  <span i18n pButtonLabel>Retour aux bibliothèques</span>
 </a>
 
 @if (error(); as message) {
-  <h1 class="text-2xl font-semibold">Bibliothèque introuvable</h1>
-  <app-empty-state icon="ti ti-books-off" title="Impossible d’afficher cette bibliothèque" [message]="message" />
+  <h1 i18n class="text-2xl font-semibold">Bibliothèque introuvable</h1>
+  <app-empty-state icon="ti ti-books-off" title="Impossible d’afficher cette bibliothèque" i18n-title [message]="message" />
 } @else if (library(); as library) {
   <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
     <div class="identity">
@@ -16,10 +16,10 @@
         @if (library.archived || !library.isTracked) {
           <div class="identity__tags">
             @if (library.archived) {
-              <p-tag value="Archivée" severity="secondary" title="Supprimée de Jellyfin : son historique est conservé" />
+              <p-tag i18n-value value="Archivée" severity="secondary" title="Supprimée de Jellyfin : son historique est conservé" i18n-title />
             }
             @if (!library.isTracked) {
-              <p-tag value="Non suivie" severity="warn" title="Ses lectures ne sont pas comptées dans les statistiques" />
+              <p-tag i18n-value value="Non suivie" severity="warn" title="Ses lectures ne sont pas comptées dans les statistiques" i18n-title />
             }
           </div>
         }
@@ -29,7 +29,7 @@
   </div>
 
   <!-- Comme sur la fiche d'un média : « En bref » (période fixe) et bandeau (période choisie) réunis. -->
-  <p-card class="mb-6" role="region" aria-label="En bref">
+  <p-card class="mb-6" role="region" aria-label="En bref" i18n-aria-label>
     <dl class="windows grid grid-cols-2 gap-4 text-center md:grid-cols-4">
       @for (window of windows(); track window.key) {
         <div>
@@ -46,7 +46,7 @@
     class="relative mb-6"
     role="region"
     aria-labelledby="titre-activite"
-    header="Activité"
+    header="Activité" i18n-header
     [pt]="{ title: { id: 'titre-activite', role: 'heading', 'aria-level': 2 } }"
   >
     <app-activity-chart class="mt-10" [data]="timeseries.value()" [loading]="timeseries.isLoading() || !timeseries.hasValue()" />
@@ -56,11 +56,11 @@
     class="mb-6"
     role="region"
     aria-labelledby="titre-habitudes"
-    header="Habitudes"
-    subheader="Jour et heure des visionnages, cumulés sur la période"
+    header="Habitudes" i18n-header
+    subheader="Jour et heure des visionnages, cumulés sur la période" i18n-subheader
     [pt]="{ title: { id: 'titre-habitudes', role: 'heading', 'aria-level': 2 } }"
   >
-    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="'Visionnages de la bibliothèque ' + library.name + ' par jour et par heure'" />
+    <app-heatmap [data]="heatmap.value()" [loading]="heatmap.isLoading()" [label]="heatmapLabel(library.name)" />
   </p-card>
 
   <div class="grid grid-cols-1 gap-6 row--thirds">
@@ -68,7 +68,7 @@
       <p-card
         role="region"
         aria-labelledby="titre-films"
-        header="Films les plus regardés"
+        header="Films les plus regardés" i18n-header
         [pt]="{ title: { id: 'titre-films', role: 'heading', 'aria-level': 2 } }"
       >
         <app-ranked-media class="mt-5" [items]="topMovies.value()?.items ?? []" [loading]="topMovies.isLoading()" />
@@ -78,8 +78,8 @@
       <p-card
         role="region"
         aria-labelledby="titre-series"
-        header="Séries les plus regardées"
-        subheader="Épisodes vus"
+        header="Séries les plus regardées" i18n-header
+        subheader="Épisodes vus" i18n-subheader
         [pt]="{ title: { id: 'titre-series', role: 'heading', 'aria-level': 2 } }"
       >
         <app-ranked-media class="mt-5" [items]="topSeries.value()?.items ?? []" [loading]="topSeries.isLoading()" />
@@ -88,8 +88,8 @@
     <p-card
       role="region"
       aria-labelledby="titre-utilisateurs"
-      header="Utilisateurs les plus actifs"
-      subheader="Par temps de visionnage"
+      header="Utilisateurs les plus actifs" i18n-header
+      subheader="Par temps de visionnage" i18n-subheader
       [pt]="{ title: { id: 'titre-utilisateurs', role: 'heading', 'aria-level': 2 } }"
     >
       <app-ranked-users [items]="topUsers.value()?.items ?? []" [loading]="topUsers.isLoading()" />
@@ -97,7 +97,7 @@
   </div>
 } @else {
   <div class="grid grid-cols-1 gap-6" aria-live="polite">
-    <span class="sr-only">Chargement de la bibliothèque…</span>
+    <span i18n class="sr-only">Chargement de la bibliothèque…</span>
     <p-skeleton height="6rem" />
     <p-skeleton height="8rem" />
   </div>

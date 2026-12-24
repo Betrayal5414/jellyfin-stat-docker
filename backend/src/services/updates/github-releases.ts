@@ -3,6 +3,8 @@ import { createWriteStream } from 'node:fs';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+import type { ApiMessageKey, ApiMessageParams } from '@contracts';
+import { MessageError } from '../../lib/message-error.js';
 
 /**
  * Lecture des Releases d'un dépôt GitHub (privé : jeton à portée limitée, permission « Contents » en
@@ -31,12 +33,13 @@ export interface GithubRelease {
 
 export type GithubErrorCode = 'unauthorized' | 'not_found' | 'rate_limited' | 'network' | 'too_large' | 'unexpected';
 
-export class GithubReleasesError extends Error {
+export class GithubReleasesError extends MessageError {
   constructor(
     readonly code: GithubErrorCode,
-    message: string,
+    key: ApiMessageKey,
+    params?: ApiMessageParams,
   ) {
-    super(message);
+    super(key, params);
     this.name = 'GithubReleasesError';
   }
 }
@@ -53,10 +56,10 @@ export interface GithubReleasesClient {
 type Fetch = typeof fetch;
 
 function errorFor(status: number): GithubReleasesError {
-  if (status === 401) return new GithubReleasesError('unauthorized', 'GitHub refuse le jeton (invalide, expiré ou révoqué).');
-  if (status === 403 || status === 429) return new GithubReleasesError('rate_limited', 'GitHub refuse la demande (limite atteinte ou jeton sans la permission « Contents »).');
-  if (status === 404) return new GithubReleasesError('not_found', 'Dépôt introuvable, ou le jeton ne donne pas accès à ce dépôt.');
-  return new GithubReleasesError('unexpected', `Réponse inattendue de GitHub (${status}).`);
+  if (status === 401) return new GithubReleasesError('unauthorized', 'github.unauthorized');
+  if (status === 403 || status === 429) return new GithubReleasesError('rate_limited', 'github.rateLimited');
+  if (status === 404) return new GithubReleasesError('not_found', 'github.notFound');
+  return new GithubReleasesError('unexpected', 'github.unexpectedStatus', { status });
 }
 
 export class HttpGithubReleasesClient implements GithubReleasesClient {
@@ -76,7 +79,7 @@ export class HttpGithubReleasesClient implements GithubReleasesClient {
       return await this.fetchImpl(url, init);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new GithubReleasesError('network', `GitHub injoignable : ${reason}`);
+      throw new GithubReleasesError('network', 'github.unreachable', { reason });
     }
   }
 
@@ -102,7 +105,7 @@ export class HttpGithubReleasesClient implements GithubReleasesClient {
       html_url?: unknown;
       assets?: { id?: unknown; name?: unknown; size?: unknown }[];
     };
-    if (typeof body.tag_name !== 'string') throw new GithubReleasesError('unexpected', 'Release sans étiquette.');
+    if (typeof body.tag_name !== 'string') throw new GithubReleasesError('unexpected', 'github.noTag');
     return {
       tag: body.tag_name,
       body: typeof body.body === 'string' ? body.body : '',
@@ -129,7 +132,7 @@ export class HttpGithubReleasesClient implements GithubReleasesClient {
     });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location');
-      if (!location || !location.startsWith('https://')) throw new GithubReleasesError('unexpected', 'Redirection de GitHub invalide.');
+      if (!location || !location.startsWith('https://')) throw new GithubReleasesError('unexpected', 'github.invalidRedirect');
       response = await this.request(location, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/octet-stream' }, signal });
     }
     if (!response.ok || !response.body) throw errorFor(response.status);
@@ -139,7 +142,7 @@ export class HttpGithubReleasesClient implements GithubReleasesClient {
   async fetchAsset(repository: string, token: string, assetId: number, maxBytes: number): Promise<Buffer> {
     const response = await this.assetBody(repository, token, assetId, this.timeoutMs);
     const data = Buffer.from(await response.arrayBuffer());
-    if (data.length > maxBytes) throw new GithubReleasesError('too_large', 'Fichier joint plus gros que prévu.');
+    if (data.length > maxBytes) throw new GithubReleasesError('too_large', 'github.assetTooLarge');
     return data;
   }
 
@@ -151,7 +154,7 @@ export class HttpGithubReleasesClient implements GithubReleasesClient {
       transform(chunk: Buffer, _encoding, callback) {
         bytes += chunk.length;
         if (bytes > maxBytes) {
-          callback(new GithubReleasesError('too_large', 'Archive plus grosse que la limite autorisée.'));
+          callback(new GithubReleasesError('too_large', 'github.archiveTooLarge'));
           return;
         }
         hash.update(chunk);

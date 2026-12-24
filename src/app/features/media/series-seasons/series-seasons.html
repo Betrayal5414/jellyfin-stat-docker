@@ -1,5 +1,5 @@
 @if (tabs().length === 0) {
-  <p class="py-4 text-center text-muted-color">Aucun épisode connu pour cette série.</p>
+  <p i18n class="py-4 text-center text-muted-color">Aucun épisode connu pour cette série.</p>
 } @else {
   <p-tabs [value]="initialTab()" [scrollable]="true" [dt]="stacked() ? listTabsTokens : undefined">
     <p-tablist>
@@ -26,7 +26,7 @@
                           <a class="episode__link wrap-anywhere" [routerLink]="['/series', seriesId(), 'episodes', episode.id]">{{ episode.name }}</a>
                         }
                         @if (episode.archived || episode.isPlaceholder) {
-                          <p-tag value="Supprimé" severity="secondary" />
+                          <p-tag i18n-value value="Supprimé" severity="secondary" />
                         }
                       </span>
                       <span class="text-sm text-muted-color">
@@ -34,13 +34,13 @@
                           {{ episode.runtimeTicks | ticks }} ·
                         }
                         @if (episode.watchCount > 0) {
-                          {{ episode.watchCount }} visionnage{{ episode.watchCount > 1 ? 's' : '' }} · {{ episode.totalPlayMs | duration }}
+                          {{ watchesLabel(episode.watchCount) }} · {{ episode.totalPlayMs | duration }}
                         } @else {
-                          Jamais vu
+                          <ng-container i18n>Jamais vu</ng-container>
                         }
                       </span>
                       @if (episode.lastWatchedAt) {
-                        <span class="text-sm text-muted-color">Dernière lecture {{ episode.lastWatchedAt | relativeTime }}</span>
+                        <span i18n class="text-sm text-muted-color">Dernière lecture {{ episode.lastWatchedAt | relativeTime }}</span>
                       }
                     </div>
                     @if (episode.watchCount > 0) {
@@ -52,7 +52,7 @@
                         severity="secondary"
                         class="-me-2"
                         [attr.aria-expanded]="open"
-                        [attr.aria-label]="(open ? 'Masquer' : 'Afficher') + ' les visionnages de « ' + episode.name + ' »'"
+                        [attr.aria-label]="toggleLabel(open, episode.name)"
                         (click)="toggle(episode.id)"
                       >
                         <i [class]="open ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
@@ -72,13 +72,13 @@
             <p-table [value]="tab.episodes" dataKey="id" [tableStyle]="{ 'min-width': '40rem' }">
               <ng-template #header>
                 <tr>
-                  <th scope="col"><span class="sr-only">Visionnages de l’épisode</span></th>
-                  <th scope="col">N°</th>
-                  <th scope="col">Épisode</th>
-                  <th scope="col">Durée</th>
-                  <th scope="col">Visionnages</th>
-                  <th scope="col">Temps</th>
-                  <th scope="col">Dernière lecture</th>
+                  <th scope="col"><span i18n class="sr-only">Visionnages de l’épisode</span></th>
+                  <th i18n scope="col">N°</th>
+                  <th i18n scope="col">Épisode</th>
+                  <th i18n scope="col">Durée</th>
+                  <th i18n scope="col">Visionnages</th>
+                  <th i18n scope="col">Temps</th>
+                  <th i18n scope="col">Dernière lecture</th>
                 </tr>
               </ng-template>
               <ng-template #body let-episode let-expanded="expanded">
@@ -93,7 +93,7 @@
                         [rounded]="true"
                         severity="secondary"
                         [attr.aria-expanded]="expanded"
-                        [attr.aria-label]="(expanded ? 'Masquer' : 'Afficher') + ' les visionnages de « ' + episode.name + ' »'"
+                        [attr.aria-label]="toggleLabel(expanded, episode.name)"
                       >
                         <i [class]="expanded ? 'ti ti-chevron-down' : 'ti ti-chevron-right'" pButtonIcon aria-hidden="true"></i>
                       </button>
@@ -107,13 +107,13 @@
                       <a class="episode__link" [routerLink]="['/series', seriesId(), 'episodes', episode.id]">{{ episode.name }}</a>
                     }
                     @if (episode.archived || episode.isPlaceholder) {
-                      <p-tag value="Supprimé" severity="secondary" />
+                      <p-tag i18n-value value="Supprimé" severity="secondary" />
                     }
                   </td>
                   <td class="whitespace-nowrap">{{ episode.runtimeTicks ? (episode.runtimeTicks | ticks) : '—' }}</td>
                   <td>{{ episode.watchCount }}</td>
                   <td class="whitespace-nowrap">{{ episode.watchCount > 0 ? (episode.totalPlayMs | duration) : '—' }}</td>
-                  <td class="whitespace-nowrap">{{ episode.lastWatchedAt ? (episode.lastWatchedAt | relativeTime) : 'Jamais' }}</td>
+                  <td class="whitespace-nowrap">{{ episode.lastWatchedAt ? (episode.lastWatchedAt | relativeTime) : text.never }}</td>
                 </tr>
               </ng-template>
               <!-- Ligne dépliée : visionnages de l'épisode, chargés à l'ouverture. -->
