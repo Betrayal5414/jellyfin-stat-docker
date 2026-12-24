@@ -2,6 +2,17 @@
 
 Changes to Jellyfin Stat, release by release.
 
+## [1.6.1] - 2026-12-24
+
+### Highlights
+- **Lighter public repository**: without the Bruno collection, the OpenAPI specification or the API guide.
+
+### Details
+
+#### Public repository: without the API documentation
+- The Bruno collection (`bruno/`), the OpenAPI specification (`backend/openapi.yaml`) and the API guide (`doc/API.md`, written in French) are no longer published here: no public file used them.
+- Application, Docker image and API unchanged: this update can wait.
+
 ## [1.6.0] - 2026-12-24
 
 ### Highlights
