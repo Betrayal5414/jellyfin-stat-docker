@@ -19,7 +19,9 @@ import { SystemRepository } from '../repositories/system.repository.js';
 import { ImportRepository } from '../repositories/import.repository.js';
 import { MediaQueryRepository } from '../repositories/media-query.repository.js';
 import { StatsQueryRepository } from '../repositories/stats-query.repository.js';
+import { UnwatchedMediaRepository } from '../repositories/unwatched-media.repository.js';
 import { ItemDetailService } from '../services/catalog/item-detail.js';
+import { UnwatchedMediaService } from '../services/catalog/unwatched-media.js';
 import { SystemController } from './controllers/system.controller.js';
 import { UpdatesController } from './controllers/updates.controller.js';
 import { maintenanceGuard } from './middlewares/maintenance.js';
@@ -51,7 +53,8 @@ export function createApiRouter(deps: AppDependencies): Router {
   const imports = new ImportsController(new ImportRepository(deps.db), deps.imports);
   const stats = new StatsController(deps.statsQuery);
   const mediaQuery = new MediaQueryRepository(deps.db);
-  const items = new ItemsController(mediaQuery, deps.statsQuery, new ItemDetailService(mediaQuery, new StatsQueryRepository(deps.db)), deps.mediaMerge, deps.statsUpdater);
+  const unwatchedMedia = new UnwatchedMediaService(new UnwatchedMediaRepository(deps.db), deps.statsSettings, deps.now);
+  const items = new ItemsController(mediaQuery, deps.statsQuery, new ItemDetailService(mediaQuery, new StatsQueryRepository(deps.db)), deps.mediaMerge, deps.statsUpdater, unwatchedMedia);
   const images = new ImagesController(deps.getMediaServer);
   const statsSettings = new StatsSettingsController(deps.statsSettings, deps.statWatches, deps.scheduler, deps.logger);
   const exclusions = new ExclusionsController(deps.exclusions);
@@ -136,6 +139,7 @@ export function createApiRouter(deps: AppDependencies): Router {
   router.get('/stats/genres', stats.genres);
   router.get('/items', items.catalog);
   router.get('/items/recently-added', items.recentlyAdded);
+  router.get('/items/unwatched', items.unwatched);
   router.get('/items/:id', items.detail);
   router.get('/items/:id/episodes', items.episodes);
   router.post('/items/:id/merge', items.merge);

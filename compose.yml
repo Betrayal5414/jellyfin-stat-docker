@@ -1,7 +1,7 @@
 # Jellyfin Stat with Docker Compose: the application and its MariaDB database.
-#   1. copy .env.example to .env and choose the two passwords;
-#   2. docker compose up -d;
-#   3. open http://<machine>:3000 right away and create your account in the wizard.
+#   1. docker compose up -d;
+#   2. open http://<machine>:3000 right away and create your account in the wizard.
+# Optional settings (port, logs): see .env.example.
 # Update: docker compose pull && docker compose up -d
 name: jellyfin-stat
 
@@ -18,7 +18,8 @@ services:
       DB_PORT: '3306'
       DB_NAME: jellyfin_stat
       DB_USER: jellyfin_stat
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      # The database is only reachable from this Compose project: a default password is enough.
+      DB_PASSWORD: ${DB_PASSWORD:-jellyfin_stat}
       # Optional: otherwise the key is created on first start in the app-data volume.
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -31,10 +32,11 @@ services:
     image: mariadb:11.4
     restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD in .env}
+      # Administrator password: random, never used by the application.
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
       MARIADB_DATABASE: jellyfin_stat
       MARIADB_USER: jellyfin_stat
-      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-jellyfin_stat}
       TZ: UTC
     volumes:
       - mariadb-data:/var/lib/mysql

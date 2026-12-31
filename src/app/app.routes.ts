@@ -12,6 +12,7 @@ const PAGES: Record<string, () => Promise<Type<unknown>>> = {
   films: () => import('./features/media/catalog-page/catalog-page').then((m) => m.CatalogPage),
   series: () => import('./features/media/catalog-page/catalog-page').then((m) => m.CatalogPage),
   bibliotheques: () => import('./features/libraries/libraries-page/libraries-page').then((m) => m.LibrariesPage),
+  'non-regardes': () => import('./features/media/unwatched-page/unwatched-page').then((m) => m.UnwatchedPage),
   rapports: () => import('./features/reports/reports-page/reports-page').then((m) => m.ReportsPage),
   parametres: () => import('./features/settings/settings-page/settings-page').then((m) => m.SettingsPage),
 };

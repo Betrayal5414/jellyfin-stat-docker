@@ -21,12 +21,12 @@ export function readStoredLibrary(key: string | undefined): string | null {
 }
 
 /**
- * Bibliothèques proposées : actives, suivies, avec au moins un visionnage (l'API les trie par nom) ;
+ * Bibliothèques proposées : actives, suivies, avec au moins un visionnage sauf avec `includeUnwatched` (l'API les trie par nom) ;
  * avec `collectionType`, seulement celles de ce type Jellyfin (`movies`, `tvshows`).
  */
-export function selectableLibraries(libraries: readonly LibraryDto[], collectionType: string | null = null): LibraryDto[] {
+export function selectableLibraries(libraries: readonly LibraryDto[], collectionType: string | null = null, includeUnwatched = false): LibraryDto[] {
   return libraries.filter(
-    (library) => !library.archived && library.isTracked && library.watchCount > 0 && (collectionType === null || library.collectionType === collectionType),
+    (library) => !library.archived && library.isTracked && (includeUnwatched || library.watchCount > 0) && (collectionType === null || library.collectionType === collectionType),
   );
 }
 
@@ -49,6 +49,8 @@ export class LibraryPicker {
   readonly storageKey = input<string>();
   /** Type Jellyfin des bibliothèques proposées (`movies` sur la page Films, `tvshows` sur Séries) ; `null` : toutes. */
   readonly collectionType = input<string | null>(null);
+  /** Propose aussi les bibliothèques sans aucun visionnage (page « Médias non regardés »). */
+  readonly includeUnwatched = input(false);
   /** Où ouvrir la liste : `body` dans une boîte, dont le contenu défile et la couperait. */
   readonly appendTo = input<'body'>();
   /** Toute la largeur disponible, sur tous les écrans (par défaut : sur téléphone seulement). */
@@ -57,7 +59,7 @@ export class LibraryPicker {
   protected readonly libraries = httpResource<LibraryListResponse>(() => apiUrl('libraries'));
   protected readonly options = computed(() => [
     { label: $localize`Toutes les bibliothèques`, value: ALL },
-    ...selectableLibraries(this.libraries.hasValue() ? this.libraries.value().items : [], this.collectionType()).map((library) => ({ label: library.name, value: library.id })),
+    ...selectableLibraries(this.libraries.hasValue() ? this.libraries.value().items : [], this.collectionType(), this.includeUnwatched()).map((library) => ({ label: library.name, value: library.id })),
   ]);
   protected readonly selected = computed(() => this.libraryId() ?? ALL);
 

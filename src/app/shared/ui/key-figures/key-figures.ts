@@ -7,10 +7,7 @@ import { Card } from '@openng/optimus-ui/card';
 import { Skeleton } from '@openng/optimus-ui/skeleton';
 import type { KeyFigure } from '../../../interfaces/key-figure';
 import { formatDuration } from '../../pipes/format';
-import { PercentLabelPipe } from '../../pipes/format.pipes';
-
-/** Circonférence de l'anneau (rayon 26 dans une zone de 64 × 64). */
-const RING_LENGTH = 2 * Math.PI * 26;
+import { PercentRing } from '../percent-ring/percent-ring';
 
 const count = (value: number) => value.toLocaleString(activeLocale());
 
@@ -18,11 +15,10 @@ const count = (value: number) => value.toLocaleString(activeLocale());
  * Chiffres clés d'une période dans un seul bandeau : visionnages avec l'anneau de la part terminée, puis
  * trois chiffres. Par défaut (tableau de bord, rapports, fiche bibliothèque) : temps de visionnage,
  * utilisateurs actifs et médias regardés ; une fiche peut fournir les siens par `figures`.
- * L'anneau est un SVG maison : `p-knob` d'Optimus est un curseur de saisie (`role="slider"`), pas un affichage.
  */
 @Component({
   selector: 'app-key-figures',
-  imports: [PercentLabelPipe, NgTemplateOutlet, Card, Skeleton],
+  imports: [PercentRing, NgTemplateOutlet, Card, Skeleton],
   templateUrl: './key-figures.html',
   styleUrl: './key-figures.css',
 })
@@ -55,7 +51,6 @@ export class KeyFigures {
     return totals && totals.watchCount > 0 ? Math.round((totals.completedCount / totals.watchCount) * 100) : 0;
   });
   protected readonly ringLabel = computed(() => $localize`${this.completedPercent()}:percent: % des visionnages terminés`);
-  protected readonly ringDash = computed(() => `${(this.completedPercent() / 100) * RING_LENGTH} ${RING_LENGTH}`);
 
   /** Les trois chiffres placés à droite de l'anneau. */
   protected readonly shownFigures = computed<KeyFigure[]>(() => {

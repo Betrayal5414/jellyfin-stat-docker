@@ -91,7 +91,7 @@ describe.skipIf(!existsSync(EXPORT))('temps de réponse sur l’export réel', (
         `/stats/heatmap?userId=${user}`, `/stats/top-media?userId=${user}&type=Movie&limit=10`, `/history/watches?userId=${user}&limit=10&includeShort=false`,
         `/stats/top-users?limit=100`,
       ],
-      'Films et séries': ['/items?type=Movie&limit=60', '/items?type=Series&limit=60'],
+      'Films et séries': ['/items?type=Movie&limit=60', '/items?type=Series&limit=60', '/items/unwatched?addedMonths=3', '/items/unwatched?unwatchedMonths=12'],
       'Fiche film': [`/items/${movie}`, `/items/${movie}/stats`, `/stats/overview?itemId=${movie}`, `/stats/timeseries?itemId=${movie}&granularity=month`, `/history/watches?itemId=${movie}&limit=10&includeShort=false`],
       'Fiche série': [`/items/${series}`, `/items/${series}/stats`, `/items/${series}/episodes`, `/stats/overview?itemId=${series}`],
       Bibliothèques: ['/libraries', `/libraries/${library}/stats`, `/stats/overview?libraryId=${library}`],

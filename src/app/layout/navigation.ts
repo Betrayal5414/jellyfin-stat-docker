@@ -16,6 +16,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { label: $localize`Films`, icon: 'ti ti-movie', path: 'films', phase: 16, description: $localize`Classements, lectures et informations de chaque film.` },
       { label: $localize`Séries`, icon: 'ti ti-device-tv', path: 'series', phase: 16, description: $localize`Saisons, épisodes vus et statistiques de chaque série.` },
       { label: $localize`Bibliothèques`, icon: 'ti ti-books', path: 'bibliotheques', phase: 17, description: $localize`Contenu, activité et classements de chaque bibliothèque.` },
+      { label: $localize`Non regardés`, icon: 'ti ti-eye-off', path: 'non-regardes', phase: 30, description: $localize`Films et séries que personne ne regarde, avec la place qu’ils occupent.` },
     ],
   },
   {

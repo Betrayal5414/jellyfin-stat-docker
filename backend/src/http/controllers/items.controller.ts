@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { MediaQueryRepository } from '../../repositories/media-query.repository.js';
 import type { ItemDetailService } from '../../services/catalog/item-detail.js';
 import { MergeError, type MediaMergeService } from '../../services/catalog/media-merge.js';
+import type { UnwatchedMediaService } from '../../services/catalog/unwatched-media.js';
 import type { StatsUpdater } from '../../services/stats/stats-updater.js';
 import { isValidLocalDate } from '../../services/stats/local-time.js';
 import type { StatsQueryService } from '../../services/stats/stats-query.service.js';
@@ -29,6 +30,18 @@ const catalogSchema = z
     since: z.iso.datetime({ offset: true, error: 'ISO 8601 instant expected (e.g. 2026-11-22T20:00:00Z)' }).optional(),
   })
   .refine((value) => value.from === undefined || value.to === undefined || value.from <= value.to, { message: '“from” must come before “to”', path: ['from'] });
+
+/** Médias non regardés : durée sans visionnage (0 : jamais regardé), ancienneté de l'ajout, tri et page. */
+const unwatchedSchema = z.object({
+  type: z.enum(['Movie', 'Series']).optional(),
+  libraryId: jellyfinId.optional(),
+  unwatchedMonths: z.coerce.number().int().min(0).max(120).default(0),
+  addedMonths: z.coerce.number().int().min(0).max(120).default(0),
+  sort: z.enum(['title', 'added', 'lastWatched', 'size']).default('size'),
+  order: z.enum(['asc', 'desc']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
 
 const mergeSchema = z.object({ targetId: jellyfinId });
 
@@ -57,6 +70,7 @@ export class ItemsController {
     private readonly details: ItemDetailService,
     private readonly mediaMerge: MediaMergeService,
     private readonly statsUpdater: StatsUpdater,
+    private readonly unwatchedMedia: UnwatchedMediaService,
   ) {}
 
   /** `GET /items` : films ou séries du catalogue, avec leurs chiffres sur la période. */
@@ -75,6 +89,19 @@ export class ItemsController {
         ...(query.from ? { from: query.from } : {}),
         ...(query.to ? { to: query.to } : {}),
         ...(query.since ? { since: query.since } : {}),
+      }),
+    );
+  };
+
+  /** `GET /items/unwatched` : films et séries que personne ne regarde, avec la place occupée. */
+  unwatched = async (req: Request, res: Response): Promise<void> => {
+    const { type, libraryId, order, ...query } = unwatchedSchema.parse(req.query);
+    res.json(
+      await this.unwatchedMedia.list({
+        ...query,
+        order: order ?? (query.sort === 'size' ? 'desc' : 'asc'),
+        ...(type ? { type } : {}),
+        ...(libraryId ? { libraryId } : {}),
       }),
     );
   };

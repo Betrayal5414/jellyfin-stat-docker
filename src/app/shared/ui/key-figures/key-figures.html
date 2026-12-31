@@ -17,15 +17,7 @@
       @if (loading()) {
         <p-skeleton shape="circle" size="5.25rem" />
       } @else {
-        <div class="relative shrink-0 size-21" role="img" [attr.aria-label]="ringLabel()">
-          <svg class="completion-ring size-full" viewBox="0 0 64 64" aria-hidden="true">
-            <circle class="completion-ring__track" cx="32" cy="32" r="26" />
-            @if (completedPercent() > 0) {
-              <circle class="completion-ring__value" cx="32" cy="32" r="26" [attr.stroke-dasharray]="ringDash()" />
-            }
-          </svg>
-          <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ completedPercent() | percentLabel }}</span>
-        </div>
+        <app-percent-ring [percent]="completedPercent()" [label]="ringLabel()" />
       }
       <div class="flex flex-col min-w-0 gap-1">
         <p class="text-sm font-medium text-muted-color">{{ watchLabel() }}</p>

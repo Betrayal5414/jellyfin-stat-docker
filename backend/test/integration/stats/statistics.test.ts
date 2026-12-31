@@ -573,6 +573,81 @@ describe('API des statistiques', () => {
     });
   });
 
+  describe('médias non regardés (phase 30)', () => {
+    type Entry = { media: { id: string }; sizeBytes: number | null; seasonCount: number | null; lastWatchedAt: string | null; dateCreated: string | null; libraryName: string };
+    const [F_NEW, F_OLD, S_NEW, S_EMPTY, EP1, EP2] = ['c7', 'c8', 'd7', 'd8', 'e7', 'e8'].map(id) as [string, string, string, string, string, string];
+    const day = (value: string) => new Date(`${value}T12:00:00Z`);
+    const ids = (body: { items: Entry[] }) => body.items.map((entry) => entry.media.id);
+    const get = async (query = '') => (await api(`/items/unwatched?${query}`)).body;
+
+    beforeEach(async () => {
+      const seen = { first_seen_at: NOW, last_synced_at: NOW };
+      await db.updateTable('media_items').set({ date_created: day('2024-01-01') }).execute();
+      await db.insertInto('media_items').values([
+        { id: F_NEW, type: 'Movie', name: 'Film récent', library_id: L_MOV, date_created: day('2026-11-01'), ...seen },
+        { id: F_OLD, type: 'Movie', name: 'Film ancien', library_id: L_MOV, date_created: day('2024-02-01'), ...seen },
+        { id: S_NEW, type: 'Series', name: 'Autre série', library_id: L_TV, date_created: day('2024-02-01'), ...seen },
+        { id: S_EMPTY, type: 'Series', name: 'Série vide', library_id: L_TV, date_created: day('2024-02-01'), ...seen },
+      ]).execute();
+      await db.insertInto('media_items').values([
+        { id: EP1, type: 'Episode', name: 'A', library_id: L_TV, series_id: S_NEW, date_created: day('2024-02-01'), ...seen },
+        { id: EP2, type: 'Episode', name: 'B', library_id: L_TV, series_id: S_NEW, date_created: day('2024-03-01'), ...seen },
+      ]).execute();
+      const file = (item: string, size: number) => ({ item_id: item, size_bytes: size, last_synced_at: NOW });
+      await db.insertInto('media_files').values([file(M1, 1000), file(F_NEW, 300), file(F_OLD, 200), file(EP1, 250), file(EP2, 250), file(E1, 400)]).execute();
+      await deps.statsUpdater.rebuildAll();
+    });
+
+    it('liste les films et séries jamais regardés, les plus gros d’abord, avec les chiffres de la liste', async () => {
+      const body = await get();
+      // Ni bibliothèque non suivie, ni fiche minimale, ni série sans épisode, ni série dont un épisode a été vu.
+      expect(ids(body)).toEqual([S_NEW, F_NEW, F_OLD]);
+      expect(body.total).toBe(3);
+      expect(body.summary).toEqual({ movieCount: 2, seriesCount: 1, sizeBytes: 1000, largestSizeBytes: 500, scopeSizeBytes: 2400 });
+      expect(body.items[0]).toMatchObject({ libraryName: 'Séries', sizeBytes: 500, dateCreated: '2024-03-01T12:00:00.000Z', lastWatchedAt: null });
+      expect([body.items[0].seasonCount, body.items[1].seasonCount]).toEqual([0, null]);
+    });
+
+    it('filtre par type, bibliothèque et ancienneté de l’ajout, trie et pagine', async () => {
+      expect(ids(await get('type=Movie'))).toEqual([F_NEW, F_OLD]);
+      expect((await get('type=Movie')).summary).toMatchObject({ seriesCount: 0, scopeSizeBytes: 1500 });
+      expect(ids(await get(`libraryId=${L_TV}`))).toEqual([S_NEW]);
+      expect(ids(await get('addedMonths=3'))).toEqual([S_NEW, F_OLD]);
+      expect(ids(await get('sort=title'))).toEqual([S_NEW, F_OLD, F_NEW]);
+      expect(ids(await get('sort=added&order=desc'))).toEqual([F_NEW, S_NEW, F_OLD]);
+      const page = await get('limit=1&offset=1');
+      expect([page.total, ids(page), page.summary.sizeBytes]).toEqual([3, [F_NEW], 1000]);
+      for (const query of ['type=Episode', 'sort=plays', 'unwatchedMonths=-1', 'addedMonths=x', 'limit=101', 'libraryId=films']) {
+        expect((await api(`/items/unwatched?${query}`)).status).toBe(400);
+      }
+    });
+
+    it('« plus vu depuis » : seulement les médias déjà vus, d’après leur dernier visionnage', async () => {
+      expect(ids(await get('unwatchedMonths=6'))).toEqual([]);
+      // Un an plus tôt : M2 seulement vu il y a longtemps, les jamais regardés n'y sont pas.
+      await db.updateTable('playback_sessions').set({ started_at: day('2025-10-01'), ended_at: day('2025-10-02'), last_event_at: day('2025-10-02') }).where('item_id', '=', M2).execute();
+      await deps.statsUpdater.rebuildAll();
+      const body = await get('unwatchedMonths=12');
+      expect(ids(body)).toEqual([M2]);
+      expect(body.items[0].lastWatchedAt).toBe('2025-10-02T12:00:00.000Z');
+      expect(ids(await get('unwatchedMonths=24'))).toEqual([]);
+    });
+
+    it('tient compte des utilisateurs exclus et des lectures en cours, pas des lectures trop courtes ni masquées', async () => {
+      const play = (item: string, uid: number, user: string, minutes: number, extra: object = {}) =>
+        db.insertInto('playback_sessions').values({
+          uid: `00000000-0000-4000-8000-0000000007${uid}`, source: 'websocket', user_id: user, item_id: item, started_at: day('2026-11-20'), ended_at: day('2026-11-20'),
+          last_event_at: day('2026-11-20'), state: 'ended', end_reason: 'stopped', play_duration_ms: minutes * MINUTE, ...extra,
+        }).execute();
+      await play(F_NEW, 10, UX, 0.1);
+      await play(F_OLD, 11, UX, 30, { hidden_at: NOW });
+      expect(ids(await get())).toEqual([S_NEW, F_NEW, F_OLD]);
+      await play(F_NEW, 12, UX, 30);
+      await play(EP1, 13, U1, 5, { state: 'active', ended_at: null, end_reason: null });
+      expect(ids(await get())).toEqual([F_OLD]);
+    });
+  });
+
   describe('liste des utilisateurs (phase 15)', () => {
     type Entry = { user: { id: string; name: string; archived: boolean; excludedFromStats: boolean }; watchCount: number; totalPlayMs: number; completedCount: number; rank: { duration: number | null; plays: number | null } };
 

@@ -23,6 +23,8 @@
     "db:dev:down": "docker compose -f docker/dev/compose.yml down",
     "db:dev:logs": "docker compose -f docker/dev/compose.yml logs -f mariadb",
     "db:dev:reset": "docker compose -f docker/dev/compose.yml down --volumes && docker compose -f docker/dev/compose.yml up -d --wait",
+    "docker:essai": "docker compose -p jfs-essai -f docker/public/compose.yml -f docker/dev/essai-prod.yml up -d --build --wait",
+    "docker:essai:stop": "docker compose -p jfs-essai -f docker/public/compose.yml -f docker/dev/essai-prod.yml down",
     "db:create": "npm --prefix backend run db:create",
     "db:migrate": "npm --prefix backend run db:migrate",
     "db:demo": "npm --prefix backend run db:seed:demo"

@@ -1,0 +1,175 @@
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 i18n class="text-2xl font-semibold">Médias non regardés</h1>
+  <p-select
+    class="max-sm:w-full"
+    [options]="unwatchedOptions"
+    optionLabel="label"
+    optionValue="value"
+    [(ngModel)]="unwatchedMonths"
+    ariaLabel="Dernier visionnage" i18n-ariaLabel
+  />
+</div>
+
+<p-card class="mb-6" role="region" aria-label="Résumé" i18n-aria-label [attr.aria-busy]="loading()">
+  <div class="grid grid-cols-2 lg:grid-cols-[auto_1fr_1fr]">
+    <div class="flex items-center gap-5 pb-4 border-b col-span-2 border-surface max-sm:justify-center lg:col-span-1 lg:pb-0 lg:pr-6 lg:border-b-0">
+      @if (summary(); as summary) {
+        <app-percent-ring [percent]="percent()" [label]="ringLabel()" />
+        <div class="flex flex-col min-w-0 gap-1">
+          <p i18n class="text-sm font-medium text-muted-color">Place occupée</p>
+          <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ bytes(summary.sizeBytes) }}</p>
+          <p i18n class="text-sm text-muted-color">sur {{ bytes(summary.scopeSizeBytes) }}</p>
+        </div>
+      } @else {
+        <p-skeleton shape="circle" size="5.25rem" />
+        <p-skeleton width="7rem" height="4.5rem" />
+      }
+    </div>
+    <div class="flex flex-col items-center justify-center gap-1 pt-4 lg:pt-0 lg:border-l border-surface">
+      <p i18n class="text-sm font-medium text-muted-color">Films</p>
+      <p class="text-2xl font-semibold tabular-nums">{{ summary() ? count(summary()!.movieCount) : '—' }}</p>
+    </div>
+    <div class="flex flex-col items-center justify-center gap-1 pt-4 border-l lg:pt-0 border-surface">
+      <p i18n class="text-sm font-medium text-muted-color">Séries</p>
+      <p class="text-2xl font-semibold tabular-nums">{{ summary() ? count(summary()!.seriesCount) : '—' }}</p>
+    </div>
+  </div>
+</p-card>
+
+<p-card role="region" aria-label="Liste des médias" i18n-aria-label>
+  <div class="flex flex-wrap items-center gap-3 mb-3">
+    <p-selectbutton
+      appSelectionPill
+      class="max-sm:w-full"
+      styleClass="max-sm:flex-auto max-sm:text-sm"
+      [pt]="phoneButtons"
+      [options]="typeOptions"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [(ngModel)]="type"
+      aria-label="Type de média" i18n-aria-label
+    />
+    <app-library-picker class="max-sm:w-full" [(libraryId)]="library" [storageKey]="libraryKey" [includeUnwatched]="true" />
+    <p-select
+      class="max-sm:w-full"
+      [options]="addedOptions"
+      optionLabel="label"
+      optionValue="value"
+      [(ngModel)]="addedMonths"
+      ariaLabel="Date d’ajout" i18n-ariaLabel
+    />
+    @if (stacked()) {
+      <p-select
+        class="max-sm:w-full"
+        [options]="sortOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="sortField()"
+        (ngModelChange)="sortBy($event)"
+        ariaLabel="Trier par" i18n-ariaLabel
+      />
+    }
+    <p class="text-muted-color sm:ml-auto" aria-live="polite">{{ countText() }}</p>
+  </div>
+
+  @if (loading()) {
+    <div class="flex flex-col gap-3" aria-busy="true">
+      @for (line of [1, 2, 3, 4, 5]; track line) {
+        <p-skeleton height="4.5rem" />
+      }
+    </div>
+  } @else if (error(); as message) {
+    <app-empty-state icon="ti ti-alert-circle" title="Impossible d’afficher les médias" i18n-title [message]="message" />
+  } @else if (stacked()) {
+    <ul [attr.aria-busy]="media.isLoading()">
+      @for (entry of items(); track entry.media.id) {
+        <li class="flex items-center gap-3 py-3 border-b border-surface last:border-b-0">
+          <app-poster class="w-12 shrink-0" [src]="imageUrl(entry)" [blurhash]="entry.media.primaryBlurhash" />
+          <div class="flex-1 min-w-0">
+            <ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: entry }" />
+            <p class="text-sm text-muted-color">{{ details(entry) }}</p>
+            <p class="text-sm text-muted-color">
+              @if (entry.lastWatchedAt) {
+                <ng-container i18n>Vu {{ entry.lastWatchedAt | relativeTime }}</ng-container>
+              } @else {
+                <ng-container i18n>Jamais vu</ng-container>
+              }
+              @if (entry.dateCreated) {
+                &ngsp;<ng-container i18n>· ajouté {{ entry.dateCreated | date: 'MMM y' }}</ng-container>
+              }
+            </p>
+          </div>
+          <span class="font-semibold whitespace-nowrap tabular-nums">{{ bytes(entry.sizeBytes) }}</span>
+        </li>
+      } @empty {
+        <li i18n class="py-8 text-center text-muted-color">Aucun média ne correspond à ces filtres.</li>
+      }
+    </ul>
+  } @else {
+    <p-table
+      [value]="items()"
+      dataKey="media.id"
+      [lazy]="true"
+      [lazyLoadOnInit]="false"
+      [loading]="media.isLoading()"
+      [sortField]="sortField()"
+      [sortOrder]="sortOrder()"
+      (onLazyLoad)="sorted($event)"
+      [tableStyle]="{ 'min-width': '44rem' }"
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col" pSortableColumn="title"><ng-container i18n>Média</ng-container> <p-sortIcon field="title" /></th>
+          <th scope="col" pSortableColumn="added"><ng-container i18n>Ajouté</ng-container> <p-sortIcon field="added" /></th>
+          <th scope="col" pSortableColumn="lastWatched"><ng-container i18n>Dernier visionnage</ng-container> <p-sortIcon field="lastWatched" /></th>
+          <th scope="col" pSortableColumn="size"><ng-container i18n>Taille</ng-container> <p-sortIcon field="size" /></th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-entry>
+        <tr>
+          <td>
+            <div class="flex items-center gap-3">
+              <app-poster class="w-10 shrink-0" [src]="imageUrl(entry)" [blurhash]="entry.media.primaryBlurhash" />
+              <div class="min-w-0">
+                <ng-container [ngTemplateOutlet]="title" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                <p class="text-sm text-muted-color">{{ details(entry) }} · {{ entry.libraryName }}</p>
+              </div>
+            </div>
+          </td>
+          <td class="whitespace-nowrap">{{ entry.dateCreated ? (entry.dateCreated | date: 'MMM y') : '—' }}</td>
+          <td class="whitespace-nowrap">
+            @if (entry.lastWatchedAt) {
+              {{ entry.lastWatchedAt | date: 'MMM y' }}
+              <span class="block text-sm text-muted-color">{{ entry.lastWatchedAt | relativeTime }}</span>
+            } @else {
+              <ng-container i18n>Jamais</ng-container>
+            }
+          </td>
+          <td class="whitespace-nowrap tabular-nums">
+            {{ bytes(entry.sizeBytes) }}
+            <p-progressbar class="block w-30 mt-1.5" [value]="share(entry)" [showValue]="false" [dt]="barTokens" aria-hidden="true" />
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td i18n colspan="4">Aucun média ne correspond à ces filtres.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+
+  @if (total() > pageSize) {
+    <p-paginator
+      [first]="first()"
+      [rows]="pageSize"
+      [totalRecords]="total()"
+      (onPageChange)="changePage($event)"
+    />
+  }
+</p-card>
+
+<ng-template #title let-entry>
+  <a class="font-medium text-primary wrap-anywhere hover:underline focus-visible:underline" [routerLink]="route(entry.media)">{{ entry.media.name }}</a>
+</ng-template>

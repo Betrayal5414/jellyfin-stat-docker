@@ -2,6 +2,12 @@
 
 Changes to Jellyfin Stat, release by release.
 
+## [1.7.0] - 2026-12-31
+
+### Highlights
+- **Unwatched media**: a new page lists the movies and shows nobody has ever watched, and the disk space they take up. It can also list those nobody has watched for 6 months or more.
+- **Docker installation**: `docker compose up -d` is all you need, the `.env` file is now optional.
+
 ## [1.6.1] - 2026-12-24
 
 ### Highlights

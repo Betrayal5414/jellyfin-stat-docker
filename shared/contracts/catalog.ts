@@ -33,6 +33,44 @@ export interface CatalogResponse {
   items: CatalogEntryDto[];
 }
 
+// --- Médias non regardés -------------------------------------------------------------------------
+
+export type UnwatchedSort = 'title' | 'added' | 'lastWatched' | 'size';
+
+export interface UnwatchedMediaDto {
+  /** Film ou série. */
+  media: StatsMediaRefDto;
+  libraryName: string;
+  /** Saisons présentes d'une série ; `null` pour un film. */
+  seasonCount: number | null;
+  /** Taille des fichiers (tous les épisodes pour une série) ; `null` si inconnue. */
+  sizeBytes: number | null;
+  /** Date d'ajout ; pour une série, celle de son dernier épisode présent. */
+  dateCreated: string | null;
+  /** Dernier visionnage, par n'importe quel utilisateur ; `null` : jamais regardé. */
+  lastWatchedAt: string | null;
+}
+
+/**
+ * GET /items/unwatched?type&libraryId&unwatchedMonths&addedMonths&sort&order&limit&offset
+ * Films et séries présents dans Jellyfin que personne n'a regardés (`unwatchedMonths=0`), ou plus depuis
+ * `unwatchedMonths` mois. Les lectures des utilisateurs exclus des statistiques comptent ici.
+ */
+export interface UnwatchedMediaResponse {
+  total: number;
+  /** Chiffres de toute la liste (pas seulement de la page). */
+  summary: {
+    movieCount: number;
+    seriesCount: number;
+    sizeBytes: number;
+    /** Taille du plus gros média de la liste. */
+    largestSizeBytes: number;
+    /** Taille de tous les médias du même type et de la même bibliothèque, regardés ou non. */
+    scopeSizeBytes: number;
+  };
+  items: UnwatchedMediaDto[];
+}
+
 // --- Fiche d'un média ----------------------------------------------------------------------------
 
 /** Piste d'un fichier, telle que décrite par Jellyfin. */

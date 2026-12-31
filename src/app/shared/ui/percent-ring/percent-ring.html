@@ -1,0 +1,9 @@
+<div class="relative shrink-0 size-21" role="img" [attr.aria-label]="label()">
+  <svg class="completion-ring size-full" viewBox="0 0 64 64" aria-hidden="true">
+    <circle class="completion-ring__track" cx="32" cy="32" r="26" />
+    @if (percent() > 0) {
+      <circle class="completion-ring__value" cx="32" cy="32" r="26" [attr.stroke-dasharray]="dash()" />
+    }
+  </svg>
+  <span class="absolute inset-0 grid place-items-center font-bold tabular-nums" aria-hidden="true">{{ percent() | percentLabel }}</span>
+</div>

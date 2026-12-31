@@ -7,15 +7,12 @@
 
 <h1 align="center">Jellyfin Stat</h1>
 
-Statistics for a **Jellyfin** server: who watches what, when, for how long and on which device. Installed with
-**Docker**.
+Jellyfin Stat is a web application providing statistics for **Jellyfin**: live playback, complete history and
+each user's viewing habits.
 
-The application follows playback **in real time**, rebuilds sessions, computes statistics and can take over
-the history of a **Jellystat** installation (JSONL export).
+The history of a **Jellystat** installation can be imported (JSONL export).
 
 ## Screenshots
-
-Taken in demo mode: users, movies and series are fictional.
 
 ![Dashboard: key figures, activity over 30 days, most watched movies and series](.github/assets/screenshots/dashboard.png)
 
@@ -41,42 +38,37 @@ The interface is in **English** and **French**: it follows the browser language,
 
 ## Installation
 
-You need a machine with **Git**, **Docker** and **Docker Compose**, and a **Jellyfin** server with an **API
-key** (Jellyfin: Dashboard → API Keys → "+").
+**Git** and **Docker** must be installed on your server, along with **Jellyfin** and an **API key** (in
+Jellyfin: Dashboard → API Keys → "+").
 
 1. Get the repository and go into its folder:
    ```
    git clone https://github.com/Betrayal5414/jellyfin-stat-docker.git
    cd jellyfin-stat-docker
    ```
-2. Create your settings file from the template:
-   ```
-   cp .env.example .env
-   ```
-   Open `.env` and choose the two passwords (`MARIADB_ROOT_PASSWORD` and `DB_PASSWORD`). Change `APP_PORT` if
-   port 3000 is already in use. MariaDB records these passwords on first start: changing them later in `.env`
-   does not change them in the database, and the application stops with "The database refuses the
-   connection".
-3. Start (the image is downloaded, nothing is built on your machine):
+2. Start (the image is downloaded, nothing is built on your machine):
    ```
    docker compose up -d
    ```
-4. Open `http://<machine-address>:3000` right away: the first-run wizard creates your account (username
-   and password, no code), then asks for the Jellyfin address and API key. Until the account exists,
-   anyone who can reach the address can create it, so create it before opening access from the Internet.
+3. Go to this address: `http://<machine-address>:3000`. Follow the first-run wizard to create an account, then
+   enter the Jellyfin URL and API key.
+
+### Optional settings
+
+If you want to change the port (3000 by default) or another setting, copy the template with
+`cp .env.example .env`, edit `.env`, then run `docker compose up -d` again.
 
 ## Updating
 
-"Settings → About" shows when a new version is available. To install it, run in the
-`jellyfin-stat-docker` folder:
+If you receive an update notification, run:
 
 ```
 docker compose pull && docker compose up -d
 ```
 
-`git pull` also fetches the latest `compose.yml` and this guide; your `.env` file is never touched.
+Your `.env` file, if you have one, is never modified.
 
-On start, if the new version changes the database, a backup is made first. It appears in
+When the update starts, if the new version changes the database, a backup is made. It appears in
 "Settings → Data", labelled "Before migration".
 
 ## Data and backups
@@ -94,11 +86,7 @@ On start, if the new version changes the database, a backup is made first. It ap
 
 ## Reverse proxy
 
-To open the application from the Internet with an **https://** address, put a reverse proxy in front of it.
-The application is served at the root of its address: publish it on a domain or a subdomain
-(`https://stats.example.org`), not under a sub-path.
-
-### With Caddy in Docker
+### Caddy with Docker
 
 In `compose.yml`, add Caddy's network to the `app` service, and declare it at the end of the file
 (`caddy`: replace it with the name of your Caddy network):
@@ -115,6 +103,8 @@ networks:
   caddy:
     external: true
 ```
+
+Do not add this network to the `mariadb` service: the database must stay private to the application.
 
 In the `Caddyfile`:
 
